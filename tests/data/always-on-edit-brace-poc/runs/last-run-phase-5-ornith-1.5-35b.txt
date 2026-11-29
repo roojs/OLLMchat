@@ -1,0 +1,1 @@
+/home/alan/gitlive/OLLMchat/build/ollmchat-cli: line 13: /home/alan/gitlive/OLLMchat/build/ollmapp/ollmchat-cli: No such file or directory

@@ -1,0 +1,30 @@
+=== PARSING MARKDOWN FILE: markdown/repro-action-write-block.md ===
+=== FILE CONTENT (first 200 chars) ===
+<<write file="lib/Foo.vala">>
+<<<<<<< SEARCH
+<schema id="x">
+=======
+<schema id="y">
+>>>>>>> REPLACE
+<</write>>...
+
+=== CALLBACK TRACE ===
+START ACTION_BLOCK action=write attrs=file="lib/Foo.vala"
+  ACTION_CONTENT action=write text="<<<<<<< SEARCH"
+  ACTION_CONTENT action=write text="
+"
+  ACTION_CONTENT action=write text="<schema id="x">"
+  ACTION_CONTENT action=write text="
+"
+  ACTION_CONTENT action=write text="======="
+  ACTION_CONTENT action=write text="
+"
+  ACTION_CONTENT action=write text="<schema id="y">"
+  ACTION_CONTENT action=write text="
+"
+  ACTION_CONTENT action=write text=">>>>>>> REPLACE"
+  ACTION_CONTENT action=write text="
+"
+  END ACTION_BLOCK action=write attrs=
+TEXT: ""
+=== END TRACE ===

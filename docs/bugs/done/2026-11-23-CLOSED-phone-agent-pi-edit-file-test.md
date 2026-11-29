@@ -1,6 +1,6 @@
 # Phone Agent Pi mid-file `write` re-activates edit mode instead of applying fences
 
-**Status:** ✅ — **Closed (won't fix this path).** Enable-then fence streaming is abandoned; evidence preserved here. Product direction: [activation not viable](../2026-11-27-ISSUE-edit-mode-tool-activation-plan-not-viable.md).
+**Status:** ✅ — **Closed (won't fix this path).** Enable-then fence streaming is abandoned; evidence preserved here. Product direction: [design CLOSED](2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md) → [implementation](../2026-11-29-FEATURE-always-on-write-stream-implementation.md).
 
 ## User decisions required
 
@@ -221,5 +221,5 @@ Shared assembly order in `execute_request()`:
 - ℹ️ Desktop criticals (GValue, UTF-8, review queue): [gtktest1 review criticals](done/2026-11-24-FIXED-gtktest1-review-criticals-overlay-run.md) (**✅** UTF-8 fixed + daemon restart).
 - ✔️ Copy reorder applied in `Request.vala` (`line_numbers`, `complete_file`, `ast_path`) + `Stream.vala` no-fence text — **2026-11-23**; Android APK install attempt **2026-11-24** (see [install write-copy APK](25e5cf51-9f0a-4b98-b414-f78a36712623)).
 - ℹ️ Archived **2026-11-28** — user concluded enable-then will **not** be made reliable for primary models; no further fence/copy work on this ticket.
-- ℹ️ **Fixability (final):** failure class documented above; superseded by always-on `<write>` spec in [2026-11-27-ISSUE-edit-mode-tool-activation-plan-not-viable.md](../2026-11-27-ISSUE-edit-mode-tool-activation-plan-not-viable.md).
+- ℹ️ **Fixability (final):** failure class documented above; superseded by always-on spec in [2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md](2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md).
 - ℹ️ Downstream: edit-mode loops → `bash` / review noise — [stacked modified chunk loop](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md) (separate).

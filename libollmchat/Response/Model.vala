@@ -274,11 +274,13 @@ namespace OLLMchat.Response
 
 		/**
 		 * Whether this model should be hidden from model lists.
-		 * True for derived temp models (ollmchat-temp/ prefix only).
+		 * True for derived temp models (ollmchat-temp/ prefix) and stray
+		 * Ollama entries whose names embed a .trycloudflare.com host.
 		 */
 		public bool is_hidden {
 			get {
-				return this.name.has_prefix("ollmchat-temp/");
+				return this.name.has_prefix("ollmchat-temp/")
+					|| this.name.contains(".trycloudflare.com");
 			}
 		}
 

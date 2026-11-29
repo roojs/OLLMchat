@@ -54,9 +54,10 @@ MARKDOWN_TEST_LABELS=(
 	"6. Nested lists (callback trace)"
 	"7. oc-frame-info format (callback trace)"
 	'8. Four-backtick fence / nested ``` (callback trace)'
+	'9. Action write block <<write>> (callback trace)'
 )
 # Substrings that identify each test in FAILED_TESTS descriptions
-MARKDOWN_TEST_KEYS=("Formatting HTML" "Blocks callback" "Tables HTML" "Links callback" "Indented fenced" "Nested lists" "oc-frame-info format" "Four-backtick fence")
+MARKDOWN_TEST_KEYS=("Formatting HTML" "Blocks callback" "Tables HTML" "Links callback" "Indented fenced" "Nested lists" "oc-frame-info format" "Four-backtick fence" "Action write block")
 
 # Test 1: Simple formatting (bold, italic, code, etc.) → HTML
 test_formatting() {
@@ -147,6 +148,17 @@ test_nested_backtick_fence() {
 	test-match "$testname" "$actual" "$expected" "Four-backtick fence nested backticks callback trace" || true
 }
 
+# Test 9: Always-on <<write>> action block with SEARCH/REPLACE body (no inline HTML on <schema>)
+test_action_write_block() {
+	echo '=== Test 9: Action write block (callback trace) ==='
+	reset_test_state
+	local testname="markdown_action_write_block"
+	local actual="$TEST_DIR/action-write-block-actual-trace.txt"
+	local expected="$MD_DATA/repro-action-write-block-expected-trace.txt"
+	(cd "$SCRIPT_DIR" && "$OC_MARKDOWN_TEST" "markdown/repro-action-write-block.md" 2>/dev/null) > "$actual"
+	test-match "$testname" "$actual" "$expected" "Action write block callback trace" || true
+}
+
 # Actual/expected paths for each test (order matches MARKDOWN_TEST_LABELS)
 # Expected files define correct output; test fails if parser output does not match.
 MARKDOWN_ACTUAL_FILES=(
@@ -158,6 +170,7 @@ MARKDOWN_ACTUAL_FILES=(
 	"$TEST_DIR/nested-lists-actual-trace.txt"
 	"$TEST_DIR/oc-frame-info-format-actual-trace.txt"
 	"$TEST_DIR/nested-backtick-fence-actual-trace.txt"
+	"$TEST_DIR/action-write-block-actual-trace.txt"
 )
 MARKDOWN_EXPECTED_FILES=(
 	"$MD_DATA/formatting-expected.html"
@@ -168,6 +181,7 @@ MARKDOWN_EXPECTED_FILES=(
 	"$MD_DATA/nested-lists-expected-trace.txt"
 	"$MD_DATA/oc-frame-info-format-expected-trace.txt"
 	"$MD_DATA/nested-backtick-fence-expected-trace.txt"
+	"$MD_DATA/repro-action-write-block-expected-trace.txt"
 )
 
 # Print which tests passed/failed and, if any failed, show diffs again at the end
@@ -185,9 +199,9 @@ print_markdown_results() {
 	done
 	echo ""
 	if [ "$TESTS_FAILED" -eq 0 ]; then
-		echo -e "${GREEN}Markdown parser: all 8 tests passed.${NC}"
+		echo -e "${GREEN}Markdown parser: all 9 tests passed.${NC}"
 	else
-		echo -e "${RED}Markdown parser: $TESTS_FAILED of 8 tests failed.${NC}"
+		echo -e "${RED}Markdown parser: $TESTS_FAILED of 9 tests failed.${NC}"
 		echo ""
 		echo "=== FAILURE DETAILS (diffs below) ==="
 		for i in "${!MARKDOWN_TEST_LABELS[@]}"; do
@@ -211,7 +225,7 @@ print_markdown_results() {
 
 # Main
 echo ""
-echo "=== Markdown parser test suite (8 tests) ==="
+echo "=== Markdown parser test suite (9 tests) ==="
 echo "  • Formatting:       oc-md2html on markdown/formatting.md → HTML"
 echo "  • Blocks:           oc-markdown-test on markdown/blocks.md → callback trace"
 echo "  • Tables:           oc-md2html on markdown/tables.md → HTML"
@@ -220,6 +234,7 @@ echo "  • Indented fenced:  oc-markdown-test on markdown/indented-fenced-block
 echo "  • Nested lists:    oc-markdown-test on markdown/nested-lists.md → callback trace"
 echo "  • oc-frame-info:   oc-markdown-test on markdown/oc-frame-info-format.md → callback trace"
 echo "  • Nested fence:    oc-markdown-test on markdown/nested-backtick-fence.md → callback trace"
+echo "  • Action write:    oc-markdown-test on markdown/repro-action-write-block.md → callback trace"
 echo ""
 
 setup_test_env
@@ -231,6 +246,7 @@ test_indented_fenced_blocks
 test_nested_lists
 test_oc_frame_info_format
 test_nested_backtick_fence
+test_action_write_block
 print_test_summary
 print_markdown_results
 exit $([ "$TESTS_FAILED" -eq 0 ] && echo 0 || echo 1)

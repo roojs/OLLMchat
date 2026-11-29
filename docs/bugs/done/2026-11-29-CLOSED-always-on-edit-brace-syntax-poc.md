@@ -1,11 +1,10 @@
 # Always-on edit: angle-bracket `<write>` blocks instead of `write` tool activation
 
-**Status:** ⏳
+**Status:** ✅
 
 ## User decisions required
 
-- 💩 Confirm tag names and attributes: `<write file="…" edit_mode="complete_file|line_numbers|ast_path" overwrite="true|false">` … `</write>` vs HTML/XML variant the harness will parse.
-- 💩 Product spec: [activation not viable](2026-11-27-ISSUE-edit-mode-tool-activation-plan-not-viable.md) — **Current behavior** + **Proposed fix** in that report.
+None (POC + harness landed; spec and implementation → closed design + active feature report).
 
 ## User reported
 
@@ -44,5 +43,5 @@
 ## LLM
 
 - ℹ️ CLI probe landed 2026-11-27; harness parser not started.
-- ℹ️ Spec: [2026-11-27-ISSUE-edit-mode-tool-activation-plan-not-viable.md](2026-11-27-ISSUE-edit-mode-tool-activation-plan-not-viable.md).
+- ✅ **2026-11-29** — POC closed; spec → [CLOSED design](done/2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md); product work → [implementation](2026-11-29-FEATURE-always-on-write-stream-implementation.md).
 - ℹ️ Parent: [2026-11-23-CLOSED-phone-agent-pi-edit-file-test.md](done/2026-11-23-CLOSED-phone-agent-pi-edit-file-test.md).

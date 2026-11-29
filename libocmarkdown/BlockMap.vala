@@ -32,6 +32,9 @@ namespace Markdown
 		/** The whole matched string that opened the fenced block (e.g. "```" or "   ```"). Set by peek() when matching fenced code. */
 		public string fence_open { get; private set; }
 
+		/** Tag name from the last whole-line `<<…>>` opener peek (e.g. `write`). */
+		public string action_open { get; private set; }
+
 		public int blockquote_depth { get; set; default = 0; }
 
 		private static void init()
@@ -127,6 +130,10 @@ namespace Markdown
 			mp["> > > > > >"] = FormatType.INVALID;
 			mp["> > > > > > "] = FormatType.BLOCKQUOTE;
 
+			// Action tag opener (whole-line <<payload>> validated in peek() — not used inside ACTION_BLOCK body)
+			mp["<"] = FormatType.INVALID;
+			mp["<<"] = FormatType.ACTION_BLOCK;
+
 			// Table: | at line start (validated in peek() with 3-line rule)
 			mp["|"] = FormatType.TABLE;
 		}
@@ -157,6 +164,7 @@ namespace Markdown
 			byte_length = 0;
 			space_skip = 0;
 			this.fence_open = "";
+			this.action_open = "";
 
 			// Line at chunk_pos (to next \n or end); used for pre-eat and space_skip
 			var line_end = chunk.index_of_char('\n', chunk_pos);
@@ -253,6 +261,34 @@ namespace Markdown
 				// Pass unstripped so consumer can detect leading space (" description" vs "language description")
 				lang_out = chunk.substring(fence_end_pos, newline_pos - fence_end_pos);
 				return newline_pos - chunk_pos + 1;
+			}
+
+			if (matched_block == FormatType.ACTION_BLOCK) {
+				if (!stripped.has_prefix("<<") || !stripped.has_suffix(">>")) {
+					return 0;
+				}
+				var payload = stripped.substring(2, stripped.length - 4).strip();
+				if (payload.length == 0 || payload.has_prefix("/")) {
+					return 0;
+				}
+				var sp = payload.index_of_char(' ');
+				if (sp < 0) {
+					this.action_open = payload;
+					lang_out = "";
+				} else {
+					this.action_open = payload.substring(0, sp);
+					lang_out = payload.substring(sp).strip();
+				}
+				if (line_end == -1 && !is_end_of_chunks) {
+					return -1;
+				}
+				if (line_end != -1) {
+					var nl_char = chunk.get_char(line_end);
+					byte_length = line_len + nl_char.to_string().length;
+				} else {
+					byte_length = line_len;
+				}
+				return 1;
 			}
 
 			// TABLE: need 3 full lines (header, separator, first body row); verify progressively
@@ -484,6 +520,20 @@ namespace Markdown
 					chunk_pos = seq_pos;
 					return false;
 
+				case FormatType.ACTION_BLOCK:
+					if (this.parser.current_block == FormatType.ACTION_BLOCK) {
+						return false;
+					}
+					if (this.action_open.length == 0) {
+						return false;
+					}
+					this.parser.current_action = this.action_open;
+					this.parser.current_block = FormatType.ACTION_BLOCK;
+					this.parser.do_block(true, FormatType.ACTION_BLOCK, block_lang);
+					this.parser.at_line_start = true;
+					chunk_pos = seq_pos;
+					return false;
+
 				default:
 					this.parser.current_block = matched_block;
 					this.parser.do_block(true, matched_block, block_lang);
@@ -491,6 +541,105 @@ namespace Markdown
 					chunk_pos = seq_pos;
 					return false;
 			}
+		}
+
+		/**
+		 * When in an action block and not at line start: collect body text up to next newline (or all remaining).
+		 * @param chunk_pos Updated to position after consumed text (at newline if found)
+		 * @param chunk The current chunk
+		 * @return true (flushed and need to return from add), false to continue loop
+		 */
+		public bool check_action_newline(ref int chunk_pos, string chunk)
+		{
+			var remaining = chunk.substring(chunk_pos, chunk.length - chunk_pos);
+			if (!remaining.contains("\n")) {
+				this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, remaining, this.parser.current_action);
+				return true;
+			}
+			var newline_pos = chunk.index_of_char('\n', chunk_pos);
+			var action_text = chunk.substring(chunk_pos, newline_pos - chunk_pos);
+			this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, action_text, this.parser.current_action);
+			chunk_pos = newline_pos;
+			return false;
+		}
+
+		/**
+		 * Checks if the current line is a whole-line `<</action>>` closer for the open tag.
+		 * @param chunk The text chunk
+		 * @param chunk_pos Start of the line to check
+		 * @param expected_action Tag name from the opener (e.g. `write`)
+		 * @param is_end_of_chunks If true, end of stream indicator
+		 * @return -1 need more data, 0 not a closer, >0 bytes consumed through newline if match
+		 */
+		public int peek_action_end(
+			string chunk,
+			ref int chunk_pos,
+			string expected_action,
+			bool is_end_of_chunks)
+		{
+			if (chunk_pos >= chunk.length) {
+				return 0;
+			}
+			var line_end = chunk.index_of_char('\n', chunk_pos);
+			var line_len = (line_end == -1)
+				? (int) chunk.length - chunk_pos
+				: line_end - chunk_pos;
+			var line = chunk.substring(chunk_pos, line_len);
+			var stripped_line = line.strip();
+			if (!stripped_line.has_prefix("<<") || !stripped_line.has_suffix(">>")) {
+				return 0;
+			}
+			var payload = stripped_line.substring(2, stripped_line.length - 4).strip();
+			if (!payload.has_prefix("/")) {
+				return 0;
+			}
+			var closer_action = payload.substring(1).strip();
+			if (closer_action != expected_action) {
+				return 0;
+			}
+			if (line_end == -1) {
+				if (is_end_of_chunks) {
+					return line_len;
+				}
+				return -1;
+			}
+			var nl_char = chunk.get_char(line_end);
+			return line_len + nl_char.to_string().length;
+		}
+
+		/**
+		 * Handles peek_action_end result. Caller calls peek_action_end() then this.
+		 * @param peek_result Result from peek_action_end (-1, 0, or >0)
+		 * @param chunk_pos Updated when consuming input
+		 * @param chunk The current chunk
+		 * @return true if need more input or flushed body; false to keep processing
+		 */
+		public bool handle_action_result(int peek_result, ref int chunk_pos, string chunk)
+		{
+			if (peek_result == -1) {
+				this.parser.leftover_chunk = chunk.substring(chunk_pos, chunk.length - chunk_pos);
+				return true;
+			}
+			if (peek_result == 0) {
+				var remaining = chunk.substring(chunk_pos, chunk.length - chunk_pos);
+				if (!remaining.contains("\n")) {
+					this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, remaining, this.parser.current_action);
+					return true;
+				}
+				var newline_pos = chunk.index_of_char('\n', chunk_pos);
+				var action_text = chunk.substring(chunk_pos, newline_pos - chunk_pos);
+				this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, action_text, this.parser.current_action);
+				chunk_pos = newline_pos;
+				this.parser.at_line_start = false;
+				return false;
+			}
+			chunk_pos += peek_result;
+			this.parser.do_block(false, FormatType.ACTION_BLOCK);
+			this.parser.last_line_block = FormatType.ACTION_BLOCK;
+			this.parser.current_block = FormatType.NONE;
+			this.parser.current_action = "";
+			this.parser.at_line_start = true;
+			return false;
 		}
 
 		/**

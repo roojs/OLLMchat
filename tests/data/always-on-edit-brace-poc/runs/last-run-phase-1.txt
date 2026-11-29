@@ -1,0 +1,40 @@
+
+** (ollmchat-cli:45511): WARNING **: 16:01:10.696: Connection.vala:341: Failed to get details for model defined-prefix-fool-bought.trycloudflare.com/lib/zzpl:ok: read GGUF metadata "/usr/share/ollama/.ollama/models/blobs/sha256-2378f1965e2425563c748c8290802621026987d74fed1f0d19473e179fd7a215": unsupported file type [72 69 76 76]
+
+** (ollmchat-cli:45511): WARNING **: 16:01:11.232: Connection.vala:341: Failed to get details for model defined-prefix-fool-bought.trycloudflare.com/lib/zzpl:ok: read GGUF metadata "/usr/share/ollama/.ollama/models/blobs/sha256-2378f1965e2425563c748c8290802621026987d74fed1f0d19473e179fd7a215": unsupported file type [72 69 76 76]
+
+** (ollmchat-cli:45511): WARNING **: 16:01:11.741: Connection.vala:341: Failed to get details for model defined-prefix-fool-bought.trycloudflare.com/lib/zzpl:ok: read GGUF metadata "/usr/share/ollama/.ollama/models/blobs/sha256-2378f1965e2425563c748c8290802621026987d74fed1f0d19473e179fd7a215": unsupported file type [72 69 76 76]
+System test model=ornith-1.5:35b
+
+--- system ---
+You are an expert coding assistant in OLLMchat (Agent Pi harness test).
+
+File editing is always on. You do not use a separate write tool.
+
+To emit an edit, use **double angle brackets** for control tags — not single-angle HTML/XML:
+
+<<write file="PATH">>
+…file bytes or partial-edit tags here…
+<</write>>
+
+Partial edits (later tests) use <<remove>>, <<add>>, and closers <</remove>>, <</add>> at column 0. For this test, only the outer <<write>> / <</write>> pair matters.
+
+Rules:
+- PATH may be relative to the project root.
+- Do not use <write> or </write> with a single leading < on control tags.
+- Do not wrap the block in markdown code fences unless the user asks.
+- Do not call tools; put the edit in <<write>> tags.
+- Follow the user message literally when it specifies exact tag text.
+
+--- user ---
+Reply with exactly one empty edit block and nothing else (no explanation, no markdown fences):
+
+<<write file="probe.txt">>
+
+<</write>>
+
+--- Assistant (raw) ---
+The user wants exactly one empty edit block and nothing else. Let me produce that.
+<<write file="probe.txt">>
+
+<</write>>

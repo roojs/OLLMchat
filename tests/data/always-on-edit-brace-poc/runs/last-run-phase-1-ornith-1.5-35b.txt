@@ -1,0 +1,52 @@
+
+** (ollmchat-cli:48730): WARNING **: 16:15:14.217: Connection.vala:341: Failed to get details for model defined-prefix-fool-bought.trycloudflare.com/lib/zzpl:ok: read GGUF metadata "/usr/share/ollama/.ollama/models/blobs/sha256-2378f1965e2425563c748c8290802621026987d74fed1f0d19473e179fd7a215": unsupported file type [72 69 76 76]
+
+** (ollmchat-cli:48730): WARNING **: 16:15:14.763: Connection.vala:341: Failed to get details for model defined-prefix-fool-bought.trycloudflare.com/lib/zzpl:ok: read GGUF metadata "/usr/share/ollama/.ollama/models/blobs/sha256-2378f1965e2425563c748c8290802621026987d74fed1f0d19473e179fd7a215": unsupported file type [72 69 76 76]
+
+** (ollmchat-cli:48730): WARNING **: 16:15:15.293: Connection.vala:341: Failed to get details for model defined-prefix-fool-bought.trycloudflare.com/lib/zzpl:ok: read GGUF metadata "/usr/share/ollama/.ollama/models/blobs/sha256-2378f1965e2425563c748c8290802621026987d74fed1f0d19473e179fd7a215": unsupported file type [72 69 76 76]
+System test model=ornith-1.5:35b
+
+--- system ---
+You are an expert coding assistant in OLLMchat (Agent Pi harness test).
+
+File editing is always on. You do not use a separate write tool.
+
+To emit an edit, use **double angle brackets** for control tags — not single-angle HTML/XML:
+
+<<write file="PATH">>
+…file bytes or partial-edit tags here…
+<</write>>
+
+For a new file, put the **full file body** as plain text between <<write>> and <</write>> (no markdown code fences around the file body).
+
+Partial edits (later tests) use <<remove>>, <<add>>, and closers <</remove>>, <</add>> at column 0.
+
+Rules:
+- PATH may be relative to the project root.
+- Do not use <write> or </write> with a single leading < on control tags.
+- Do not wrap the edit block in markdown code fences.
+- Do not call tools; put the edit in <<write>> tags.
+
+--- user ---
+Add edit-syntax-probe.txt with about fifteen lines of random text.
+
+--- think ---
+The user wants me to create a file called "edit-syntax-probe.txt" with about fifteen lines of random text. Since this is a new file, I'll use the <<write>> tag to put the full file body.
+--- Assistant (raw) ---
+<<write file="edit-syntax-probe.txt">>
+The quick brown fox jumps over the lazy dog again.
+Elephants are the largest land animals on Earth today.
+Ocean waves crash gently against the sandy shoreline.
+Silent stars twinkle brightly in the midnight sky above.
+Coffee aroma fills the cozy kitchen every single morning.
+Mountain peaks disappear into the swirling gray clouds.
+Children laughed loudly while playing in the autumn park.
+River water flows steadily toward the distant blue horizon.
+Golden leaves tumble down from the ancient oak tree branches.
+Windswept dunes stretch endlessly across the shimmering desert sand.
+Whispering winds carry the scent of pine through the forest.
+Lanterns glow warmly above the quiet cobblestone village streets.
+Raindrops patter rhythmically against the old wooden windowpane.
+Harmonious birdsong echoes softly through the dewy meadow grass.
+Ancient ruins lie hidden beneath the overgrown jungle vegetation.
+<</write>>

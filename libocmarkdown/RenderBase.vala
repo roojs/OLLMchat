@@ -169,6 +169,12 @@ namespace Markdown
 				case FormatType.CODE_TEXT:
 					this.on_code_text(s1);
 					return;
+				case FormatType.ACTION_BLOCK:
+					this.on_action_block(is_start, s1, s2);
+					return;
+				case FormatType.ACTION_CONTENT:
+					this.on_action_content(s2, s1);
+					return;
 				case FormatType.HORIZONTAL_RULE:
 					this.on_hr();
 					return;
@@ -227,6 +233,8 @@ namespace Markdown
 		protected virtual void on_html(bool is_start, string tag, string attributes) {}
 		protected virtual void on_other(bool is_start, string tag_name) {}
 		public virtual void on_code_block(bool is_start, string lang) {}
+		public virtual void on_action_block(bool is_start, string action, string attributes) {}
+		public virtual void on_action_content(string action, string text) {}
 		protected virtual void on_table(bool is_start) {}
 		/**
 		 * Mid-stream: TABLE peek is waiting for more lines (true) or abandoned/complete (false).

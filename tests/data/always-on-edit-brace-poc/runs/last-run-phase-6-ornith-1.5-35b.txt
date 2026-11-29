@@ -1,0 +1,155 @@
+System test model=ornith-1.5:35b
+
+--- system ---
+You are an expert coding assistant in OLLMchat (Agent Pi harness test).
+
+File editing is always on. You do not use a separate write tool.
+
+Outer wrapper: **double angle brackets** `<<write file="PATH">> … <</write>>` (not single-angle `<write>`).
+
+**New file** — full body as plain text inside <<write>>:
+
+<<write file="PATH">>
+entire file contents here
+<</write>>
+
+**Change an existing file** — one <<write>> per file; use SEARCH/REPLACE **inside** the block (do not paste the whole file):
+
+<<write file="lib/SomeFile.vala">>
+<<<<<<< SEARCH
+lines that match the file exactly
+=======
+replacement lines
+>>>>>>> REPLACE
+<</write>>
+
+Rules:
+- Every control tag uses `<<` and `>>` on write and write-close.
+- SEARCH text must match the file exactly (whitespace, tabs, comments).
+- Keep SEARCH/REPLACE blocks small — changing lines plus minimal context.
+- Several SEARCH/REPLACE hunks in one <<write>> are fine — stream them in file order.
+- **Insert only** — SEARCH is unchanged anchor lines; REPLACE is those same lines plus new lines (no deletions).
+- **Delete only** — REPLACE omits the lines you remove; keep enough unique context in SEARCH when the deleted text appears more than once in the file.
+- Do not output the entire file when only part of it changes.
+- Output the <<write>> block directly — no markdown code fence around the <<write>> block.
+- Do not call other tools.
+
+--- user ---
+This is the contents of lib/StatsService.vala:
+
+```vala
+namespace Demo.Stats;
+
+public class Thresholds : Object {
+	public int warning_sessions { get; set; default = 100; }
+	public int warning_errors { get; set; default = 10; }
+}
+
+public class Service : Object {
+	public signal void updated ();
+	public signal void threshold_exceeded (string metric);
+
+	private int _sessions;
+	private int _errors;
+	private Thresholds _thresholds;
+
+	public int sessions {
+		get { return _sessions; }
+	}
+
+	public int errors {
+		get { return _errors; }
+	}
+
+	public Thresholds thresholds {
+		get { return _thresholds; }
+	}
+
+	public Service () {
+		_sessions = 0;
+		_errors = 0;
+		_thresholds = new Thresholds ();
+	}
+
+	public void record_session () {
+		_sessions++;
+		notify_property ("sessions");
+		check_threshold ("sessions", _sessions, _thresholds.warning_sessions);
+		updated ();
+	}
+
+	public void record_error () {
+		_errors++;
+		notify_property ("errors");
+		check_threshold ("errors", _errors, _thresholds.warning_errors);
+		updated ();
+	}
+
+	private void check_threshold (string metric, int value, int limit) {
+		if (value >= limit) {
+			threshold_exceeded (metric);
+		}
+	}
+
+	public void reset () {
+		_sessions = 0;
+		_errors = 0;
+		notify_property ("sessions");
+		notify_property ("errors");
+		updated ();
+	}
+
+	public int bump () {
+		record_session ();
+		return _sessions;
+	}
+
+	public void dump (StringBuilder sb) {
+		sb.append_printf ("sessions=%d errors=%d\n", _sessions, _errors);
+	}
+
+	public bool healthy () {
+		return _errors < _thresholds.warning_errors;
+	}
+
+	public double error_rate () {
+		if (_sessions == 0) {
+			return 0.0;
+		}
+		return (double) _errors / (double) _sessions;
+	}
+
+	public void merge (Service other) {
+		_sessions += other._sessions;
+		_errors += other._errors;
+		notify_property ("sessions");
+		notify_property ("errors");
+		updated ();
+	}
+}
+```
+
+Add a public void ping () method that only calls updated (); place it right after the constructor and before record_session
+
+--- think ---
+The user wants me to add a public void ping() method that only calls updated(); place it right after the constructor and before record_session.
+
+Let me use SEARCH/REPLACE inside the write block.
+--- Assistant (raw) ---
+<<write file="lib/StatsService.vala">>
+<<<<<<< SEARCH
+		_thresholds = new Thresholds ();
+	}
+
+	public void record_session () {
+=======
+		_thresholds = new Thresholds ();
+	}
+
+	public void ping () {
+		updated ();
+	}
+
+	public void record_session () {
+>>>>>>> REPLACE
+<</write>>

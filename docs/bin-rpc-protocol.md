@@ -28,7 +28,7 @@ OLLMrpc.Bin.register ("Folder", typeof (OLLMfiles.V2.Folder));
 
 Client and server each register the **same wire alias strings**; each maps an alias to whatever local `GLib.Type` implements that payload on that end. Property keys do not need `register()` — they appear on the wire and enter the per-connection name-token table via `TOKEN_REG_KEY`.
 
-Domain types implement `OLLMrpc.Bin.Serializable` for bin encoding. **`rpc_register()`** calls **`Bin.register`** — **not** at channel setup. Handler wiring (`Request.register` / `add_class` / FFI) is [`rpc-registration.md`](rpc-registration.md), not this file.
+Domain types implement `OLLMrpc.Bin.Serializable` for bin encoding. **`rpc_register()`** calls **`Bin.register`** — **not** at channel setup. Handler wiring and **`register_live`** are in [`rpc-registration.md`](rpc-registration.md) and **§15** below (`OLLMrpc.args`, live handles).
 
 ### General usage
 
@@ -615,17 +615,139 @@ Client `parse_object` constructs the proxy with
 
 **Decode:** property absent → `INVALID`. List methods treat `INVALID` as empty. One-object methods treat `INVALID` as no row.
 
+#### Empty `Gee.ArrayList` return (usage)
+
+Homogeneous object arrays take element `GType` from the **first row** on encode. An empty list has no row type on the wire; count-0 encode (if present) still decodes as `Gee.ArrayList<GLib.Object>`. Callers **cast** to their row type after decode — so protocol changes for “empty but typed” buys little.
+
+**Server** — zero rows for a **list** method: omit `retval`. Do not assign `OLLMrpc.val("o", empty_list)` (that becomes `GLib.Type.INVALID` and is omitted anyway).
+
+```vala
+request.reply(new OLLMrpc.Response() { id = request.id });
+```
+
+**Client** — **list** method: treat unset `retval` as an empty list of the row type you already know from the method name (not from `retval`).
+
+```vala
+if (response.retval.type() == GLib.Type.INVALID) {
+	rows = new Gee.ArrayList<YourRow>();
+} else {
+	rows = (Gee.ArrayList<YourRow>) response.retval.get_object();
+}
+```
+
+**Single-object** method: `INVALID` means no row — not an empty list. Do not use the client pattern above.
+
+Empty **`string[]`** on `retval` is different: it is encoded as a real boxed array, not omitted (see above).
+
+#### `string[]` on `retval` (Vala usage)
+
+**Server** — pack with `OLLMrpc.val("as", array)` (e.g. `Offering.open`, `Offering.enroll`). An empty vector is still sent (wire count `0`), not omitted like an empty object list.
+
+**Client (Vala)** — on success (`response.error == null`), read with:
+
+```vala
+var packed = (string[]) response.retval;
+```
+
+Do **not** branch on `response.retval.type() == typeof(string[])` — a decoded boxed `string[]` in `GValue` does not report that `GType`; that check rejects valid replies. Only use `response.retval.type() == GLib.Type.INVALID` when the handler may omit success `retval` (object **lists**, not normal `as` returns).
+
 See `libocrpc/Response.vala`, `libocrpc/Bin/StreamValue.vala`.
 
 ### Positional args (`Request.args`)
 
-Optional **`ANY[]`** (this section) on **`OLLMrpc.Request`**. Each element is one **`GLib.Value`** (type byte + payload via `Bin.StreamValue.write` / `read`).
+Optional **`ANY[]`** on **`OLLMrpc.Request`**. Pack in Vala with **`OLLMrpc.args(signature, …)`** — `signature` is a **DBus-style** string of complete types (same letters as **`Request.add_class`** method signatures). Each packed value becomes **one** element in `Request.args`, encoded on the wire as **one** `StreamValue` row inside the heterogeneous `ANY[]` (type byte `0x80` + count + elements).
 
-**Omit** when **`args.size == 0`**. Call arguments go on **`args`** (not a separate named param bag).
+**Omit** the whole `args` property when **`args.size == 0`**.
 
-No per-value direction flag and no wrapper object. No protocol version bump.
+```vala
+var req = new OLLMrpc.Request() {
+	method = "Folder.fetch_files",
+	args = OLLMrpc.args("siisSb", path, skip, limit, filter, paths, create)
+};
+```
 
-Helper / `OLLMrpc.args` letter **`V`** (capital) packs a held `GLib.Value` into that list. The wire row is the same flattened `StreamValue` encoding as any other `args` element (type byte + payload). There is no outer wrap type byte. Lowercase `v` remains the in-memory `GLib.Variant` args letter (Variant is not a type byte — §17).
+Dispatch, `add_class`, and how letters map to C parameters: [`rpc-registration.md`](rpc-registration.md).
+
+#### `OLLMrpc.args` letter table
+
+Letters match **`libocrpc/namespace.vala`** (`to_value` / `args`). Scalars use the same encodings as §7–§9 when they appear as `args[]` elements (scalars in `ANY[]` stay **big-endian**).
+
+| Letter | Vala argument | `Request.args` holds | On the wire (one `args[]` element) |
+| --- | --- | --- | --- |
+| `s` | `string` | `string` | `G_TYPE_STRING` |
+| `g` | signature string | `string` | `G_TYPE_STRING` |
+| `b` | `bool` | `bool` | `G_TYPE_BOOLEAN` |
+| `y` | `byte` | `uchar` | `G_TYPE_UCHAR` |
+| `n` `q` `i` `u` `x` `t` | int / uint / int64 / uint64 widths | same | matching `G_TYPE_*` |
+| `f` `d` | `float` / `double` | same | §7 float / double |
+| `o` | `GLib.Object` or lease **`uint64`** | object or handle | property stream **or** live lease id — **Live GObject handles** below |
+| `h` | unix fd int | `int` | `G_TYPE_INT` (fd as int) |
+| `as` | `string[]` | `string[]` boxed | `string[]` array (§15) |
+| `S` | `string[]` | same as `as` | **same wire as `as`** — see **FFI length** below |
+| `ai` | `int[]`, **`int` length** | `GLib.Variant` (`"ai"`) | numeric slab via Variant (§15 **Endian**) |
+| `ax` | `int64[]`, **`int` length** | `GLib.Variant` (`"ax"`) | same for `int64` |
+| `ay` | `GLib.Bytes` | `GLib.Bytes` | §13 blob / boxed |
+| `v` | `GLib.Variant` | `GLib.Variant` | in-memory carrier only — **not** a standalone type byte (§17) |
+| `V` | `GLib.Value` | copy of value | flattened `StreamValue` for that value |
+
+Concatenate letters in the signature (`"iss"`, `"siisSb"`, `"xai"`, …). Unknown letters are fatal at pack time.
+
+#### FFI: one wire row, extra C arguments (`S`, `ai`, `ax`)
+
+`Request.args` always has **one slot per signature letter**. **`Ffi.dispatch`** may pass **two** C arguments for one letter when the handler is plain C and needs an explicit length.
+
+| Letter | `OLLMrpc.args(…)` varargs | Values in `Request.args` | C args after `(self, Request)` |
+| --- | --- | --- | --- |
+| `as` | `string[]` only | 1 | `gchar**` (NUL-terminated vector; length implicit) |
+| `S` | `string[]` only | 1 (same encoding as `as`) | `gchar**` **and** `gint` length |
+| `ai` | `int[]`, **`int` length** | 1 (`Variant` `"ai"`) | `gint*` **and** `gint` length |
+| `ax` | `int64[]`, **`int` length** | 1 (`Variant` `"ax"`) | `gint64*` **and** `gint` length |
+
+Use **`S`** in **`add_class`** only when the C/Vala exported method takes **`string[]` plus length** (`fetch_files` uses `"sisSbb"`). Use **`as`** when a single `string[]` parameter is enough.
+
+```vala
+int[] ids = { 3, 9 };
+OLLMrpc.args("ai", ids, ids.length);
+
+int64[] wide = { 3, 9 };
+OLLMrpc.args("ax", wide, wide.length);
+```
+
+Empty **`ai` / `ax`**: pass length `0` (see `tests/rpc/values-test.vala`). On the wire the Variant has zero children; the FFI length argument is still `0`.
+
+**🚫** Do not confuse **`ai` / `ax`** (packed args + FFI) with GObject property **`int[]`** arrays in §15 — those use per-element type bytes and a different layout.
+
+#### Live GObject handles (registration and wire)
+
+Two registrations apply to every RPC peer (see also [`rpc-registration.md`](rpc-registration.md)):
+
+| API | Purpose |
+| --- | --- |
+| `OLLMrpc.Bin.register("File", typeof(File))` | Wire alias → local `GType` for **`Bin.Serializable`** property streams |
+| `OLLMrpc.Request.register("Folder", handler)` | Handler instance for `Folder.method` |
+| `OLLMrpc.Request.register_live("RPC-Live-Remote", remote)` | Live refcount/subscribe singletons; **`FfiOwner.live`** — `this` stays the handler, **`Request.lease_id`** is the target object |
+
+Boot pattern:
+
+```vala
+OLLMfiles.V2.File.rpc_register();           // Bin.register inside
+OLLMrpc.Request.register("Folder", folder);
+
+OLLMrpc.Live.Remote.rpc_register();         // add_class for rpc_ref / rpc_unref
+OLLMrpc.Request.register_live("RPC-Live-Remote", new OLLMrpc.Live.Remote());
+```
+
+**Leases.** `Transport.Connection.export(gobject)` pins a GObject and returns a connection-local **`uint64` handle**. Put it on **`Request.lease_id`** for method calls on that instance (`RPC-Live-Remote.rpc_unref`, typelib methods on a remote peer, etc.). **`lease_id == 0`** is omitted on the wire.
+
+**Encode when `Stream.live_handles` is true** (normal client ↔ daemon connection): a registered **`Live.Interface`** type (or non-`Serializable` export) in `args` / `retval` / object arrays is **not** a full property dump — `StreamValue` writes **schema type + lease `uint64`** (+ end token). **`Serializable`** types still use nested property streams unless they are live exports.
+
+**Decode.** Client `parse_object` builds proxies with `GLib.Object.new(type, "rpc-lid", handle)`. Consumers read **`OLLMrpc.Live.Interface.rpc_lid`**.
+
+Argument **`o`**: local **`Serializable`** → nested property stream; leased / live peer → **`uint64` handle** in the `GLib.Value` (see `Ffi` pack `"o"`). Server **`Gi`** calls **`connection.export()`** before packing returned GObjects into `retval`.
+
+#### `OLLMrpc.val` (returns)
+
+Mirror of **`args`** for a **single** return in **`Response.retval`**: `OLLMrpc.val("o", row)` / `OLLMrpc.val("i", n)`, etc. Empty **`Gee.ArrayList`** → unset value (omitted on wire) — see **Empty `Gee.ArrayList` return** above.
 
 ### Positional returns (`Response.args`)
 

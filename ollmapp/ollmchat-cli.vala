@@ -521,9 +521,7 @@ so the next token is not consumed as the image path (e.g. avoid: --image --model
 			var conn = this.config.connections.get(usage.connection);
 			var call = new OLLMchat.Call.ChatCompletions(conn, usage.model);
 			call.stream = true;
-			if (usage.model_obj != null) {
-				call.think = usage.model_obj.is_thinking;
-			}
+			call.think = true;
 			if (opt_ctx_num != -1) {
 				if (call.options == null) {
 					call.options = new OLLMchat.Call.Options();
@@ -536,12 +534,18 @@ so the next token is not consumed as the image path (e.g. avoid: --image --model
 			stdout.printf("System test model=%s\n\n", usage.model);
 			stdout.printf("--- system ---\n%s\n\n--- user ---\n%s\n\n",
 				system_body, user_body);
+			var think_header = false;
 			var assistant_header = false;
 			call.stream_chunk.connect((new_text, is_thinking, _response) => {
 				if (new_text.length == 0) {
 					return;
 				}
-				if (!assistant_header) {
+				if (is_thinking) {
+					if (!think_header) {
+						think_header = true;
+						stdout.printf("--- think ---\n");
+					}
+				} else if (!assistant_header) {
 					assistant_header = true;
 					stdout.printf("--- Assistant (raw) ---\n");
 				}
@@ -549,7 +553,7 @@ so the next token is not consumed as the image path (e.g. avoid: --image --model
 				stdout.flush();
 			});
 			var response = yield call.send(messages, null);
-			if (!assistant_header) {
+			if (!think_header && !assistant_header) {
 				stdout.printf("--- Assistant (raw) ---\n");
 			}
 			stdout.printf("\n");

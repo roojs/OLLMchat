@@ -224,6 +224,27 @@ namespace Markdown
 			print_indent();
 			stdout.printf("CODE_TEXT: \"%s\"\n", text);
 		}
+
+		public override void on_action_block(bool is_start, string action, string attributes)
+		{
+			print_indent();
+			stdout.printf(
+				"%s ACTION_BLOCK action=%s attrs=%s\n",
+				is_start ? "START" : "END",
+				action,
+				attributes);
+			if (is_start) {
+				indent_level++;
+			} else {
+				indent_level--;
+			}
+		}
+
+		public override void on_action_content(string action, string text)
+		{
+			print_indent();
+			stdout.printf("ACTION_CONTENT action=%s text=\"%s\"\n", action, text);
+		}
 		
 		public override void on_code_block(bool is_start, string lang)
 		{

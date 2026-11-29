@@ -103,6 +103,8 @@ namespace Markdown
 		U,
 		OTHER,
 		CODE_TEXT,
+		ACTION_BLOCK,
+		ACTION_CONTENT,
 		SOFTBR,
 		ENTITY,
 		/** For document model node_type discriminator (JSON polymorphic deserialization). */
@@ -134,6 +136,7 @@ namespace Markdown
 				case FormatType.TABLE_ROW:
 				case FormatType.TABLE_HCELL:
 				case FormatType.TABLE_CELL:
+				case FormatType.ACTION_BLOCK:
 					return true;
 				default:
 					return false;
@@ -189,6 +192,7 @@ namespace Markdown
 		public string is_literal { get; set; default = ""; }
 		public FormatType last_line_block { get; set; default = FormatType.NONE; }
 		public FormatType current_block { get; set; default = FormatType.NONE; }
+		public string current_action { get; set; default = ""; }
 		public bool at_line_start { get; set; default = true; }
 		/** True when at the first character of list item content (after marker); avoid ending list on block_match == 0 there. */
 		public bool at_list_start { get; set; default = false; }
@@ -228,6 +232,7 @@ namespace Markdown
 			this.state_stack.clear();
 			this.last_line_block = FormatType.NONE;
 			this.current_block = FormatType.NONE;
+			this.current_action = "";
 			this.at_line_start = true;
 			this.at_list_start = false;
 		}
@@ -319,6 +324,33 @@ namespace Markdown
 						text_start_pos = chunk_pos;
 					}
 					if (this.blockmap.handle_fence_result(fence_result, ref chunk_pos, chunk)) {
+						assert(str == "" && text_start_pos == chunk_pos);
+						return;
+					}
+					if (chunk_pos != saved_chunk_pos) {
+						text_start_pos = chunk_pos;
+					}
+					continue;
+				}
+
+				if (this.current_block == FormatType.ACTION_BLOCK) {
+					if (!this.at_line_start) {
+						if (this.blockmap.check_action_newline(ref chunk_pos, chunk)) {
+							assert(str == "" && text_start_pos == chunk_pos);
+							return;
+						}
+						if (chunk_pos != saved_chunk_pos) {
+							text_start_pos = chunk_pos;
+						}
+						continue;
+					}
+					var peek_tag_pos = chunk_pos;
+					var peek_result = this.blockmap.peek_action_end(
+						chunk, ref chunk_pos, this.current_action, is_end_of_chunks);
+					if (chunk_pos != peek_tag_pos) {
+						text_start_pos = chunk_pos;
+					}
+					if (this.blockmap.handle_action_result(peek_result, ref chunk_pos, chunk)) {
 						assert(str == "" && text_start_pos == chunk_pos);
 						return;
 					}
@@ -750,6 +782,13 @@ namespace Markdown
 				text_start_pos = chunk_pos;
 				return;
 			}
+			if (this.current_block == FormatType.ACTION_BLOCK) {
+				this.renderer.on_node(FormatType.ACTION_CONTENT, false, "\n", this.current_action);
+				this.at_line_start = true;
+				chunk_pos += 1;
+				text_start_pos = chunk_pos;
+				return;
+			}
 			if (this.current_block == FormatType.TABLE) {
 				this.do_block(false, FormatType.TABLE);
 				this.current_block = FormatType.NONE;
@@ -1014,6 +1053,9 @@ namespace Markdown
 						this.renderer.on_node(FormatType.TABLE, false);
 						this.table_state = null;
 					}
+					break;
+				case FormatType.ACTION_BLOCK:
+					this.renderer.on_node(FormatType.ACTION_BLOCK, is_start, this.current_action, lang);
 					break;
 				case FormatType.NONE:
 					// No block to handle

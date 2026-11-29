@@ -306,6 +306,9 @@ namespace OLLMchat.Settings
 			// For each model, get detailed information including capabilities
 			// Replicates original: yield this.show_model(model.name) for each
 			foreach (var model in models_list) {
+				if (model.name.contains(".trycloudflare.com")) {
+					continue;
+				}
 				current_model_names.add(model.name);
 				model.connection = this;
 
