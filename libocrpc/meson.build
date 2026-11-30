@@ -138,6 +138,7 @@ ocrpc_core_src = namespace_src + files([
   'Transport/HttpServer.vala',
   'Transport/HttpClient.vala',
   'Transport/HttpStream.vala',
+  'Transport/ReplyInputStream.vala',
   'Transport/TlsClient.vala',
   'Http/Route.vala',
   'Daemon.vala',

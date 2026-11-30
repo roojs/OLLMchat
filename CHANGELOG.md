@@ -11,7 +11,17 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.20] - Unreleased
+## [1.4.21] - Unreleased
+
+Work since **1.4.20** (2026-11-27).
+
+### Fixed
+
+#### libocrpc
+
+- `Transport.TlsClient.call` retries stalled TLS reads through `ReplyInputStream` while waiting for a reply instead of polling and calling `Bin.Stream.parse` again after `WOULD_BLOCK`, so a partial enroll response no longer mis-parses body bytes as a new root message
+
+## [1.4.20] - 2026-11-27
 
 Work since **1.4.19** (2026-11-27).
 

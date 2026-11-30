@@ -123,6 +123,7 @@ namespace OLLMrpc.Transport
 		 */
 		public bool connected { get; private set; default = false; }
 		private int fd = -1;
+		private ReplyInputStream? reply_in = null;
 		private uint watch_id = 0;
 		private bool watching = false;
 		private GLib.Mutex mutex = GLib.Mutex();
@@ -177,7 +178,11 @@ namespace OLLMrpc.Transport
 				});
 			}
 			tls.handshake();
-			this.bin.in_stream = new GLib.DataInputStream(tls.get_input_stream());
+			this.reply_in = new ReplyInputStream(
+				tls.get_input_stream(),
+				conn.socket.fd
+			);
+			this.bin.in_stream = new GLib.DataInputStream(this.reply_in);
 			this.bin.in_stream.set_byte_order(GLib.DataStreamByteOrder.BIG_ENDIAN);
 			this.bin.out_stream = new GLib.DataOutputStream(tls.get_output_stream());
 			this.bin.out_stream.set_byte_order(GLib.DataStreamByteOrder.BIG_ENDIAN);
@@ -214,7 +219,7 @@ namespace OLLMrpc.Transport
 				this.mutex.unlock();
 				throw e;
 			}
-			var reply_wait = GLib.get_monotonic_time() + 10 * 1000000;
+			this.reply_in.wait_until = GLib.get_monotonic_time() + 10 * 1000000;
 			while (true) {
 				try {
 					var parsed = this.bin.parse();
@@ -226,6 +231,7 @@ namespace OLLMrpc.Transport
 					if (!(parsed is Response)) {
 						continue;
 					}
+					this.reply_in.wait_until = 0;
 					this.mutex.unlock();
 					if (!this.watching) {
 						return (Response) parsed;
@@ -236,23 +242,18 @@ namespace OLLMrpc.Transport
 					});
 					return (Response) parsed;
 				} catch (GLib.IOError e) {
-					if (e.code != GLib.IOError.WOULD_BLOCK ||
-						GLib.get_monotonic_time() >= reply_wait) {
-						this.mutex.unlock();
-						if (!this.watching) {
-							throw e;
-						}
-						GLib.Idle.add(() => {
-							this.watch();
-							return false;
-						});
+					this.reply_in.wait_until = 0;
+					this.mutex.unlock();
+					if (!this.watching) {
 						throw e;
 					}
-					var reply_poll = GLib.PollFD();
-					reply_poll.fd = this.fd;
-					reply_poll.events = GLib.IOCondition.IN;
-					GLib.poll(new GLib.PollFD[] { reply_poll }, 200);
+					GLib.Idle.add(() => {
+						this.watch();
+						return false;
+					});
+					throw e;
 				} catch (GLib.Error e) {
+					this.reply_in.wait_until = 0;
 					this.mutex.unlock();
 					if (!this.watching) {
 						throw e;
