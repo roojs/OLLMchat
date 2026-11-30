@@ -1,6 +1,6 @@
-# Always-on `<<write>>` stream parser and apply
+# Always-on `<<write>>` — Phase 1 parser (`libocmarkdown`)
 
-**Status:** ⏳
+**Status:** ✅
 
 ## User decisions required
 
@@ -588,56 +588,13 @@ Wire expected DummyRenderer lines in [`tests/test-markdown-parser.sh`](../../tes
 - **Verify**
   - `meson test -C build test-markdown-parser` — 9/9 pass (including repro fixture).
 
----
+## Continued in
 
-### Phase 2 — Capture during streaming
-
-**Goal**
-
-- Buffer each completed `<<write>>` block; parse **whole-file body** or **SEARCH/REPLACE** hunks; enqueue `FileChange`(s) like fence capture; apply on turn end (reuse [`Stream`](../../liboctools/EditMode/Stream.vala) queue / RPC path where possible).
-
-**Steps**
-
-- Use **parsed `file` attribute** from Phase 1 callback (no second attribute parse on the raw line); map path → project `OLLMfiles.File`; reject malformed blocks with user-visible errors.
-- **Always-on** — construct `Stream` (or successor) **without** tool activation; wire [`Agent.Base`](../../libollmchat/Agent/Base.vala) assistant stream chunks for every session that today can reach EditMode (not Pi-only).
-- Parser apply on static corpus from harness `runs/` before live agent loop.
-
-**Pass**
-
-- Offline: apply phase 4–7 captures to temp files; diff matches ask.
-- In-app: one assistant turn with `<<write>>` updates an in-project file with diff review unchanged from fence flow.
-
----
-
-### Phase 3 — Permissions
-
-**Goal**
-
-- Wire each captured `<<write>>` through [`build_perm_question()`](../../liboctools/EditMode/Request.vala); **allow / reject** only for outside-project paths.
-
-**Steps**
-
-- One permission check per outside path / block (**Permissions** section — multiple `<<write>>`).
-- Reject → block not applied; allow → join existing diff-review / apply queue.
-
-**Pass**
-
-- In-project: silent apply. Outside: no apply until user allows.
-
----
-
-### Later (not Phase 1–3)
-
-- XML-heavy file bodies in harness (phase 8 sketch in archived report).
-- Remove **`write`** / **`edit_mode`** registration after always-on is stable.
+- [`2026-11-30-FEATURE-always-on-write-capture-display-apply.md`](../2026-11-30-FEATURE-always-on-write-capture-display-apply.md) — Phase 2 (GTK `SourceView` preview + capture/apply) and Phase 3 (permissions).
 
 ## LLM
 
-- ℹ️ **2026-11-29** — Scope: all edit-stream agents (not Pi-only); shared `liboctools/EditMode` + assistant markdown stream.
-- ℹ️ Opened after user confirmed design; viability report → [`done/2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md`](done/2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md).
-- ℹ️ **2026-11-29** — **Permissions** section added here (no archived permission pointer).
-- ℹ️ **Phase 1** — `mp` / `eat` for openers only; in-mode body bypasses BlockMap markers (SEARCH hunks are plain `ACTION_CONTENT`).
-- ℹ️ **Phase 1** — proposal fences aligned to `docs/coding-standards.md` + in-tree `libocmarkdown` style (2026-11-29).
-- ℹ️ **Phase 1** — consistent `action_*` API names; dropped `angle_*` (`on_action_block` like `on_code_block`).
-- ✔️ **2026-11-29** — **Phase 1 signed off** (user): land + `meson test -C build test-markdown-parser` 9/9; EditMode/GTK still Phase 2+.
+- ℹ️ **2026-11-29** — Opened after user confirmed design; viability report → [`done/2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md`](done/2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md).
+- ✔️ **2026-11-29** — Phase 1 landed; `meson test -C build test-markdown-parser` 9/9.
+- ✅ **2026-11-30** — User confirmed Phase 1 complete; archived. Phases 2–3 → successor bug above.
 - ℹ️ Harness: [`tests/data/always-on-edit-brace-poc/`](../../tests/data/always-on-edit-brace-poc/).
