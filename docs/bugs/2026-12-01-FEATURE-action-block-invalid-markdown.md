@@ -166,7 +166,7 @@ START ACTION tag=write attrs=1 keys file=x
   END ACTION tag=write attrs=0 keys error=1
 ```
 
-### D — Closer with spaces inside brackets
+### D — Closer with spaces inside brackets (not a valid closer)
 
 - **Sample in**
 
@@ -177,14 +177,15 @@ body
 ```
 
 - **What fired**
-  - `<< /write >>` accepted (`payload.strip()` → `/write`).
-  - Clean `END ACTION` on that line (not EOS).
+  - Inner payload must be exactly `/<tag>` after whole-line strip — spaces inside `<<…>>` make ` /write ` fail `has_prefix("/")` ([`peek_action_end`](../../libocmarkdown/BlockMap.vala)).
+  - Line is **`ACTION BODY`**; block ends at EOS with **`error=1`** (same class as wrong-tag closer).
 - **Trace excerpt**
 
 ```text
 START ACTION tag=write attrs=1 keys file=x
   ACTION BODY text="body"
-  END ACTION tag=write attrs=0 keys
+  ACTION BODY text="<< /write >>"
+  END ACTION tag=write attrs=0 keys error=1
 ```
 
 ### E — False marker (`<<<`, not a hunk line)
@@ -284,7 +285,7 @@ END: <p>
 
 ## Codebase observed behavior
 
-- **Closer match** — [`BlockMap.peek_action_end`](../../libocmarkdown/BlockMap.vala): whole-line `<<…>>`, payload after strip must be `/<tag>` matching `parser.current_action`; else peek **0** → body line.
+- **Opener / closer** — [`BlockMap.peek`](../../libocmarkdown/BlockMap.vala) and [`peek_action_end`](../../libocmarkdown/BlockMap.vala): whole-line `<<…>>` checked on the **raw** `line` slice (`has_prefix("<<")` / `has_suffix(">>")`); no `line.strip()` or payload `.strip()`. Leading space on the line → not an action tag line (eat may still see `<<` after indent, then validation returns 0).
 - **EOS close** — [`Parser.add`](../../libocmarkdown/Parser.vala) `is_end_of_chunks` + open `ACTION_BLOCK`: set **`has_error`**, `do_block(false)`, clear parser/blockmap fields (same steps as [`handle_action_result`](../../libocmarkdown/BlockMap.vala) on a matching closer).
 - **Valid closer** — `handle_action_result` when `peek_action_end` matches; `has_error` stays false; no `error=` on end trace.
 

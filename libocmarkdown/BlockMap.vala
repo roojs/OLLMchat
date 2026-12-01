@@ -267,17 +267,17 @@ namespace Markdown
 			}
 
 			if (matched_block == FormatType.ACTION_BLOCK) {
-				if (!stripped.has_prefix("<<") || !stripped.has_suffix(">>")) {
+				if (!line.has_prefix("<<") || !line.has_suffix(">>")) {
 					return 0;
 				}
-				var payload = stripped.substring(2, stripped.length - 4).strip();
+				var payload = line.substring(2, line.length - 4);
 				if (payload.length == 0 || payload.has_prefix("/")) {
 					return 0;
 				}
 				if (this.action_block == null) {
 					this.action_block = new ActionBlock(this.parser);
 				}
-				var line_complete = stripped.has_suffix(">>")
+				var line_complete = line.has_suffix(">>")
 					&& (line_end != -1 || is_end_of_chunks);
 				var attr_peek = this.action_block.check_attrs(
 					payload, line_complete);
@@ -605,15 +605,14 @@ namespace Markdown
 				? (int) chunk.length - chunk_pos
 				: line_end - chunk_pos;
 			var line = chunk.substring(chunk_pos, line_len);
-			var stripped_line = line.strip();
-			if (!stripped_line.has_prefix("<<") || !stripped_line.has_suffix(">>")) {
+			if (!line.has_prefix("<<") || !line.has_suffix(">>")) {
 				return 0;
 			}
-			var payload = stripped_line.substring(2, stripped_line.length - 4).strip();
+			var payload = line.substring(2, line.length - 4);
 			if (!payload.has_prefix("/")) {
 				return 0;
 			}
-			var closer_action = payload.substring(1).strip();
+			var closer_action = payload.substring(1);
 			if (closer_action != expected_action) {
 				return 0;
 			}
