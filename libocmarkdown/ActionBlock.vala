@@ -18,8 +18,8 @@
 
 namespace Markdown {
 	/**
-	 * Streaming state for one whole-line {@code <<tag …>>} block until
-	 * {@code <</tag>>}.
+	 * Streaming state for one whole-line ''<<tag …>>'' block until
+	 * ''<</tag>>''.
 	 *
 	 * Owns tag-line attribute parsing and body pass/hold for hunk markers.
 	 */
@@ -44,12 +44,12 @@ namespace Markdown {
 			default = new Gee.HashMap<string, string>();
 		}
 
-		/** Tag from {@code <<tag …>>} (e.g. write). */
+		/** Tag from ''<<tag …>>'' (e.g. write). */
 		public string tag { get; private set; default = ""; }
 
 		/**
-		 * Set before {@code on_action(false)} when the block ends without a matching
-		 * {@code <</tag>>} line (e.g. stream EOS).
+		 * Set before {@link RenderBase.on_action}(false) when the block ends without a
+		 * matching ''<</tag>>'' line (e.g. stream EOS).
 		 */
 		public bool has_error { get; set; default = false; }
 
@@ -75,10 +75,10 @@ namespace Markdown {
 		}
 
 		/**
-		 * Feed the tag-line payload inside {@code <<…>>}.
+		 * Feed the tag-line payload inside ''<<…>>''.
 		 *
-		 * @param payload Text inside the angle brackets (after {@code <<})
-		 * @param line_complete True when {@code >>} and newline or EOS are present
+		 * @param payload Text inside the angle brackets (after ''<<'')
+		 * @param line_complete True when ''>>'' and newline or EOS are present
 		 * @return -1 need more; 1 tag line done ({@link State.BODY}); 0 reject
 		 */
 		public int check_attrs(string payload, bool line_complete) {

@@ -243,7 +243,7 @@ namespace Markdown
 		public virtual void on_code_block(bool is_start, string lang) {}
 
 		/**
-		 * Whole-line {@code <<tag …>>} / {@code <</tag>>} for one {@link ActionBlock}.
+		 * Whole-line ''<<tag …>>'' / ''<</tag>>'' for one {@link ActionBlock}.
 		 *
 		 * @param is_start True on opener, false on closer
 		 * @param block Live block (tag, attrs, changes)

@@ -225,7 +225,7 @@ namespace Markdown
 			stdout.printf("CODE_TEXT: \"%s\"\n", text);
 		}
 
-		/** Trace whole-line {@code <<…>>} / {@code <</tag>>} with tag and attrs. */
+		/** Trace whole-line ''<<…>>'' / ''<</tag>>'' with tag and attrs. */
 		public override void on_action(bool is_start, ActionBlock block)
 		{
 			print_indent();
@@ -252,7 +252,7 @@ namespace Markdown
 			}
 		}
 
-		/** Trace {@code SEARCH} / {@code DIVIDER} / {@code REPLACE} marker segments. */
+		/** Trace SEARCH / DIVIDER / REPLACE marker segments. */
 		public override void on_action_marker(bool is_start, ActionKind kind)
 		{
 			print_indent();
