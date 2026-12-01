@@ -169,11 +169,19 @@ namespace Markdown
 				case FormatType.CODE_TEXT:
 					this.on_code_text(s1);
 					return;
-				case FormatType.ACTION_BLOCK:
-					this.on_action_block(is_start, s1, s2);
-					return;
 				case FormatType.ACTION_CONTENT:
-					this.on_action_content(s2, s1);
+					this.on_action_body(s1);
+					return;
+				case FormatType.ACTION_SEARCH:
+				case FormatType.ACTION_DIVIDER:
+				case FormatType.ACTION_REPLACE:
+					var kind = ActionKind.SEARCH;
+					if (type == FormatType.ACTION_DIVIDER) {
+						kind = ActionKind.DIVIDER;
+					} else if (type == FormatType.ACTION_REPLACE) {
+						kind = ActionKind.REPLACE;
+					}
+					this.on_action_marker(is_start, kind);
 					return;
 				case FormatType.HORIZONTAL_RULE:
 					this.on_hr();
@@ -233,8 +241,29 @@ namespace Markdown
 		protected virtual void on_html(bool is_start, string tag, string attributes) {}
 		protected virtual void on_other(bool is_start, string tag_name) {}
 		public virtual void on_code_block(bool is_start, string lang) {}
-		public virtual void on_action_block(bool is_start, string action, string attributes) {}
-		public virtual void on_action_content(string action, string text) {}
+
+		/**
+		 * Whole-line ''<<tag …>>'' / ''<</tag>>'' for one {@link ActionBlock}.
+		 *
+		 * @param is_start True on opener, false on closer
+		 * @param block Live block (tag, attrs, changes)
+		 */
+		public virtual void on_action(bool is_start, ActionBlock block) {}
+
+		/**
+		 * Hunk marker segment inside an action block body line.
+		 *
+		 * @param is_start True at segment start, false at segment end
+		 * @param kind Search, divider, or replace
+		 */
+		public virtual void on_action_marker(bool is_start, ActionKind kind) {}
+
+		/**
+		 * Streaming body text inside an open action block (not a marker line).
+		 *
+		 * @param text Body fragment from the parser
+		 */
+		public virtual void on_action_body(string text) {}
 		protected virtual void on_table(bool is_start) {}
 		/**
 		 * Mid-stream: TABLE peek is waiting for more lines (true) or abandoned/complete (false).

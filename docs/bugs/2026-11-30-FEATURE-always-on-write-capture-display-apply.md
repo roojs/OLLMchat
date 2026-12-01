@@ -7,7 +7,7 @@
 - 💩 **Where capture lives** — **(Recommended)** always-on default: [`Render.on_action_*`](../../libocmarkdown/RenderBase.vala) → [`Request.on_action_*`](../../liboctools/EditMode/Request.vala) **(replaces** deleted `on_stream_chunk`) → [`Stream`](../../liboctools/EditMode/Stream.vala); [`Tool.activate_action`](../../liboctools/EditMode/Tool.vala) + `Tool.actions` **(replaces** monitor + `process_chunk` path). **No new capture class** (user 2026-11-30).
 - 💩 **Apply timing** — per **`<</write>>` close** (apply or queue as soon as block completes) vs **assistant turn end** only vs **both** (preview streams per block; apply batches at turn end). Proposal below: **finalize hunks on block close**; **RPC apply** when permitted immediately else **hold in queue** until allow; turn end drains leftover queue.
 - 💩 **Legacy `write` / `edit_mode` tools** — Phase 2–3 **removes** stream-monitor + fence capture either way; choice is whether the **tool schema/UI shell** stays registered for old agents ([💩](#user-decisions-required) — not whether `process_chunk` stays).
-- 💩 **Markdown attrs** — [`2026-11-30-FEATURE-action-block-key-value-attributes.md`](2026-11-30-FEATURE-action-block-key-value-attributes.md): Phase 1 interim signature, Phase 2 parse, **Phase 3 `on_action_marker`** before capture relies on hunk lines.
+- 💩 **Invalid action markdown** — [`2026-12-01-FEATURE-action-block-invalid-markdown.md`](2026-12-01-FEATURE-action-block-invalid-markdown.md): optional; capture can ship on happy path first.
 - 💩 **Permission flow** — Phase 3 wiring TBD (not a separate “dialogue” UX); uses existing [`build_perm_question`](../../liboctools/EditMode/Request.vala) + [`ChatPermission.Provider`](../../libollmchat/ChatPermission/Provider.vala).
 
 ## User reported
@@ -17,6 +17,7 @@
 - 🔷 **SEARCH/REPLACE** sections: removed lines **red**, added lines **green**; **parser** emits marker lines as events so **both** GTK preview and **`Stream`** see hunks (not duplicated regex in renderer + tool).
 - 🔷 Edit capture should be **always on** — today [`Stream.process_chunk`](../../liboctools/EditMode/Stream.vala) bails when `request.tool.active` is false; replace with a path that does **not** require `write` / `edit_mode` activation.
 - 🔷 **Store** completed blocks; **apply on close** when allowed; **hold** when permission or project state blocks apply.
+- 🔷 **Two consumers of the same parser stream** — **preview** sees markers + body chunks; **`ActionBlock.changes`** is built in the **parser** (`Markdown.Change`); **`Stream`** reads it on **`on_action(false, block)`** only.
 
 ## Success scenario
 
@@ -67,7 +68,7 @@ None.
 
 ## Proposed fix
 
-**Depends on:** [`done/2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md`](done/2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md); markdown attrs API: [`2026-11-30-FEATURE-action-block-key-value-attributes.md`](2026-11-30-FEATURE-action-block-key-value-attributes.md) (**Phase 1 interim** signature + empty map only until that bug’s Phase 2 is approved).
+**Depends on:** [`done/2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md`](done/2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md); markdown attrs + markers: [`done/2026-12-01-CLOSED-action-block-key-value-attributes.md`](done/2026-12-01-CLOSED-action-block-key-value-attributes.md).
 
 **Verify proposed Vala** ([`docs/guide-to-writing-plans.md` Verify proposed Vala](../../docs/guide-to-writing-plans.md#verify-proposed-vala-code)): router slugs read for these fences — `temporary-variables`, `this-prefix`, `method-names-new-methods`, `building-strings-in-loops`, `docblocks`, `gobject-construct-blocks`, `brace-placement`, `try-catch-scope`, `reducing-nesting`, `switch-case`, `glib-namespace-prefix`.
 
@@ -78,15 +79,36 @@ None.
 - **Always-on `<<write>>` is the default edit capture path** — every assistant markdown feed; no prior `write` / `edit_mode` tool turn.
 - Registry name is **`actions`** (not `action_write_requests`). **Legacy** fence + tool activation is temporary only ([💩 Legacy tools](#user-decisions-required)).
 
-**Architecture (no new types)**
+### Streaming contract — preview vs tool
+
+**🔷 User model (2026-12-01)** — one ordered callback stream from the parser; **Render** and **Stream** both subscribe; **Tool**/`Request` apply only on **finished hunks**.
+
+| Step | Parser callback | Preview (`Render` / `RenderSourceView`) | `Stream` capture |
+|------|-----------------|----------------------------------------|------------------|
+| 1 | `on_action(true, ActionBlock)` | Open frame from `block.tag` / `block.attrs` | Renderer only (optional `open_action` from attrs) |
+| 2 | `on_action_marker(true, SEARCH)` | **Change mode → remove** | Renderer only |
+| 3 | `on_action_body` × N | Append in remove colour | Parser only — also fills **`ActionBlock.segment_body`** |
+| 4 | `on_action_marker(false, SEARCH)` (+ divider ends on same line) | **Change mode → add** | Parser **`changes.add(Change(SEARCH, …))`** |
+| 5 | `on_action_body` × N | Append in add colour | Parser only |
+| 6 | **`on_action_marker(false, REPLACE)`** | Hunk done (preview neutral) | Parser **`changes.add(Change(REPLACE, …))`** |
+| 7 | Repeat 2–6 | Multiple hunks | More rows on **`block.changes`** |
+| 8 | `on_action(false, ActionBlock)` | Close frame | **`close_action(block)`** — walk **`block.changes`** → `FileChange` / queue |
+
+- ℹ️ Hooks — **`on_action(is_start, ActionBlock)`**, **`on_action_marker(is_start, kind)`**, **`on_action_body(text)`** (no redundant action string).
+- 🔷 **Tool / `Stream`** — **`on_action(false, block)`** only for apply: read **`block.changes`** + **`block.attrs`**. Ignore **`on_action_body`** / **`on_action_marker`** for capture (preview via **`Render`**).
+- 🔷 **GTK** — uses **`on_action(true, …)`**, marker **starts**, and **`on_action_body`** for streaming preview.
+- 🔷 **`Markdown.Change`** + **`ActionBlock.changes`** — owned in [`libocmarkdown`](../../libocmarkdown/) (attrs bug Phase 2 **#### 2**). **No** capture type in EditMode.
+
+**Architecture**
 
 | Existing type | Role for always-on `<<write>>` |
 | ------------- | ------------------------------ |
 | [`Request`](../../liboctools/EditMode/Request.vala) | **Remove** `on_stream_chunk`, fence finalize in `on_message_completed`, `defer_stream_monitor`; **replace** `on_message_completed` (Phase 3 permission placeholder); **add** `open_stream`, `on_action_*`. Monitor via `activate_action` only (turn-end, not chunk capture). |
-| [`Stream`](../../liboctools/EditMode/Stream.vala) | **Remove** `process_chunk`; **add** `open_action`, line-aware `add_action_text`, `add_action_marker`, `close_action`. |
-| [`libocmarkdown`](../../libocmarkdown/) | [`2026-11-30-FEATURE-action-block-key-value-attributes.md`](2026-11-30-FEATURE-action-block-key-value-attributes.md) — attrs map + **Phase 3** `on_action_marker` hunk lines. |
+| [`Stream`](../../liboctools/EditMode/Stream.vala) | **`close_action(block)`** maps **`block.changes`** → `FileChange`; preview via **`add_action_text`** only. |
+| [`ActionBlock`](../../libocmarkdown/ActionBlock.vala) / [`Change`](../../libocmarkdown/Change.vala) | Parser builds **`changes`** (see attrs bug). |
+| [`libocmarkdown`](../../libocmarkdown/) | attrs bug Phase 3 — **`on_action_marker`**, **`on_action_body`**. |
 | [`Tool`](../../liboctools/EditMode/Tool.vala) | `actions` property (`request_id` → `Request`); **one new Request per `<<write>>` opener** (multiple blocks per turn, same path allowed). |
-| [`Render`](../../libocmarkdowngtk/Render.vala) | `on_action_marker` → preview phase; `on_action_content` → UI + EditMode (no hunk detection here). |
+| [`Render`](../../libocmarkdowngtk/Render.vala) | `on_action_marker` → preview phase; `on_action_body` → UI + EditMode. |
 | [`ChatView`](../../libollmchatgtk/ChatView.vala) | Wire `edit_tool` / `edit_agent`; `clear_actions` on turn end. |
 
 **Always-on (no tool activation)**
@@ -105,7 +127,7 @@ Design that is **going away** ([`done/2026-11-28-CLOSED-edit-mode-tool-activatio
 | `execute_request()` inline file + `Stream` setup | `yield open_stream()`; tool UI / LLM instruction tail stays only while `write` tool still registered ([💩](#user-decisions-required)) |
 | `add_stream_monitor` from legacy `execute_request` (chunk capture) | *(delete)* — parser feeds body, not `stream_chunk` |
 | `add_stream_monitor` for action `Request` | **Replace** — register in `activate_action` after `open_stream` (turn-end `on_message_completed` only) |
-| `Request.on_stream_chunk` → `process_chunk` | *(delete)* — `Request.on_action_content` → `add_action_text` |
+| `Request.on_stream_chunk` → `process_chunk` | *(delete)* — `Request.on_action_body` → `add_action_text` |
 | `on_message_completed` fence finalize (`process_complete_content`, `finalize_and_handle_response`) | *(delete)* — **replace** with Phase 3 permission + drain held applies (see below) |
 | `Stream.process_chunk` / fence ``` line scanner | *(delete)* — `try_parse_action` on `close_action` |
 | `Stream.process_complete_content` non-stream fallback | *(delete)* — always-on is streaming parser chunks |
@@ -125,7 +147,7 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 **Pass**
 
 - In-app stream of phase-4 harness excerpt shows coloured hunks and updates project file after close (in-project).
-- Unit/offline: feed [`repro-action-write-block.md`](../../tests/markdown/repro-action-write-block.md) through `Request.on_action_*` → `Stream.close_action()` → expected `FileChange` count (new test under `tests/`) **after** [`2026-11-30-FEATURE-action-block-key-value-attributes.md`](2026-11-30-FEATURE-action-block-key-value-attributes.md) **Phase 2** populates `attrs["file"]`.
+- Unit/offline: feed repro through parser → `ActionBlock.changes` count/kinds + `Stream.close_action(block)` → `FileChange` count **after** attrs bug Phase 2 **`attrs.get("file")`**.
 
 #### 1. `liboctools/EditMode/Request.vala` — remove monitor path; `on_action_*` → `stream_handler`
 
@@ -133,9 +155,9 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 
 **Where:** delete overrides listed in **Remove**; add methods where noted.
 
-**Depends on:** [`2026-11-30-FEATURE-action-block-key-value-attributes.md`](2026-11-30-FEATURE-action-block-key-value-attributes.md) Phase 1 interim signature (proposals here assume `Gee.HashMap` third arg).
+**Depends on:** [`done/2026-12-01-CLOSED-action-block-key-value-attributes.md`](done/2026-12-01-CLOSED-action-block-key-value-attributes.md) (`on_action` / `on_action_marker` / `on_action_body` + `ActionBlock.changes`).
 
-**Named methods:** `open_stream`, `on_action_block`, `on_action_content`, `on_action_marker`; **replace** `on_message_completed` (keep override).
+**Named methods:** `open_stream`, `on_action`, `on_action_body`, `on_action_marker`; **replace** `on_message_completed` (keep override).
 
 ##### Remove
 
@@ -258,48 +280,33 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 ##### Add
 
 ```vala
-		/**
-		 * Parser <<write>> open/close; replaces removed on_stream_chunk.
-		 *
-		 * @param is_start True on <<write …>>, false on <</write>>
-		 * @param action Tag name (write only today)
-		 * @param attrs Opener key/value attributes from markdown (e.g. file)
-		 */
-		public void on_action_block(
-			bool is_start,
-			string action,
-			Gee.HashMap<string, string> attrs)
+		public void on_action_body(string text)
 		{
-			if (action != "write" || this.stream_handler == null) {
-				return;
-			}
-			if (is_start) {
-				this.stream_handler.open_action();
-				return;
-			}
-			this.stream_handler.close_action.begin();
-		}
-
-		/**
-		 * Streaming <<write>> body chunk.
-		 *
-		 * @param action Tag name
-		 * @param text Body fragment
-		 */
-		public void on_action_content(string action, string text)
-		{
-			if (action != "write" || this.stream_handler == null) {
+			if (this.stream_handler == null) {
 				return;
 			}
 			this.stream_handler.add_action_text(text);
 		}
 
-		public void on_action_marker(string action, string marker)
+		public void on_action_marker(
+			bool is_start,
+			Markdown.ActionKind kind)
 		{
-			if (action != "write" || this.stream_handler == null) {
+			// Capture ignores markers — parser already recorded `block.changes`.
+		}
+
+		public void on_action(
+			bool is_start,
+			Markdown.ActionBlock block)
+		{
+			if (block.tag != "write" || this.stream_handler == null) {
 				return;
 			}
-			this.stream_handler.add_action_marker(marker);
+			if (is_start) {
+				// Renderer opens UI; Stream file from block.attrs when wired.
+				return;
+			}
+			this.stream_handler.close_action.begin(block);
 		}
 ```
 
@@ -339,10 +346,10 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 				throw new GLib.IOError.INVALID_ARGUMENT(
 					"unsupported action: " + action);
 			}
-			if (!attrs.has_key("file") || attrs["file"] == "") {
+			if (!attrs.has_key("file") || attrs.get("file") == "") {
 				throw new GLib.IOError.INVALID_ARGUMENT("file attribute is required");
 			}
-			var file_path = attrs["file"];
+			var file_path = attrs.get("file");
 			var req = new Request (
 				tool: this,
 				agent: agent,
@@ -364,15 +371,15 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 
 (No `add_stream_monitor`, no fence activation UI — parser/renderer drive capture.)
 
-#### 3. `liboctools/EditMode/Stream.vala` — remove fence stream; `open_action` / `close_action`
+#### 3. `liboctools/EditMode/Stream.vala` — fence removal; preview text; `close_action(block)`
 
-**Why:** Same class owns apply queue; **delete** fence line scanner fed by `process_chunk`.
+**Why:** Apply reads **`Markdown.Change`** rows from **`ActionBlock.changes`** — parser owns capture; **`Stream`** only maps to **`FileChange`**.
 
 **Where:** remove methods in **Remove**; add fields/methods below.
 
-**Depends on:** ### 1.
+**Depends on:** ### 1, attrs bug Phase 2 **`ActionBlock.changes`**.
 
-**Named methods:** `open_action`, `add_action_text`, `add_action_marker`, `close_action`, `try_parse_action` (private).
+**Named methods:** `open_action`, `add_action_text`, `close_action`, `try_parse_action` (private).
 
 ##### Remove
 
@@ -405,15 +412,11 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 ##### Add
 
 ```vala
-		private string action_body = "";
-		private string action_line = "";
 		private bool action_open = false;
 
 		public void open_action()
 		{
 			this.action_open = true;
-			this.action_body = "";
-			this.action_line = "";
 		}
 
 		public void add_action_text(string text)
@@ -421,42 +424,19 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 			if (!this.action_open) {
 				return;
 			}
-			if (!text.contains("\n")) {
-				this.action_line += text;
-				return;
-			}
-			var parts = text.split("\n");
-			for (var i = 0; i < parts.length; i++) {
-				this.action_line += parts[i];
-				if (i < parts.length - 1) {
-					// Land: complete line → append to current hunk (inline; like process_chunk add_linebreak)
-					this.action_line = "";
-				}
-			}
+			// Land: optional preview buffer only — not used for apply.
 		}
 
-		/** Parser emitted a whole-line Aider marker (see attrs bug Phase 3). */
-		public void add_action_marker(string marker)
-		{
-			if (!this.action_open) {
-				return;
-			}
-			if (this.action_line != "") {
-				this.action_line = "";
-			}
-			// Land: advance hunk state; do not re-parse marker in GTK
-		}
-
-		public async void close_action()
+		public async void close_action(Markdown.ActionBlock block)
 		{
 			if (!this.action_open) {
 				return;
 			}
 			this.action_open = false;
-			if (this.action_body == "") {
+			if (block.changes.is_empty) {
 				return;
 			}
-			if (!this.try_parse_action(this.action_body)) {
+			if (!this.try_parse_action(block.changes)) {
 				return;
 			}
 			foreach (var change in this.changes) {
@@ -477,12 +457,15 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 ##### Add (`try_parse_action` — private; parallels `try_parse_code_block_opener`)
 
 ```vala
-		private bool try_parse_action(string body)
+		private bool try_parse_action(
+			Gee.ArrayList<Markdown.Change> action_changes)
 		{
-			// Land: line walk / FileChange accumulation (no ``` fences)
+			// Land: walk parser `action_changes` → `FileChange` on `this.file`
 			return this.changes.size > 0 || this.pending_changes.size > 0;
 		}
 ```
+
+**Land:** **`DIVIDER`** rows usually have empty **`body`**; pair SEARCH+REPLACE rows per hunk when building apply.
 
 #### 4. `libocmarkdowngtk/Render.vala` — forward tag + attrs map to EditMode
 
@@ -490,7 +473,7 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 
 **Where:** fields near `is_streaming`; overrides after `on_code_text`.
 
-**Depends on:** ### 2, ### 3, [`2026-11-30-FEATURE-action-block-key-value-attributes.md`](2026-11-30-FEATURE-action-block-key-value-attributes.md).
+**Depends on:** ### 2, ### 3, [`done/2026-12-01-CLOSED-action-block-key-value-attributes.md`](done/2026-12-01-CLOSED-action-block-key-value-attributes.md).
 
 ##### Add
 
@@ -517,11 +500,11 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 				this.action_request = null;
 				return;
 			}
-			if (action != "write" || !attrs.has_key("file") || attrs["file"] == "") {
+			if (action != "write" || !attrs.has_key("file") || attrs.get("file") == "") {
 				return;
 			}
 			var lang = "plain";
-			var file_base = GLib.Path.get_basename(attrs["file"]);
+			var file_base = GLib.Path.get_basename(attrs.get("file"));
 			var dot = file_base.last_index_of(".");
 			if (dot >= 0) {
 				lang = file_base.substring(dot + 1);
@@ -537,32 +520,49 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 			// assign this.action_request; then action_request.on_action_block(true, action, attrs);
 		}
 
-		public override void on_action_marker(string action, string marker)
+		public override void on_action(
+			bool is_start,
+			Markdown.ActionBlock block)
 		{
-			if (action != "write" || this.action_childview == null) {
+			if (block.tag != "write") {
 				return;
 			}
-			this.action_request?.on_action_marker(action, marker);
-			// Land: set preview remove/add/neutral from marker; no SEARCH parse in SourceView
+			if (is_start) {
+				// Land: frame + SourceView from block.attrs (see activate_action).
+				this.action_request?.on_action(true, block);
+				return;
+			}
+			this.action_request?.on_action(false, block);
 		}
 
-		public override void on_action_content(string action, string text)
+		public override void on_action_marker(
+			bool is_start,
+			Markdown.ActionKind kind)
 		{
-			if (action != "write" || this.action_childview == null) {
+			if (this.action_childview == null) {
 				return;
 			}
-			this.action_request?.on_action_content(action, text);
+			this.action_request?.on_action_marker(is_start, kind);
+			// Land: preview diff tag when is_start (SEARCH/REPLACE segment).
+		}
+
+		public override void on_action_body(string text)
+		{
+			if (this.action_childview == null) {
+				return;
+			}
+			this.action_request?.on_action_body(text);
 			this.action_childview.add_code_text(text);
 		}
 ```
 
-**Contract:** **`activate_action(action, attrs, agent)`** — new `Request` per opener; hunk lines via **`on_action_marker`**, not duplicated in GTK + Stream.
+**Contract:** **`activate_action(action, attrs, agent)`** — new `Request` per opener; hunk boundaries via **`on_action_marker(is_start, …)`**.
 
 #### 5. `libocmarkdowngtk/RenderSourceView.vala` — diff preview via constructor + markers
 
 **Why:** Match [`ChangeView`](../../liboccoder/ChangeView.vala) colours; **parser** owns marker detection.
 
-**Where:** constructor + `add_code_text` (body only); preview phase set from **`Render.on_action_marker`**.
+**Where:** constructor + `add_code_text` (body only); preview phase set from **`Render.on_action_marker`** (`is_start == true`).
 
 **Depends on:** ### 4, attrs bug Phase 3.
 
@@ -610,7 +610,7 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 
 ##### Replace (remove SEARCH/REPLACE sniffing from `add_code_text`)
 
-- **Remove** marker detection in `RenderSourceView` — parent passes current diff tag after `on_action_marker`.
+- **Remove** marker detection in `RenderSourceView` — parent passes current diff tag after `on_action_marker(true, …)`.
 - **Add** field `Gtk.TextTag? preview_tag` set by `Render` on marker; `add_code_text` applies `this.preview_tag` when `action_preview`.
 
 #### 6. `libollmchatgtk/ChatView.vala` — wire `edit_tool` + turn cleanup
@@ -667,7 +667,7 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 
 **Where:** `process_next_change` — before `yield change.apply_change`.
 
-**Depends on:** Phase 2 ### 3, Phase 3 ### 1 (may consolidate permission into `on_message_completed` only — land one path).
+**Depends on:** Phase 2 ### 3 (`Stream`), Phase 3 ### 1 (may consolidate permission into `on_message_completed` only — land one path).
 
 ##### Add
 
@@ -704,6 +704,7 @@ Proposals use **`##### Remove`** / **`##### Replace`** under each file (same pat
 - ℹ️ Design report: [`done/2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md`](done/2026-11-28-CLOSED-edit-mode-tool-activation-plan-not-viable.md).
 - ℹ️ **2026-11-30** — User: **no new capture class**; extend `Stream` + `Request` + `Tool` registry; proposal fences revised to match `activate_request` / `on_stream_chunk` / coding standards (no static factories, no gratuitous helpers).
 - ℹ️ **2026-11-30** — Proposals add **Remove/Replace** for legacy stream-monitor + fence handlers (`on_stream_chunk`, `process_chunk`, `add_stream_monitor`, etc.).
-- ℹ️ **2026-11-30** — Markdown attrs split to [`2026-11-30-FEATURE-action-block-key-value-attributes.md`](2026-11-30-FEATURE-action-block-key-value-attributes.md); capture doc stays EditMode/GTK only.
-- ℹ️ **2026-11-30** — `actions` keyed by `request_id`; permission **flow** not dialogue; Aider markers via parser `on_action_marker` (attrs bug Phase 3).
+- ℹ️ **2026-11-30** — Markdown attrs split to [`done/2026-12-01-CLOSED-action-block-key-value-attributes.md`](done/2026-12-01-CLOSED-action-block-key-value-attributes.md); capture doc stays EditMode/GTK only.
+- ℹ️ **2026-11-30** — `actions` keyed by `request_id`; permission **flow** not dialogue; Aider markers via parser marker start/end (attrs bug Phase 3).
+- 🔷 **2026-12-01** — Tool apply from **`ActionBlock.changes`** (`Markdown.Change` in parser); EditMode only maps to **`FileChange`** on block close.
 - ℹ️ Proposals only — **await approval** before product Vala land (stop point **B**).

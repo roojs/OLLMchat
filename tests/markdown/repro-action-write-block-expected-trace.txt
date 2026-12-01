@@ -9,22 +9,25 @@
 <</write>>...
 
 === CALLBACK TRACE ===
-START ACTION_BLOCK action=write attrs=file="lib/Foo.vala"
-  ACTION_CONTENT action=write text="<<<<<<< SEARCH"
-  ACTION_CONTENT action=write text="
+START ACTION tag=write attrs=1 keys file=lib/Foo.vala
+  START ACTION SEARCH
+  ACTION BODY text="
 "
-  ACTION_CONTENT action=write text="<schema id="x">"
-  ACTION_CONTENT action=write text="
+  ACTION BODY text="<schema id="x">"
+  ACTION BODY text="
 "
-  ACTION_CONTENT action=write text="======="
-  ACTION_CONTENT action=write text="
+  END ACTION SEARCH
+  START ACTION DIVIDER
+  END ACTION DIVIDER
+  ACTION BODY text="
 "
-  ACTION_CONTENT action=write text="<schema id="y">"
-  ACTION_CONTENT action=write text="
+  ACTION BODY text="<schema id="y">"
+  ACTION BODY text="
 "
-  ACTION_CONTENT action=write text=">>>>>>> REPLACE"
-  ACTION_CONTENT action=write text="
+  START ACTION REPLACE
+  END ACTION REPLACE
+  ACTION BODY text="
 "
-  END ACTION_BLOCK action=write attrs=
+  END ACTION tag=write attrs=0 keys
 TEXT: ""
 === END TRACE ===

@@ -30,6 +30,8 @@ ocmarkdown_src = files([
   'RightMap.vala',
   'EndMap.vala',
   'BlockMap.vala',
+  'ActionBlock.vala',
+  'Change.vala',
   'ListMap.vala',
   'RenderBase.vala',
   'document/Node.vala',

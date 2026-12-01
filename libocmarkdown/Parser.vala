@@ -65,7 +65,7 @@ namespace Markdown
 		HIGHLIGHT,
 		SUPERSCRIPT,
 		SUBSCRIPT,
-		INVALID,
+        INVALID,
 		HTML,
 		LITERAL,
 		HEADING_1,
@@ -105,6 +105,9 @@ namespace Markdown
 		CODE_TEXT,
 		ACTION_BLOCK,
 		ACTION_CONTENT,
+		ACTION_SEARCH,
+		ACTION_DIVIDER,
+		ACTION_REPLACE,
 		SOFTBR,
 		ENTITY,
 		/** For document model node_type discriminator (JSON polymorphic deserialization). */
@@ -170,6 +173,14 @@ namespace Markdown
 			return this >= FormatType.FENCE_QUOTE_3 && this <= FormatType.FENCE_TILD_5;
 		}
     }
+
+	/** Hunk marker kind inside an {@link ActionBlock} body line. */
+	/** Hunk marker inside an open {@link ActionBlock} body line. */
+	public enum ActionKind {
+		SEARCH,
+		DIVIDER,
+		REPLACE,
+	}
 
 	/**
 	 * Parser for markdown text that calls specific callbacks on Render.
@@ -643,11 +654,23 @@ namespace Markdown
 					 || this.current_block == FormatType.UNORDERED_LIST) {
 					this.renderer.on_li(false);
 					this.do_block(false, FormatType.LIST_BLOCK);
+					this.last_line_block = this.current_block;
+					this.current_block = FormatType.NONE;
+				} else if (this.current_block == FormatType.ACTION_BLOCK) {
+					if (this.blockmap.action_block != null) {
+						this.blockmap.action_block.has_error = true;
+					}
+					this.do_block(false, FormatType.ACTION_BLOCK);
+					this.last_line_block = FormatType.ACTION_BLOCK;
+					this.current_block = FormatType.NONE;
+					this.current_action = "";
+					this.blockmap.action_block = null;
+					this.at_line_start = true;
 				} else {
 					this.do_block(false, this.current_block);
+					this.last_line_block = this.current_block;
+					this.current_block = FormatType.NONE;
 				}
-				this.last_line_block = this.current_block;
-				this.current_block = FormatType.NONE;
 			}
 			if (is_end_of_chunks && this.leftover_chunk != "") {
 				var remainder = this.leftover_chunk;
@@ -783,7 +806,10 @@ namespace Markdown
 				return;
 			}
 			if (this.current_block == FormatType.ACTION_BLOCK) {
-				this.renderer.on_node(FormatType.ACTION_CONTENT, false, "\n", this.current_action);
+				this.renderer.on_action_body("\n");
+				if (this.blockmap.action_block != null) {
+					this.blockmap.action_block.segment_body += "\n";
+				}
 				this.at_line_start = true;
 				chunk_pos += 1;
 				text_start_pos = chunk_pos;
@@ -1055,7 +1081,10 @@ namespace Markdown
 					}
 					break;
 				case FormatType.ACTION_BLOCK:
-					this.renderer.on_node(FormatType.ACTION_BLOCK, is_start, this.current_action, lang);
+					if (this.blockmap.action_block != null) {
+						this.renderer.on_action(
+							is_start, this.blockmap.action_block);
+					}
 					break;
 				case FormatType.NONE:
 					// No block to handle
