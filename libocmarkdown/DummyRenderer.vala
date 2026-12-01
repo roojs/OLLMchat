@@ -225,14 +225,26 @@ namespace Markdown
 			stdout.printf("CODE_TEXT: \"%s\"\n", text);
 		}
 
-		public override void on_action_block(bool is_start, string action, string attributes)
+		/** Trace whole-line {@code <<…>>} / {@code <</tag>>} with tag and attrs. */
+		public override void on_action(bool is_start, ActionBlock block)
 		{
 			print_indent();
-			stdout.printf(
-				"%s ACTION_BLOCK action=%s attrs=%s\n",
-				is_start ? "START" : "END",
-				action,
-				attributes);
+			if (!is_start || block.attrs.size == 0) {
+				stdout.printf(
+					"%s ACTION tag=%s attrs=0 keys%s\n",
+					is_start ? "START" : "END",
+					block.tag,
+					(!is_start && block.has_error) ? " error=1" : "");
+			} else {
+				foreach (var entry in block.attrs) {
+					stdout.printf(
+						"START ACTION tag=%s attrs=%zu keys %s=%s\n",
+						block.tag,
+						block.attrs.size,
+						entry.key,
+						entry.value);
+				}
+			}
 			if (is_start) {
 				indent_level++;
 			} else {
@@ -240,10 +252,24 @@ namespace Markdown
 			}
 		}
 
-		public override void on_action_content(string action, string text)
+		/** Trace {@code SEARCH} / {@code DIVIDER} / {@code REPLACE} marker segments. */
+		public override void on_action_marker(bool is_start, ActionKind kind)
 		{
 			print_indent();
-			stdout.printf("ACTION_CONTENT action=%s text=\"%s\"\n", action, text);
+			var kind_name = "SEARCH";
+			if (kind == ActionKind.DIVIDER) {
+				kind_name = "DIVIDER";
+			} else if (kind == ActionKind.REPLACE) {
+				kind_name = "REPLACE";
+			}
+			stdout.printf("%s ACTION %s\n", is_start ? "START" : "END", kind_name);
+		}
+
+		/** Trace streaming body text inside an open action block. */
+		public override void on_action_body(string text)
+		{
+			print_indent();
+			stdout.printf("ACTION BODY text=\"%s\"\n", text);
 		}
 		
 		public override void on_code_block(bool is_start, string lang)

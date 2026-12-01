@@ -35,6 +35,8 @@ namespace Markdown
 		/** Tag name from the last whole-line `<<…>>` opener peek (e.g. `write`). */
 		public string action_open { get; private set; }
 
+		public ActionBlock? action_block { get; internal set; }
+
 		public int blockquote_depth { get; set; default = 0; }
 
 		private static void init()
@@ -165,6 +167,7 @@ namespace Markdown
 			space_skip = 0;
 			this.fence_open = "";
 			this.action_open = "";
+			this.action_block = null;
 
 			// Line at chunk_pos (to next \n or end); used for pre-eat and space_skip
 			var line_end = chunk.index_of_char('\n', chunk_pos);
@@ -271,14 +274,25 @@ namespace Markdown
 				if (payload.length == 0 || payload.has_prefix("/")) {
 					return 0;
 				}
-				var sp = payload.index_of_char(' ');
-				if (sp < 0) {
-					this.action_open = payload;
-					lang_out = "";
-				} else {
-					this.action_open = payload.substring(0, sp);
-					lang_out = payload.substring(sp).strip();
+				if (this.action_block == null) {
+					this.action_block = new ActionBlock(this.parser);
 				}
+				var line_complete = stripped.has_suffix(">>")
+					&& (line_end != -1 || is_end_of_chunks);
+				var attr_peek = this.action_block.check_attrs(
+					payload, line_complete);
+				if (attr_peek < 0) {
+					if (line_end == -1 && !is_end_of_chunks) {
+						return -1;
+					}
+				}
+				if (attr_peek == 0) {
+					return 0;
+				}
+				if (attr_peek != 1) {
+					return 0;
+				}
+				lang_out = "";
 				if (line_end == -1 && !is_end_of_chunks) {
 					return -1;
 				}
@@ -524,10 +538,10 @@ namespace Markdown
 					if (this.parser.current_block == FormatType.ACTION_BLOCK) {
 						return false;
 					}
-					if (this.action_open.length == 0) {
+					if (this.action_block == null) {
 						return false;
 					}
-					this.parser.current_action = this.action_open;
+					this.parser.current_action = this.action_block.tag;
 					this.parser.current_block = FormatType.ACTION_BLOCK;
 					this.parser.do_block(true, FormatType.ACTION_BLOCK, block_lang);
 					this.parser.at_line_start = true;
@@ -553,12 +567,18 @@ namespace Markdown
 		{
 			var remaining = chunk.substring(chunk_pos, chunk.length - chunk_pos);
 			if (!remaining.contains("\n")) {
-				this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, remaining, this.parser.current_action);
+				this.parser.renderer.on_action_body(remaining);
+				if (this.action_block != null) {
+					this.action_block.segment_body += remaining;
+				}
 				return true;
 			}
 			var newline_pos = chunk.index_of_char('\n', chunk_pos);
 			var action_text = chunk.substring(chunk_pos, newline_pos - chunk_pos);
-			this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, action_text, this.parser.current_action);
+			this.parser.renderer.on_action_body(action_text);
+			if (this.action_block != null) {
+				this.action_block.segment_body += action_text;
+			}
 			chunk_pos = newline_pos;
 			return false;
 		}
@@ -621,23 +641,17 @@ namespace Markdown
 				return true;
 			}
 			if (peek_result == 0) {
-				var remaining = chunk.substring(chunk_pos, chunk.length - chunk_pos);
-				if (!remaining.contains("\n")) {
-					this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, remaining, this.parser.current_action);
-					return true;
+				if (this.action_block == null) {
+					return this.check_action_newline(ref chunk_pos, chunk);
 				}
-				var newline_pos = chunk.index_of_char('\n', chunk_pos);
-				var action_text = chunk.substring(chunk_pos, newline_pos - chunk_pos);
-				this.parser.renderer.on_node(FormatType.ACTION_CONTENT, false, action_text, this.parser.current_action);
-				chunk_pos = newline_pos;
-				this.parser.at_line_start = false;
-				return false;
+				return this.action_block.check_line(ref chunk_pos, chunk);
 			}
 			chunk_pos += peek_result;
 			this.parser.do_block(false, FormatType.ACTION_BLOCK);
 			this.parser.last_line_block = FormatType.ACTION_BLOCK;
 			this.parser.current_block = FormatType.NONE;
 			this.parser.current_action = "";
+			this.action_block = null;
 			this.parser.at_line_start = true;
 			return false;
 		}
