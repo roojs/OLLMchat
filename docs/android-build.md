@@ -42,7 +42,8 @@ The existing release automation builds:
 
 The repository includes a Pixiewood-based Android packaging path. GitHub Actions
 sets `PIXIEWOOD_USE_PIXIE=1`. That downloads the published `.pixie` libraries
-from `https://roojs.github.io/pixiewood-pkgs/release.pins` and `snapshot.pins`,
+from `https://roojs.github.io/pixiewood-pkgs/release.pins` and
+`https://roojs.github.io/OLLMchat/snapshot.pins`,
 with `gtk` replaced by the newest Knowles generic `gtk` package (`android/pixie-gtk.pins`
 sets `track: latest`; `scripts/android/resolve-pixie-gtk-pins.sh` fills url and
 `inputs` at fetch time). Chat POC builds never check out `subprojects/gtk` or

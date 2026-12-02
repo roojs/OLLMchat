@@ -238,7 +238,8 @@ namespace OLLMapp.SettingsDialog
 #endif
 			var data_dir = GLib.Path.build_filename(
 				GLib.Environment.get_user_data_dir(), "ollmchat");
-			var rpc = new OLLMrpc.Client.SocketSession(data_dir, "ollmfilesd.pid", "ollmfilesd.sock");
+			OLLMrpc.Client.Session rpc = new OLLMrpc.Client.SocketSession(
+				data_dir, "ollmfilesd.pid", "ollmfilesd.sock");
 			if (remote) {
 #if ANDROID
 				rpc = new OLLMrpc.Client.TlsSession(this.client.url);
