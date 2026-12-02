@@ -12,7 +12,8 @@ PIXIEWOOD_BASE="${OLLMCHAT_PIXIEWOOD:-$ROOT_DIR/.pixiewood}"
 DEST="${PIXIEWOOD_PIXIE:-$PIXIEWOOD_BASE/pixie}"
 CLONE="$PIXIEWOOD_BASE/pixie-pkg"
 RELEASE_URL="${PIXIE_RELEASE_PINS_URL:-https://roojs.github.io/pixiewood-pkgs/release.pins}"
-SNAPSHOT_URL="${PIXIE_SNAPSHOT_PINS_URL:-https://roojs.github.io/OLLMchat/snapshot.pins}"
+# Unstable pins (e.g. fontconfig) merge into the stable release list; not on release.pins.
+UNSTABLE_URL="${PIXIE_UNSTABLE_PINS_URL:-${PIXIE_SNAPSHOT_PINS_URL:-https://roojs.github.io/pixiewood-pkgs/unstable.pins}}"
 GTK_TEMPLATE="$ROOT_DIR/android/pixie-gtk.pins"
 WEBKIT_PINS="$ROOT_DIR/android/pixie-webkit.pins"
 WEBKIT_STAMP="$DEST/share/pixiewood/webkitgtk-android.pin"
@@ -49,7 +50,7 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 curl -fsSL --retry 3 --retry-delay 2 "$RELEASE_URL" -o "$work/release.pins"
-curl -fsSL --retry 3 --retry-delay 2 "$SNAPSHOT_URL" -o "$work/snapshot.pins"
+curl -fsSL --retry 3 --retry-delay 2 "$UNSTABLE_URL" -o "$work/unstable.pins"
 "$ROOT_DIR/scripts/android/resolve-pixie-gtk-pins.sh" > "$work/gtk.pins"
 cp "$WEBKIT_PINS" "$work/webkit.pins"
 jq -s '
@@ -72,9 +73,13 @@ jq -s '
         ]
       )
     }
-' "$work/release.pins" "$work/snapshot.pins" "$work/gtk.pins" "$work/webkit.pins" > "$work/merged.pins"
+' "$work/release.pins" "$work/unstable.pins" "$work/gtk.pins" "$work/webkit.pins" > "$work/merged.pins"
 if ! jq -e '[.packages[] | select(.name == "webkitgtk-android")] | length > 0' "$work/merged.pins" >/dev/null; then
   echo "webkitgtk-android is missing from $WEBKIT_PINS" >&2
+  exit 1
+fi
+if ! jq -e '[.packages[] | select(.name == "fontconfig" and .abi == "arm64-v8a")] | length > 0' "$work/merged.pins" >/dev/null; then
+  echo "fontconfig is missing from merged pins (check $UNSTABLE_URL)" >&2
   exit 1
 fi
 # Reuse the sysroot only when the published pin list is the one already

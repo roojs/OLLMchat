@@ -23,7 +23,7 @@ namespace OLLMrpc.Client
 	 */
 	public class HttpBin : Session
 	{
-		/** Base URL (e.g. ''https://host:8443''). */
+		/** Base URL (e.g. [[https://host:8443]]). */
 		public string base_url { get; construct; }
 
 		/**

@@ -43,7 +43,7 @@ The existing release automation builds:
 The repository includes a Pixiewood-based Android packaging path. GitHub Actions
 sets `PIXIEWOOD_USE_PIXIE=1`. That downloads the published `.pixie` libraries
 from `https://roojs.github.io/pixiewood-pkgs/release.pins` and
-`https://roojs.github.io/OLLMchat/snapshot.pins`,
+`https://roojs.github.io/pixiewood-pkgs/unstable.pins` (e.g. fontconfig),
 with `gtk` replaced by the newest Knowles generic `gtk` package (`android/pixie-gtk.pins`
 sets `track: latest`; `scripts/android/resolve-pixie-gtk-pins.sh` fills url and
 `inputs` at fetch time). Chat POC builds never check out `subprojects/gtk` or
@@ -73,9 +73,10 @@ downloads again even when the list matches.
 this project publishes: `ocrpc` and `ocsqlite`. A version tag uploads those
 two `.pixie` files, commits `release.pins` on `main`, and starts the
 Valadoc GitHub Pages workflow. That workflow copies `release.pins` and
-`snapshot.pins` into the documentation site, so the list is at
-`https://roojs.github.io/OLLMchat/release.pins`. pixie-pkg reads pin lists from
-GitHub Pages:
+`snapshot.pins` into the documentation site, so the OllMchat-published list is at
+`https://roojs.github.io/OLLMchat/release.pins`. The Pixiewood stack also merges
+`https://roojs.github.io/pixiewood-pkgs/unstable.pins` (fontconfig and other
+packages not on `release.pins`). pixie-pkg reads pin lists from GitHub Pages:
 
 ```bash
 pixie-pkg fetch --dest "$HOME/ollmchat-pixie" \

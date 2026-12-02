@@ -23,7 +23,7 @@ namespace OLLMrpc.Client
 	 */
 	public class HttpJson : Session
 	{
-		/** API origin (e.g. ''https://huggingface.co''). */
+		/** API origin (e.g. [[https://huggingface.co]]). */
 		public string base_url { get; construct; }
 
 		private Soup.Session? http_session;
