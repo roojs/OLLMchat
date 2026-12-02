@@ -49,6 +49,9 @@ ShowInstDetails nevershow
 !insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
+  CreateDirectory "$INSTDIR"
+  LogSet on
+  LogText "${PRODUCT_NAME} ${PRODUCT_VERSION}"
   ClearErrors
   ExecWait 'taskkill /F /IM OLLMchat.exe' $0
   ExecWait 'taskkill /F /IM ollmfilesd.exe' $0
