@@ -1,8 +1,15 @@
+ollmchat (1.4.22-1) unstable; urgency=medium
+
+  * Replaced monolithic `Client.vala` with `OLLMrpc.Client` session types: `Session`, `SocketSessionBase`, platform `SocketSession`, `TlsSession`, `HttpBin`, and `HttpJson`; `ProjectManager` and call sites use `SocketSession` (or HTTP/TLS types) directly
+  * `Bin.Stream` keeps `client` as the owning `OLLMrpc.Client.Session` for live-handle proxies; `configure_tls` is on `Session` (socket transports only)
+
+ -- Alan Knowles <alan@roojs.com>  Wed, 02 Dec 2026 00:00:00 +0000
+
 ollmchat (1.4.21-1) unstable; urgency=medium
 
   * `Transport.TlsClient.call` retries stalled TLS reads through `ReplyInputStream` while waiting for a reply instead of polling and calling `Bin.Stream.parse` again after `WOULD_BLOCK`, so a partial enroll response no longer mis-parses body bytes as a new root message
 
- -- Alan Knowles <alan@roojs.com>  Mon, 30 Nov 2026 00:00:00 +0000
+ -- Alan Knowles <alan@roojs.com>  Wed, 02 Dec 2026 00:00:00 +0000
 
 ollmchat (1.4.20-1) unstable; urgency=medium
 
@@ -18,7 +25,7 @@ ollmchat (1.4.19-1) unstable; urgency=medium
   * `ollmchat-cli` `--system-file` and `--user-file` raw prompt mode for one-shot `chat/completions` requests without an agent or tools
   * Removed the `adw-spinner.vapi` shim from the Android POC build
 
- -- Alan Knowles <alan@roojs.com>  Mon, 30 Nov 2026 00:00:00 +0000
+ -- Alan Knowles <alan@roojs.com>  Wed, 02 Dec 2026 00:00:00 +0000
 
 ollmchat (1.4.18-1) unstable; urgency=medium
 

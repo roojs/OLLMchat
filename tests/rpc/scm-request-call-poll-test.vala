@@ -104,9 +104,9 @@ namespace OLLMrpcTests
 				waited++;
 			}
 
-			OLLMrpc.Client? rpc = null;
+			OLLMrpc.Client.Session? rpc = null;
 			try {
-				rpc = new OLLMrpc.Client("", "", sock) {
+				rpc = new OLLMrpc.Client.SocketSession("", "", sock) {
 					live_handles = true,
 					call_timeout_seconds = 5
 				};

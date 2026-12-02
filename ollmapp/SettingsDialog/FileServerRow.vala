@@ -509,7 +509,7 @@ namespace OLLMapp.SettingsDialog
 				return;
 			}
 			this.win.project_manager.replace_rpc(
-				new OLLMrpc.Client(data_dir, "ollmfilesd.pid", "ollmfilesd.sock")
+				new OLLMrpc.Client.SocketSession(data_dir, "ollmfilesd.pid", "ollmfilesd.sock")
 			);
 			var hello = new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello",

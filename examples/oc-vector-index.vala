@@ -27,7 +27,7 @@ class VectorIndexerApp : TestAppBase
 	protected static string? opt_data_dir = null;
 	protected static string? opt_only_file = null;
 
-	private OLLMrpc.Client rpc;
+	private OLLMrpc.Client.SocketSession rpc;
 
 	protected override string help { get; set; default = """
 Usage: {ARG} [OPTIONS] <file_or_folder_path>
@@ -138,7 +138,7 @@ Examples:
 		OLLMrpc.Daemon.rpc_register();
 		OLLMrpc.Bin.register("Folder", typeof(OLLMfiles.Folder));
 
-		this.rpc = new OLLMrpc.Client(
+		this.rpc = new OLLMrpc.Client.SocketSession(
 			this.data_dir,
 			"ollmfilesd.pid",
 			"ollmfilesd.sock"

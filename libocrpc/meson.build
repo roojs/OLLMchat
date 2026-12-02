@@ -177,7 +177,22 @@ endif
 ocrpc_core_src += live_src
 ocrpc_core_src += gi_src
 
-ocrpc_src = ocrpc_core_src + files(['Client.vala']) + transport_socket_src + client_boot_src
+client_split_src = files([
+  'Client/namespace.vala',
+  'Client/PendingWrite.vala',
+  'Client/Session.vala',
+  'Client/SocketSessionBase.vala',
+  'Client/HttpBin.vala',
+  'Client/HttpJson.vala',
+  'Client/TlsSession.vala',
+])
+if is_android
+  client_split_src += files('Client/SocketSession.android.vala')
+else
+  client_split_src += files('Client/SocketSession.vala')
+endif
+
+ocrpc_src = ocrpc_core_src + client_split_src + transport_socket_src + client_boot_src
 if is_windows
   ocrpc_src += files(['windows/CreatePipe.vala'])
 endif

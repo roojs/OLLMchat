@@ -149,7 +149,7 @@ namespace OLLMtools.HuggingFace
 				return this.to_summary() + "\n\n" + err;
 			}
 
-			var rpc = new OLLMrpc.Client("", "", "https://huggingface.co");
+			var rpc = new OLLMrpc.Client.HttpJson("https://huggingface.co");
 			try {
 				// FIXME - we should probably cache this info - assume the
 				// llm would have fetched it before..
@@ -351,7 +351,7 @@ namespace OLLMtools.HuggingFace
 					"Call with help:true first. Refer to the help manifest for parameter details.");
 			}
 
-			var rpc = new OLLMrpc.Client("", "", "https://huggingface.co");
+			var rpc = new OLLMrpc.Client.HttpJson("https://huggingface.co");
 			yield rpc.connect(new OLLMrpc.Request());
 
 			switch (act) {

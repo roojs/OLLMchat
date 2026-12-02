@@ -93,7 +93,7 @@ namespace OLLMrpcTests
 				live_handles = true
 			};
 			this.check(command_line, listen.start(), "listen start failed");
-			var rpc = new OLLMrpc.Client("", "", sock) {
+			var rpc = new OLLMrpc.Client.SocketSession("", "", sock) {
 				live_handles = true
 			};
 			var probe = new Probe();

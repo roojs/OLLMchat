@@ -37,7 +37,7 @@ namespace OLLMrpcTests
 {
 	class TestRpcClientDropOnReply : RpcTestAppBase
 	{
-		private OLLMrpc.Client? rpc;
+		private OLLMrpc.Client.Session? rpc;
 
 		public TestRpcClientDropOnReply()
 		{
@@ -58,7 +58,7 @@ namespace OLLMrpcTests
 			var sock = GLib.Path.build_filename(dir, "rpc.sock");
 			var listen = new OLLMrpc.Transport.SocketListen(sock);
 			this.check(command_line, listen.start(), "listen start failed");
-			this.rpc = new OLLMrpc.Client("", "", sock);
+			this.rpc = new OLLMrpc.Client.SocketSession("", "", sock);
 			var connected = false;
 			var loop = new GLib.MainLoop();
 			this.rpc.connect.begin(new OLLMrpc.Request() {
@@ -90,7 +90,7 @@ namespace OLLMrpcTests
 
 		/**
 		 * Yield the call, then drop the only external ref from that waiter.
-		 * {@link OLLMrpc.Client.complete_pending} is still on the stack.
+		 * {@link OLLMrpc.Client.Session?.complete_pending} is still on the stack.
 		 */
 		private async bool drop() throws GLib.Error
 		{

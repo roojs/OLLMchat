@@ -176,10 +176,10 @@ namespace OLLMrpc.Bin
 		public unowned OLLMrpc.Transport.Connection connection { get; set; }
 
 		/**
-		 * Client {@link Stream}: the {@link OLLMrpc.Client} that owns
-		 * {@link OLLMrpc.Client.proxies}.
+		 * Client {@link Stream}: the {@link OLLMrpc.Client.Session} that
+		 * owns proxies (same role as legacy monolith {@link OLLMrpc.Client}).
 		 */
-		public unowned OLLMrpc.Client client { get; set; }
+		public unowned OLLMrpc.Client.Session client { get; set; }
 
 		public GLib.Socket? socket { get; set; default = null; }
 

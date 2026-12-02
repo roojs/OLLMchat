@@ -758,7 +758,7 @@ namespace OLLMapp
 							}
 							saved.filesd_client.url =
 								"tcp://" + host + ":" + port.to_string();
-							var rpc = new OLLMrpc.Client("", "", saved.filesd_client.url);
+							var rpc = new OLLMrpc.Client.SocketSession("", "", saved.filesd_client.url);
 							rpc.configure_tls.connect((connection) => {
 								connection.certificate = tls.certificate;
 								connection.database = tls.trust;
@@ -912,7 +912,7 @@ namespace OLLMapp
 						cn = "ollmchat-device",
 					};
 					tls.ensure();
-					var rpc = new OLLMrpc.Client("", "", saved.filesd_client.url);
+					var rpc = new OLLMrpc.Client.SocketSession("", "", saved.filesd_client.url);
 					rpc.configure_tls.connect((connection) => {
 						connection.certificate = tls.certificate;
 						connection.database = tls.trust;

@@ -529,9 +529,17 @@ namespace OLLMapp
 					|| config.filesd_client.state == FilesdClient.State.LIVE
 					|| config.filesd_client.state == FilesdClient.State.UNREACHABLE
 					|| config.filesd_client.state == FilesdClient.State.SOCKET)) {
-				this.project_manager.replace_rpc(
-					new OLLMrpc.Client("", "", config.filesd_client.url)
-				);
+				OLLMrpc.Client.Session rpc;
+#if ANDROID
+				rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
+#else
+				if (config.filesd_client.url.has_prefix("http://") || config.filesd_client.url.has_prefix("https://")) {
+					rpc = new OLLMrpc.Client.HttpJson(config.filesd_client.url);
+				} else {
+					rpc = new OLLMrpc.Client.SocketSession("", "", config.filesd_client.url);
+				}
+#endif
+				this.project_manager.replace_rpc(rpc);
 			}
 
 			var win_cfg = this.window_config();

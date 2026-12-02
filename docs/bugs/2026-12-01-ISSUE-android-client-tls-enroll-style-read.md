@@ -4,7 +4,7 @@
 
 ### User decisions required
 
-None for authoring this report. **No product change applied in OLLMchat** until review — Argus verified the approach in throwaway `/tmp/argusrm-android-libocrpc-probe` (`build=android-tls-enroll-read-v8`).
+None for authoring this report. Argus verified the read-loop approach in throwaway `/tmp/argusrm-android-libocrpc-probe` (`build=android-tls-enroll-read-v8`).
 
 ### User reported (via Argus consumer)
 
@@ -28,7 +28,10 @@ None for authoring this report. **No product change applied in OLLMchat** until 
 - Argus probe v8 (throwaway libocrpc only): user reports management stable after same change.
 - Prior probe iterations (pollable watch, ms deferrals, peek-before-parse) documented in Argus [`2026-11-30-ISSUE-android-assets-disconnect-and-load-errors.md`](https://github.com/roojs/argusrm/blob/master/docs/bugs/2026-11-30-ISSUE-android-assets-disconnect-and-load-errors.md).
 
-### Proposed fix — `libocrpc/Client.vala` (`#if ANDROID`, TCP TLS only)
+### Proposed fix — `OLLMrpc.Client.TlsSession` (see `libocrpc/Client/` scaffold)
+
+Implement enroll-style read loop on {@link TlsSession} first; legacy
+{@link OLLMrpc.Client} stays until `ProjectManager.replace_rpc` migrates.
 
 #### Phase 1 — Fields and teardown ✔️ (proposal only)
 

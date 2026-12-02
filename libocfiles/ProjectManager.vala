@@ -26,7 +26,7 @@ namespace OLLMfiles
 	 */
 	public class ProjectManager : Object
 	{
-		public OLLMrpc.Client rpc {
+		public OLLMrpc.Client.Session rpc {
 			get; private set;
 		}
 
@@ -109,7 +109,7 @@ namespace OLLMfiles
 		public ProjectManager()
 		{
 			Object();
-			this.rpc = new OLLMrpc.Client(
+			this.rpc = new OLLMrpc.Client.SocketSession(
 				GLib.Path.build_filename(
 					GLib.Environment.get_user_data_dir(),
 					"ollmchat"
@@ -155,7 +155,7 @@ namespace OLLMfiles
 		 *
 		 * @param rpc replacement client, not yet connected
 		 */
-		public void replace_rpc(OLLMrpc.Client rpc)
+		public void replace_rpc(OLLMrpc.Client.Session rpc)
 		{
 			if (this.rpc.connected) {
 				this.rpc.disconnect();

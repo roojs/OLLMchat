@@ -173,7 +173,7 @@ namespace OLLMhf
 		 * Models detail siblings often omit size; tree rows use ''path'' + size.
 		 */
 		public async void fetch_siblings(
-			OLLMrpc.Client rpc,
+			OLLMrpc.Client.Session rpc,
 			string revision = "main"
 		) throws GLib.Error
 		{

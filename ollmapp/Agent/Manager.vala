@@ -349,7 +349,7 @@ namespace OLLMapp.Agent
 				if (this.is_android) {
 					var window = (OLLMapp.OllmchatWindow) this.shell;
 					if (window.project_manager != null) {
-						window.project_manager.replace_rpc(new OLLMrpc.Client(
+						window.project_manager.replace_rpc(new OLLMrpc.Client.SocketSession(
 							GLib.Path.build_filename(
 								GLib.Environment.get_user_data_dir(), "ollmchat"),
 							"ollmfilesd.pid", "ollmfilesd.sock"));

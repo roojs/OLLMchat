@@ -157,7 +157,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		this.listen = new OLLMrpc.Transport.SocketListen(sock);
 		this.check(command_line, this.listen.start(), "stub socket did not listen");
 		this.manager = new OLLMfiles.ProjectManager();
-		var rpc = new OLLMrpc.Client("", "review-flow.pid", sock);
+		var rpc = new OLLMrpc.Client.SocketSession("", "review-flow.pid", sock);
 		this.manager.replace_rpc(rpc);
 		this.manager.buffer_provider = new OLLMcoder.BufferProvider();
 		var connected = yield rpc.connect(new OLLMrpc.Request() {

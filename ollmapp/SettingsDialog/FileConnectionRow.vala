@@ -114,7 +114,7 @@ namespace OLLMapp.SettingsDialog
 				if (this.client.state == FilesdClient.State.DISABLED) {
 					/* Android has no local file daemon after remote disable.
 					 * Clear remote project state and return to Just Ask. */
-					manager.replace_rpc(new OLLMrpc.Client(
+					manager.replace_rpc(new OLLMrpc.Client.SocketSession(
 						GLib.Path.build_filename(
 							GLib.Environment.get_user_data_dir(), "ollmchat"),
 						"ollmfilesd.pid", "ollmfilesd.sock"));
@@ -181,7 +181,16 @@ namespace OLLMapp.SettingsDialog
 		 */
 		public async void check()
 		{
-			var rpc = new OLLMrpc.Client("", "", this.client.url);
+			OLLMrpc.Client.Session rpc;
+#if ANDROID
+			rpc = new OLLMrpc.Client.TlsSession(this.client.url);
+#else
+			if (this.client.url.has_prefix("http://") || this.client.url.has_prefix("https://")) {
+				rpc = new OLLMrpc.Client.HttpJson(this.client.url);
+			} else {
+				rpc = new OLLMrpc.Client.SocketSession("", "", this.client.url);
+			}
+#endif
 			this.check_button.sensitive = false;
 			if (!yield rpc.connect(new OLLMrpc.Request() {
 				method = "RPC-Daemon.hello",
@@ -229,9 +238,17 @@ namespace OLLMapp.SettingsDialog
 #endif
 			var data_dir = GLib.Path.build_filename(
 				GLib.Environment.get_user_data_dir(), "ollmchat");
-			var rpc = new OLLMrpc.Client(data_dir, "ollmfilesd.pid", "ollmfilesd.sock");
+			var rpc = new OLLMrpc.Client.SocketSession(data_dir, "ollmfilesd.pid", "ollmfilesd.sock");
 			if (remote) {
-				rpc = new OLLMrpc.Client("", "", this.client.url);
+#if ANDROID
+				rpc = new OLLMrpc.Client.TlsSession(this.client.url);
+#else
+				if (this.client.url.has_prefix("http://") || this.client.url.has_prefix("https://")) {
+					rpc = new OLLMrpc.Client.HttpJson(this.client.url);
+				} else {
+					rpc = new OLLMrpc.Client.SocketSession("", "", this.client.url);
+				}
+#endif
 			}
 			this.win.notification(new OLLMrpc.Notification() {
 				method = "client.project.load_start"

@@ -29,7 +29,7 @@ class VectorSearchApp : TestAppBase
 	protected static string? opt_only_file = null;
 	protected static string? opt_data_dir = null;
 
-	private OLLMrpc.Client rpc;
+	private OLLMrpc.Client.SocketSession rpc;
 
 	protected override string help { get; set; default = """
 Usage: {ARG} [OPTIONS] <folder> [query]
@@ -187,7 +187,7 @@ Examples:
 		OLLMrpc.Daemon.rpc_register();
 		OLLMfiles.SQT.VectorMetadata.rpc_register();
 
-		this.rpc = new OLLMrpc.Client(
+		this.rpc = new OLLMrpc.Client.SocketSession(
 			this.data_dir,
 			"ollmfilesd.pid",
 			"ollmfilesd.sock"

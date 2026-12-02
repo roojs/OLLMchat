@@ -11,7 +11,18 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.21] - Unreleased
+## [1.4.22] - Unreleased
+
+Work since **1.4.21** (2026-12-02).
+
+### Changed
+
+#### libocrpc
+
+- Replaced monolithic `Client.vala` with `OLLMrpc.Client` session types: `Session`, `SocketSessionBase`, platform `SocketSession`, `TlsSession`, `HttpBin`, and `HttpJson`; `ProjectManager` and call sites use `SocketSession` (or HTTP/TLS types) directly
+- `Bin.Stream` keeps `client` as the owning `OLLMrpc.Client.Session` for live-handle proxies; `configure_tls` is on `Session` (socket transports only)
+
+## [1.4.21] - 2026-12-02
 
 Work since **1.4.20** (2026-11-27).
 

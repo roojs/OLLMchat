@@ -105,7 +105,7 @@ Examples:
 		OLLMhf.rpc_register();
 
 		if (opt_download != null && opt_download.strip() != "") {
-			var rpc = new OLLMrpc.Client("", "", "https://huggingface.co");
+			var rpc = new OLLMrpc.Client.HttpJson("https://huggingface.co");
 			yield rpc.connect(new OLLMrpc.Request());
 			var detail_req = new OLLMrpc.Request() {
 				method = "/api/models/" + opt_download.strip(),
@@ -177,7 +177,7 @@ Examples:
 			return;
 		}
 
-		var rpc = new OLLMrpc.Client("", "", "https://huggingface.co");
+		var rpc = new OLLMrpc.Client.HttpJson("https://huggingface.co");
 		yield rpc.connect(new OLLMrpc.Request());
 		var json = new OLLMrpc.Bin.Json(OLLMrpc.Bin.Mode.AUTO);
 

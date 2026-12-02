@@ -40,7 +40,7 @@
  *
  * {{{
  * OLLMrpc.Daemon.rpc_register();
- * var rpc = new OLLMrpc.Client(
+ * var rpc = new OLLMrpc.Client.SocketSession(
  *     GLib.Path.build_filename(
  *         GLib.Environment.get_user_data_dir(), "ollmchat"),
  *     "ollmfilesd.pid",
@@ -61,7 +61,7 @@
  *
  * {{{
  * OLLMhf.rpc_register();
- * var rpc = new OLLMrpc.Client("", "", "https://huggingface.co");
+ * var rpc = new OLLMrpc.Client.HttpJson("https://huggingface.co");
  * yield rpc.connect(new OLLMrpc.Request());
  * var resp = yield rpc.call(new OLLMrpc.Request() {
  *     method = "/api/models",

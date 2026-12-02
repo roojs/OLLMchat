@@ -581,7 +581,7 @@ namespace OLLMapp.SettingsDialog
 				var data_dir = GLib.Path.build_filename(
 					GLib.Environment.get_user_data_dir(), "ollmchat");
 				this.dialog.parent.project_manager.replace_rpc(
-					new OLLMrpc.Client(data_dir, "ollmfilesd.pid", "ollmfilesd.sock"));
+					new OLLMrpc.Client.SocketSession(data_dir, "ollmfilesd.pid", "ollmfilesd.sock"));
 				var empty = this.dialog.parent.history_manager.create_new_session();
 				empty.project_path = this.dialog.parent.history_manager.session.project_path;
 				empty.agent_name = "chatter";

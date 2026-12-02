@@ -523,7 +523,7 @@ namespace OLLMapp
 					cn = "ollmchat-device",
 				};
 				persistent_tls.ensure();
-				var rpc = new OLLMrpc.Client("", "", config.filesd_client.url);
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
 				rpc.configure_tls.connect((connection) => {
 					connection.certificate = persistent_tls.certificate;
 					connection.database = persistent_tls.trust;
@@ -793,7 +793,7 @@ namespace OLLMapp
 					cn = "ollmchat-device",
 				};
 				persistent_tls.ensure();
-				var rpc = new OLLMrpc.Client("", "", config.filesd_client.url);
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
 				rpc.configure_tls.connect((connection) => {
 					connection.certificate = persistent_tls.certificate;
 					connection.database = persistent_tls.trust;
@@ -847,7 +847,7 @@ namespace OLLMapp
 			}
 			config.filesd_client.state = FilesdClient.State.DISABLED;
 			this.app.config.save();
-			this.project_manager.replace_rpc(new OLLMrpc.Client(
+			this.project_manager.replace_rpc(new OLLMrpc.Client.SocketSession(
 				GLib.Path.build_filename(
 					GLib.Environment.get_user_data_dir(), "ollmchat"),
 				"ollmfilesd.pid", "ollmfilesd.sock"));

@@ -71,7 +71,7 @@ namespace OLLMrpcTests
 			var sock = GLib.Path.build_filename(dir, "rpc.sock");
 			var listen = new OLLMrpc.Transport.SocketListen(sock);
 			this.check(command_line, listen.start(), "listen start failed");
-			var rpc = new OLLMrpc.Client("", "", sock);
+			var rpc = new OLLMrpc.Client.SocketSession("", "", sock);
 			var connected = false;
 			var loop = new GLib.MainLoop();
 			rpc.connect.begin(new OLLMrpc.Request() {

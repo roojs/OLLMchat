@@ -24,7 +24,7 @@
  *
  * {{{
  * OLLMhf.rpc_register();
- * var rpc = new OLLMrpc.Client("", "", "https://huggingface.co");
+ * var rpc = new OLLMrpc.Client.HttpJson("https://huggingface.co");
  * yield rpc.connect(new OLLMrpc.Request());
  * }}}
  *
