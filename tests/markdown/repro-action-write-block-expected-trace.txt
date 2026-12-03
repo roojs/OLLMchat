@@ -11,23 +11,17 @@
 === CALLBACK TRACE ===
 START ACTION tag=write attrs=1 keys file=lib/Foo.vala
   START ACTION SEARCH
-  ACTION BODY text="
-"
   ACTION BODY text="<schema id="x">"
   ACTION BODY text="
 "
   END ACTION SEARCH
   START ACTION DIVIDER
   END ACTION DIVIDER
-  ACTION BODY text="
-"
   ACTION BODY text="<schema id="y">"
   ACTION BODY text="
 "
   START ACTION REPLACE
   END ACTION REPLACE
-  ACTION BODY text="
-"
   END ACTION tag=write attrs=0 keys
 TEXT: ""
 === END TRACE ===

@@ -267,6 +267,12 @@ namespace Markdown
 			}
 
 			if (matched_block == FormatType.ACTION_BLOCK) {
+				if (line.has_prefix("<<") && !line.has_suffix(">>")) {
+					if (line_end == -1 && !is_end_of_chunks) {
+						return -1;
+					}
+					return 0;
+				}
 				if (!line.has_prefix("<<") || !line.has_suffix(">>")) {
 					return 0;
 				}
@@ -605,6 +611,12 @@ namespace Markdown
 				? (int) chunk.length - chunk_pos
 				: line_end - chunk_pos;
 			var line = chunk.substring(chunk_pos, line_len);
+			if (line.has_prefix("<<") && !line.has_suffix(">>")) {
+				if (line_end == -1 && !is_end_of_chunks) {
+					return -1;
+				}
+				return 0;
+			}
 			if (!line.has_prefix("<<") || !line.has_suffix(">>")) {
 				return 0;
 			}
@@ -633,7 +645,7 @@ namespace Markdown
 		 * @param chunk The current chunk
 		 * @return true if need more input or flushed body; false to keep processing
 		 */
-		public bool handle_action_result(int peek_result, ref int chunk_pos, string chunk)
+		public bool handle_action_result(int peek_result, ref int chunk_pos, string chunk, bool is_end_of_chunks)
 		{
 			if (peek_result == -1) {
 				this.parser.leftover_chunk = chunk.substring(chunk_pos, chunk.length - chunk_pos);
@@ -643,7 +655,15 @@ namespace Markdown
 				if (this.action_block == null) {
 					return this.check_action_newline(ref chunk_pos, chunk);
 				}
-				return this.action_block.check_line(ref chunk_pos, chunk);
+				if (this.parser.at_line_start && !is_end_of_chunks) {
+					var line_end = chunk.index_of_char('\n', chunk_pos);
+					if (line_end == -1) {
+						this.parser.leftover_chunk = chunk.substring(
+							chunk_pos, chunk.length - chunk_pos);
+						return true;
+					}
+				}
+				return this.action_block.check_line(ref chunk_pos, chunk, is_end_of_chunks);
 			}
 			chunk_pos += peek_result;
 			this.parser.do_block(false, FormatType.ACTION_BLOCK);

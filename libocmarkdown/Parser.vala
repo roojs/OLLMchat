@@ -346,7 +346,12 @@ namespace Markdown
 
 				if (this.current_block == FormatType.ACTION_BLOCK) {
 					if (!this.at_line_start) {
-						if (this.blockmap.check_action_newline(ref chunk_pos, chunk)) {
+						if (this.blockmap.action_block != null) {
+							if (this.blockmap.action_block.check_line(ref chunk_pos, chunk, is_end_of_chunks)) {
+								assert(str == "" && text_start_pos == chunk_pos);
+								return;
+							}
+						} else if (this.blockmap.check_action_newline(ref chunk_pos, chunk)) {
 							assert(str == "" && text_start_pos == chunk_pos);
 							return;
 						}
@@ -356,12 +361,11 @@ namespace Markdown
 						continue;
 					}
 					var peek_tag_pos = chunk_pos;
-					var peek_result = this.blockmap.peek_action_end(
-						chunk, ref chunk_pos, this.current_action, is_end_of_chunks);
+					var peek_result = this.blockmap.peek_action_end(chunk, ref chunk_pos, this.current_action, is_end_of_chunks);
 					if (chunk_pos != peek_tag_pos) {
 						text_start_pos = chunk_pos;
 					}
-					if (this.blockmap.handle_action_result(peek_result, ref chunk_pos, chunk)) {
+					if (this.blockmap.handle_action_result(peek_result, ref chunk_pos, chunk, is_end_of_chunks)) {
 						assert(str == "" && text_start_pos == chunk_pos);
 						return;
 					}
@@ -620,7 +624,8 @@ namespace Markdown
 					c, 
 					ref chunk_pos, 
 					ref str, 
-					ref chunk, 
+					ref chunk,
+					ref text_start_pos,
 					is_end_of_chunks)) {
 					assert(str == "" && text_start_pos == chunk_pos);
 					return;
@@ -806,9 +811,15 @@ namespace Markdown
 				return;
 			}
 			if (this.current_block == FormatType.ACTION_BLOCK) {
-				this.renderer.on_action_body("\n");
-				if (this.blockmap.action_block != null) {
+				if (this.blockmap.action_block != null
+						&& this.blockmap.action_block.skip_body_nl) {
+					this.blockmap.action_block.skip_body_nl = false;
 					this.blockmap.action_block.segment_body += "\n";
+				} else {
+					this.renderer.on_action_body("\n");
+					if (this.blockmap.action_block != null) {
+						this.blockmap.action_block.segment_body += "\n";
+					}
 				}
 				this.at_line_start = true;
 				chunk_pos += 1;

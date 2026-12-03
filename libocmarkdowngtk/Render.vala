@@ -68,6 +68,7 @@ namespace MarkdownGtk
 		private Gee.ArrayList<RenderSourceView> source_view_handlers = new Gee.ArrayList<RenderSourceView>();
 		/** Current code block (child frame); public so ChatView can hold a reference after on_code_block(true, lang). */
 		public RenderSourceView? childview { get; set; default = null; }
+		private RenderSourceView? action_view = null;
 		/** Open shell frame. Null after the fence ends. The widget stays in the box. */
 		public RenderToolOutput? tool_view { get; set; default = null; }
 		
@@ -341,6 +342,7 @@ namespace MarkdownGtk
 			this.on_table_pending(false);
 			// Clear current sourceview handler
 			this.childview = null;
+			this.action_view = null;
 			this.tool_view = null;
 			
 			// Clear all sourceview handlers
@@ -360,7 +362,8 @@ namespace MarkdownGtk
 		{
 			// Check that TextView is created OR a code block is active
 			// (code blocks use sourceview instead of textview)
-			if (this.current_textview == null && this.childview == null) {
+			if (this.current_textview == null && this.childview == null &&
+					this.action_view == null) {
 				GLib.error("Render.add() called before start() - TextView not initialized. Call start() before adding text.");
 			}
 			
@@ -926,6 +929,90 @@ namespace MarkdownGtk
 			if (this.childview != null) {
 				this.childview.add_code_text(text);
 			}
+		}
+
+		public override void on_action(bool is_start, Markdown.ActionBlock block)
+		{
+			if (block.tag != "write") {
+				return;
+			}
+			if (!is_start) {
+				if (this.action_view == null) {
+					return;
+				}
+				this.action_view.end_code_block();
+				this.action_view = null;
+				return;
+			}
+			if (this.top_state != null) {
+				this.top_state.delete_marks_recursive();
+			}
+			if (this.current_textview != null) {
+				Gtk.Widget? prev_w = this.current_textview.get_prev_sibling();
+				this.remove_empty(prev_w as Gtk.TextView);
+				prev_w = prev_w == null ? null : prev_w.get_prev_sibling();
+				this.remove_empty(prev_w as Gtk.TextView);
+				prev_w = prev_w == null ? null : prev_w.get_prev_sibling();
+				this.remove_empty(prev_w as Gtk.TextView);
+				this.remove_empty(this.current_textview);
+			}
+			this.current_textview = null;
+			this.current_buffer = null;
+			this.top_state = null;
+			this.current_state = null;
+			var file_path = "";
+			if (block.attrs.has_key("file")) {
+				file_path = block.attrs.get("file");
+			}
+			var lang = "plain";
+			if (file_path != "") {
+				var file_base = GLib.Path.get_basename(file_path);
+				var dot = file_base.last_index_of(".");
+				if (dot >= 0 && dot + 1 < file_base.length) {
+					lang = file_base.substring(dot + 1);
+				}
+			}
+			var info = lang;
+			if (file_path != "") {
+				info = lang + " " + file_path;
+			}
+			this.action_view = new RenderSourceView(this, info, this.is_streaming, true);
+			this.source_view_handlers.add(this.action_view);
+			this.create_textview();
+		}
+
+		public override void on_action_marker(bool is_start, Markdown.ActionKind kind)
+		{
+			if (this.action_view == null) {
+				return;
+			}
+			switch (kind) {
+				case Markdown.ActionKind.SEARCH:
+					if (is_start) {
+						this.action_view.preview_kind = Markdown.ActionKind.SEARCH;
+						return;
+					}
+					this.action_view.preview_kind = Markdown.ActionKind.REPLACE;
+					return;
+
+				case Markdown.ActionKind.REPLACE:
+					if (is_start) {
+						return;
+					}
+					this.action_view.preview_kind = null;
+					return;
+
+				default:
+					return;
+			}
+		}
+
+		public override void on_action_body(string text)
+		{
+			if (this.action_view == null) {
+				return;
+			}
+			this.action_view.add_code_text(text);
 		}
 	}
 }

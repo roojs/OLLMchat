@@ -279,11 +279,13 @@ namespace Markdown
 			ref int chunk_pos,
 			ref string str,
 			ref string chunk,
+			ref int text_start_pos,
 			bool is_end_of_chunks
 		) {
 			if (match_len == -1) {
 				this.parser.leftover_chunk = str + chunk.substring(chunk_pos, chunk.length - chunk_pos);
 				str = "";
+				text_start_pos = chunk_pos;
 				return true;
 			}
 			if (match_len == 0) {
@@ -302,6 +304,7 @@ namespace Markdown
 				if (link_result == -1) {
 					this.parser.leftover_chunk = str + chunk.substring(chunk_pos, chunk.length - chunk_pos);
 					str = "";
+					text_start_pos = chunk_pos;
 					return true;
 				}
 				if (link_result == 0) {
@@ -322,6 +325,7 @@ namespace Markdown
 			if (html_res == -1) {
 				this.parser.leftover_chunk = str + chunk.substring(chunk_pos, chunk.length - chunk_pos);
 				str = "";
+				text_start_pos = chunk_pos;
 				return true;
 			}
 			if (html_res == 0) {
@@ -334,6 +338,7 @@ namespace Markdown
 			var html_in = chunk.substring(chunk_pos, chunk.length - chunk_pos);
 			chunk = this.parser.add_html(html_in);
 			chunk_pos = 0;
+			text_start_pos = 0;
 			if (chunk.length == 0 || chunk.get_char(0) != '<') {
 				return false;
 			}
@@ -344,6 +349,8 @@ namespace Markdown
 				return false;
 			}
 			this.parser.leftover_chunk = str + chunk;
+			str = "";
+			text_start_pos = chunk_pos;
 			return true;
 		}
 	}

@@ -35,6 +35,10 @@ namespace MarkdownGtk
 		private string code_text = "";
 		private bool has_widgets = false;
 		private bool has_content = false;
+		private bool action_preview = false;
+		public Markdown.ActionKind? preview_kind { get; set; default = null; }
+		private Gtk.TextTag? diff_add_tag = null;
+		private Gtk.TextTag? diff_remove_tag = null;
 		
 		// Widget references for expand/collapse functionality
 		private Gtk.ScrolledWindow? scrolled_window = null;
@@ -76,9 +80,10 @@ namespace MarkdownGtk
 		 * @param language_id Info string after the fence (use "" for none).
 		 *        Used for syntax highlighting and frame header.
 		 */
-		public RenderSourceView(Render renderer, string language_id, bool is_streaming)
+		public RenderSourceView(Render renderer, string language_id, bool is_streaming, bool action_preview = false)
 		{
 			this.renderer = renderer;
+			this.action_preview = action_preview;
 			
 			// Info string format: "type.oc-frame-theme" or "type.oc-frame-theme title" (e.g. markdown.oc-frame-info, text.oc-frame-primary You said:).
 			// Parse as type + optional title when we have that format (dot or space) or empty; else treat as language-free (single word = title only).
@@ -393,6 +398,20 @@ namespace MarkdownGtk
 			this.source_view.set_buffer(source_buffer);
 			this.source_buffer = source_buffer;
 			this.source_buffer.implicit_trailing_newline = false;
+			if (this.action_preview) {
+				this.diff_add_tag = new Gtk.TextTag("diff-add") {
+					paragraph_background_rgba = Gdk.RGBA() {
+						red = 0.75f, green = 0.95f, blue = 0.75f, alpha = 1.0f
+					}
+				};
+				this.diff_remove_tag = new Gtk.TextTag("diff-remove") {
+					paragraph_background_rgba = Gdk.RGBA() {
+						red = 0.95f, green = 0.75f, blue = 0.75f, alpha = 1.0f
+					}
+				};
+				this.source_buffer.tag_table.add(this.diff_add_tag);
+				this.source_buffer.tag_table.add(this.diff_remove_tag);
+			}
 			this.source_view.pixels_below_lines = 0;
 			this.source_view.add_css_class("code-editor");
 
@@ -649,7 +668,21 @@ namespace MarkdownGtk
 
 			Gtk.TextIter end_iter;
 			this.source_buffer.get_end_iter(out end_iter);
+			var start_off = end_iter.get_offset();
 			this.source_buffer.insert(ref end_iter, text, -1);
+			if (this.action_preview) {
+				Gtk.TextTag? tag = null;
+				if (this.preview_kind == Markdown.ActionKind.SEARCH) {
+					tag = this.diff_remove_tag;
+				} else if (this.preview_kind == Markdown.ActionKind.REPLACE) {
+					tag = this.diff_add_tag;
+				}
+				if (tag != null) {
+					Gtk.TextIter tag_start;
+					this.source_buffer.get_iter_at_offset(out tag_start, start_off);
+					this.source_buffer.apply_tag(tag, tag_start, end_iter);
+				}
+			}
 
 			if (this.code_language == "markdown") {
 				this.nested_markdown_render.add(text);

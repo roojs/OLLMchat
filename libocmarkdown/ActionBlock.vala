@@ -61,6 +61,8 @@ namespace Markdown {
 
 		string body_pending { get; set; default = ""; }
 		public string segment_body { get; set; default = ""; }
+		/** After a hunk marker line, omit one newline body callback (marker line not shown). */
+		public bool skip_body_nl { get; set; default = false; }
 		private static GLib.Regex? action_marker_regex = null;
 
 		/** One row per marker end — tool input ({@link ActionKind} + body). */
@@ -89,8 +91,7 @@ namespace Markdown {
 			if (payload.length <= this.attr_fed) {
 				return -1;
 			}
-			var token = payload.substring(
-				this.attr_fed, payload.length - this.attr_fed);
+			var token = payload.substring(this.attr_fed, payload.length - this.attr_fed);
 			this.attr_fed = payload.length;
 			while (token != "") {
 				switch (this.state) {
@@ -178,7 +179,8 @@ namespace Markdown {
 		 * @param chunk Current parser chunk
 		 * @return True if caller should return from {@link Parser.add}
 		 */
-		public bool check_line(ref int chunk_pos, string chunk) {
+		public bool check_line(ref int chunk_pos, string chunk, bool is_end_of_chunks = false)
+		{
 			var rest = chunk.substring(chunk_pos, chunk.length - chunk_pos);
 			var renderer = this.parser.renderer;
 			switch (this.state) {
@@ -186,9 +188,8 @@ namespace Markdown {
 					if (rest.contains("\n")) {
 						break;
 					}
-					var lead = rest.strip();
-					if (lead.length > 0
-							&& (lead.has_prefix("<<<<") || lead.has_prefix("====") || lead.has_prefix(">>>>"))) {
+					if (!is_end_of_chunks
+							&& (rest.has_prefix("<<<<") || rest.has_prefix("====") || rest.has_prefix(">>>>"))) {
 						this.state = State.HOLD;
 						this.body_pending = rest;
 					} else {
@@ -202,9 +203,9 @@ namespace Markdown {
 						break;
 					}
 					this.body_pending += rest;
-					var hold_lead = this.body_pending.strip();
-					if (hold_lead.length > 0
-							&& (hold_lead.has_prefix("<<<<") || hold_lead.has_prefix("====") || hold_lead.has_prefix(">>>>"))) {
+					if (!is_end_of_chunks
+							&& (this.body_pending.has_prefix("<<<<") || this.body_pending.has_prefix("====")
+							|| this.body_pending.has_prefix(">>>>"))) {
 						this.parser.at_line_start = false;
 						return true;
 					}
@@ -220,11 +221,10 @@ namespace Markdown {
 			var nl = rest.index_of_char('\n');
 			var in_chunk = rest.substring(0, nl);
 			var line = (this.body_pending != "") ? (this.body_pending + in_chunk) : in_chunk;
-			var stripped = line.strip();
 			if (action_marker_regex == null) {
 				action_marker_regex = new GLib.Regex("^(<<<<|====|>>>>).*$");
 			}
-			if (!action_marker_regex.match(stripped)) {
+			if (!action_marker_regex.match(line)) {
 				renderer.on_action_body(line);
 				this.segment_body += line;
 				this.body_pending = "";
@@ -233,9 +233,9 @@ namespace Markdown {
 				this.parser.at_line_start = false;
 				return false;
 			}
-			if (stripped[0:1] == "<") {
+			if (line[0] == '<') {
 				renderer.on_action_marker(true, ActionKind.SEARCH);
-			} else if (stripped[0:1] == ">") {
+			} else if (line[0] == '>') {
 				renderer.on_action_marker(true, ActionKind.REPLACE);
 				renderer.on_action_marker(false, ActionKind.REPLACE);
 				this.changes.add(new Change(ActionKind.REPLACE, this.segment_body));
@@ -251,6 +251,7 @@ namespace Markdown {
 			}
 			this.body_pending = "";
 			this.state = State.BODY;
+			this.skip_body_nl = true;
 			chunk_pos += in_chunk.length;
 			this.parser.at_line_start = false;
 			return false;

@@ -1,10 +1,10 @@
 # Android `Client` remote TLS: use enroll-style read loop, not socket watch
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-None for authoring this report. Argus verified the read-loop approach in throwaway `/tmp/argusrm-android-libocrpc-probe` (`build=android-tls-enroll-read-v8`).
+None.
 
 ### User reported (via Argus consumer)
 
@@ -33,7 +33,7 @@ None for authoring this report. Argus verified the read-loop approach in throwaw
 Implement enroll-style read loop on {@link TlsSession} first; legacy
 {@link OLLMrpc.Client} stays until `ProjectManager.replace_rpc` migrates.
 
-#### Phase 1 — Fields and teardown ✔️ (proposal only)
+#### ✅ Phase 1 — Fields and teardown
 
 #### Add
 
@@ -60,7 +60,7 @@ In **`disconnect()`**, before clearing `pending`:
 #endif
 ```
 
-#### Phase 2 — `connect` TLS input and skip fd watch
+#### ✅ Phase 2 — `connect` TLS input and skip fd watch
 
 #### Replace with
 
@@ -93,7 +93,7 @@ Wrap the existing fd **`read_watch`** attach:
 			}
 ```
 
-#### Phase 3 — Read after send (mirror `TlsClient.call`)
+#### ✅ Phase 3 — Read after send (mirror `TlsClient.call`)
 
 #### Add
 
@@ -122,26 +122,15 @@ In **`send_head`**, after `this.sending = false` on socket/TCP path:
 #endif
 ```
 
-#### Phase 4 — Idle `poll_drain_readable`
+#### ✅ Phase 4 — Idle drain between requests
 
-#### Add
-
-At top of **`poll_drain_readable`**:
-
-```vala
-#if ANDROID
-			if (this.tls_reply_in != null) {
-				return true;
-			}
-#endif
-```
-
-#### Open point (post-merge)
-
-- **Idle server notifications** when no request pending: today **`TlsClient.watch()`** uses a timeout source; **`Client`** may need a light idle drain on Android TLS if push-only traffic matters between UI actions (verify on Argus after pin).
+- Shipped as `tls_idle_id` (`GLib.Timeout.add(50)`) on [`TlsSession`](../../libocrpc/Client/TlsSession.vala) while no request is inside the post-send parse loop.
+- The `poll_drain_readable` early-return sketch was not the landed path.
 
 ### LLM
 
+- ✅ **2026-12-03** — User closed. Shipped on [`libocrpc/Client/TlsSession.vala`](../../libocrpc/Client/TlsSession.vala): `tls_reply_in`, blocking post-send `parse()` loop, 50 ms idle drain between requests. Remote TLS does not attach a socket-fd `on_read` watch.
+- ℹ️ Idle push between requests is the `tls_idle_id` timeout on that class, not a `poll_drain_readable` early return.
 - ℹ️ Cross-repo consumer: Argus Android Pixie pin must pick up **`libocrpc`** after merge.
 - ℹ️ Remove Argus temporary server **`SslConnection` / `SystemInfo`** debug when consumer closes its bug.
 - 🚫 Do not reintroduce socket-fd **`on_read`** for Android remote TLS alongside this loop.

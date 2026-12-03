@@ -1,6 +1,6 @@
 # TlsClient.call starts a second parse after WOULD_BLOCK mid-message
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -102,7 +102,7 @@ None.
 - **`Bin.Stream` reply-wait (former Option B)** — user rejected; too many decode sites and public API.
 - Outer `call` loop only — still calls `parse()` twice after partial read.
 
-### ✔️ Phase 1 — `libocrpc/Transport/ReplyInputStream.vala` — new file
+### ✅ Phase 1 — `libocrpc/Transport/ReplyInputStream.vala` — new file
 
 **Why:** Poll and retry on the TLS byte stream without editing [`Bin.Stream`](../../libocrpc/Bin/Stream.vala).
 
@@ -114,7 +114,7 @@ None.
 
 New file [`ReplyInputStream.vala`](../../libocrpc/Transport/ReplyInputStream.vala) — `internal class ReplyInputStream` (see tree).
 
-### ✔️ Phase 2 — `libocrpc/Transport/TlsClient.vala` — field and `open`
+### ✅ Phase 2 — `libocrpc/Transport/TlsClient.vala` — field and `open`
 
 **Why:** `DataInputStream` must read through the wrapper; `wait_until == 0` keeps `watch` pass-through.
 
@@ -148,7 +148,7 @@ Field after `private int fd = -1;`:
 			this.bin.in_stream.set_byte_order(GLib.DataStreamByteOrder.BIG_ENDIAN);
 ```
 
-### ✔️ Phase 3 — `libocrpc/Transport/TlsClient.vala` — `call`
+### ✅ Phase 3 — `libocrpc/Transport/TlsClient.vala` — `call`
 
 **Why:** Arm deadline for in-flight reads; drop outer poll loop that re-enters `parse()`; disarm before `watch` can run.
 
@@ -267,4 +267,5 @@ Field after `private int fd = -1;`:
 - ℹ️ Argus enroll: `/home/alan/gitlive/argusrm/docs/bugs/2026-11-28-ISSUE-android-enroll-root-parse.md`.
 - 🚫 **Bin.Stream reply-wait (Option B)** removed from report per user.
 - ✔️ Applied 2026-11-30. `ReplyInputStream` in its own file; user renamed from `ReplyWaitInputStream`.
+- ✅ **2026-12-03** — User closed. Mid-message `WOULD_BLOCK` retries inside [`ReplyInputStream`](../../libocrpc/Transport/ReplyInputStream.vala); [`TlsClient.call`](../../libocrpc/Transport/TlsClient.vala) does not start a second `parse()`.
 - ℹ️ Throwaway debug `/tmp/ocrpc-pixie-debug` — not the fix.

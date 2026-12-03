@@ -24,6 +24,9 @@
  */
 class TestMarkdown : TestAppBase
 {
+	private static bool opt_stream_chunks = false;
+	private static uint opt_stream_seed = 0;
+
 	protected override string help { get; set; default = """
 Usage: {ARG} [OPTIONS] <markdown_file>
 
@@ -34,10 +37,13 @@ Arguments:
 
 Options:
   -d, --debug                 Enable debug output
+      --stream-chunks         Feed like oc-test-gtkmd --stream (2–8 chars per add)
+      --stream-seed SEED      GLib.Random seed for --stream-chunks (reproducible)
 
 Examples:
   {ARG} README.md
   {ARG} --debug tests/markdown/links.md
+  {ARG} --stream-chunks tests/markdown/repro-action-write-context.md
 """; }
 
 	public TestMarkdown()
@@ -50,6 +56,12 @@ Examples:
 		return "oc-markdown-test";
 	}
 
+	private const OptionEntry[] stream_options = {
+		{ "stream-chunks", 0, 0, OptionArg.NONE, ref opt_stream_chunks, "GTK-style random 2–8 char adds", null },
+		{ "stream-seed", 0, 0, OptionArg.INT, ref opt_stream_seed, "Random seed", "SEED" },
+		{ null }
+	};
+
 	protected override OptionContext app_options()
 	{
 		var opt_context = new OptionContext(this.get_app_name());
@@ -58,6 +70,9 @@ Examples:
 		base_opts[1] = base_options[1];  // debug-critical
 		base_opts[2] = { null };
 		opt_context.add_main_entries(base_opts, null);
+		var app_group = new OptionGroup("oc-markdown-test", "Stream options", "Show stream options");
+		app_group.add_entries(stream_options);
+		opt_context.add_group(app_group);
 		return opt_context;
 	}
 
@@ -102,10 +117,34 @@ Examples:
 		command_line.print("=== CALLBACK TRACE ===\n");
 
 		renderer.start();
-		renderer.add(markdown_content);
+		if (opt_stream_chunks) {
+			if (opt_stream_seed != 0) {
+				GLib.Random.set_seed(opt_stream_seed);
+			}
+			this.add_stream_chunks(renderer, markdown_content);
+		} else {
+			renderer.add(markdown_content);
+		}
 		renderer.flush();
 
 		command_line.print("=== END TRACE ===\n");
+	}
+
+	/** Same chunk sizing as {@link TestGtkMd.stream_content_chunks} (no timers). */
+	private void add_stream_chunks(Markdown.DummyRenderer renderer, string markdown_content)
+	{
+		var pos = 0;
+		var cc = markdown_content.char_count();
+		while (pos < cc) {
+			var chunk_chars = (int) (GLib.Random.next_int() % 7 + 2);
+			var end_ci = int.min(pos + chunk_chars, cc);
+			var start_byte = markdown_content.index_of_nth_char(pos);
+			var end_byte = end_ci >= cc
+				? markdown_content.length
+				: markdown_content.index_of_nth_char(end_ci);
+			renderer.add(markdown_content.substring(start_byte, end_byte - start_byte));
+			pos = end_ci;
+		}
 	}
 }
 
