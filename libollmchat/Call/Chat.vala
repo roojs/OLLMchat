@@ -184,6 +184,9 @@ namespace OLLMchat.Call
 						if (!tool.active) {
 							continue;
 						}
+						if (tool.description == "") {
+							continue;
+						}
 						var tool_node = Json.gobject_serialize(tool);
 						var tool_obj = tool_node.get_object();
 						// Use map key as tool name so wrapped aliases (e.g. Grep, ls) are sent correctly
@@ -281,7 +284,8 @@ namespace OLLMchat.Call
 			if (messages.size == 0) {
 				throw new OllmError.INVALID_ARGUMENT("Chat messages array is empty. Provide messages to send.");
 			}
-			
+			this.system_message(messages);
+
 			// Reset response state for this request: use a fresh Response so done, is_first_chunk,
 			// thinking, new_content, etc. are not left over from the previous send (same idea as
 			// ReplayChat returning a new Response each time).

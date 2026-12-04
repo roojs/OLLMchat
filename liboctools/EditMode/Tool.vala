@@ -35,35 +35,38 @@ namespace OLLMtools.EditMode
 		public override string example_call {
 			get { return "{\"name\": \"edit_mode\", \"arguments\": {\"file_path\": \"src/main.vala\", \"edit_mode\": \"ast_path\"}}"; }
 		}
-		public override string description { get {
-			return """
-Turn on edit mode for a file.
+		public override string description {
+			get {
+				return "";
+			}
+		}
 
-While edit mode is active, code blocks will be automatically captured and applied to the file when the chat is done.
+		public override string system_message {
+			get {
+				return """
+## Writing files
 
-To apply changes, just end the chat (send chat done signal). All captured code blocks will be applied to the file automatically.
+File creates and edits are not a tool call. Put each one in the assistant message as a whole-line block:
 
-Supported formats:
-- ast_path (default, preferred): use type:Namespace-Class-Method
-- complete_file: replace or create a full file with a bare language tag
-- line_numbers (not recommended): edit an existing file with type:startline:endline
-An editing session cannot mix output formats.
+<<write file="PATH">>
+<<<<<<< SEARCH
+exact existing lines
+=======
+replacement lines
+>>>>>>> REPLACE
+<</write>>
 
-Code block format depends on the mode:
-- ast_path: Code blocks must include AST path in format type:Namespace-Class-Method.
-- ast_path suffixes: `:before-comment`, `:after`, `:remove`, `:with-comment` (comments apply to replace/remove/before-comment).
-- line_numbers: Code blocks must include line range in format type:startline:endline (e.g., vala:10:15, vala:1:5). The range is inclusive of the start line and exclusive of the end line. Line numbers are 1-based.
-- complete_file: Code blocks should only have the language tag (e.g., ```vala). The entire file content will be replaced. If the file doesn't exist, it will be created. If it exists and overwrite=true, it will be overwritten. If overwrite=false and the file exists, an error will be returned.
+- PATH is absolute, or relative to the current working directory.
+- Each hunk is SEARCH, then =======, then REPLACE. Repeat hunks in the same block for several edits.
+- SEARCH must match the file once.
+- A block with no SEARCH or REPLACE lines replaces the whole file. Use that to create a file.
+- Close the block with <</write>> on its own line.
+- Do not use bash to create or edit file contents.
+- Do not call write, edit_mode, or edit_file.
+""";
+			}
+		}
 
-When edit_mode=complete_file, do not include line numbers or ast-path in the code block.
-
-CRITICAL: You MUST include both opening and closing markdown code block tags. For example:
-```
-content to write
-```
-Don't forget to close the code block with the closing ``` tag. If you don't close it, the changes will not be captured and applied.""";
-		} }
-		
 		public override string parameter_description { get {
 			return """
 @param file_path {string} [required] The path to the file to edit.

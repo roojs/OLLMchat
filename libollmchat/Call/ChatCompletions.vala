@@ -226,6 +226,9 @@ namespace OLLMchat.Call
 						if (!entry.value.active) {
 							continue;
 						}
+						if (entry.value.description == "") {
+							continue;
+						}
 						var tool_node = Json.gobject_serialize(entry.value);
 						var tool_obj = tool_node.get_object();
 						var func_node = tool_obj.get_member("function");
@@ -253,6 +256,7 @@ namespace OLLMchat.Call
 			if (messages.size == 0) {
 				throw new OllmError.INVALID_ARGUMENT("Chat messages array is empty. Provide messages to send.");
 			}
+			this.system_message(messages);
 			this.streaming_response = new Response.Chat(this.connection, this);
 			this.cancellable = cancellable;
 			this.messages = messages;

@@ -549,6 +549,7 @@ namespace OLLMapp
 
 			var edit_tool = new OLLMtools.EditMode.Tool(this.project_manager);
 			new OLLMtools.EditMode.Request.with_manager(this.history_manager, edit_tool);
+			this.history_manager.register_tool(edit_tool);
 			if (!this.history_manager.tools.has_key("read")) {
 				this.history_manager.register_tool(
 					new OLLMtools.ReadFile.Read(this.project_manager));

@@ -52,6 +52,51 @@ namespace OLLMchat.Call
 			this.tools.set(tool.name, tool);
 		}
 
+		/**
+		 * Append each active tool's system body onto the system message.
+		 *
+		 * Walks the session manager's tools, not the chat call, so a
+		 * tool with an empty description still contributes. Skips a body
+		 * already in the system message, so a tool-reply send does not
+		 * repeat it. Returns when the outbound list has no system message.
+		 *
+		 * @param messages outbound messages for this send
+		 */
+		protected void system_message(Gee.ArrayList<Message> messages)
+		{
+			if (this.agent == null) {
+				return;
+			}
+			Message? system = null;
+			foreach (var msg in messages) {
+				if (msg.role == "system") {
+					system = msg;
+					break;
+				}
+			}
+			if (system == null) {
+				return;
+			}
+			var block = "";
+			foreach (var entry in this.agent.session.manager.tools.entries) {
+				var tool = entry.value;
+				if (!tool.active || tool.system_message == "") {
+					continue;
+				}
+				if (block != "") {
+					block += "\n\n";
+				}
+				block += tool.system_message;
+			}
+			if (block == "" || system.content.contains(block)) {
+				return;
+			}
+			if (system.content != "") {
+				system.content += "\n\n";
+			}
+			system.content += block;
+		}
+
 		public abstract async Response.Chat send(
 			Gee.ArrayList<Message> messages,
 			GLib.Cancellable? cancellable = null) throws Error;

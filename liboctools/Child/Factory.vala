@@ -81,6 +81,9 @@ namespace OLLMtools.Child
 					continue;
 				}
 				var tool = call.agent.session.manager.tools.get(tool_name);
+				if (tool.description == "") {
+					continue;
+				}
 				// Register this tool under every name that maps to it (base name + wrapped aliases)
 				foreach (var entry in call.agent.session.manager.tools.entries) {
 					if (entry.value == tool) {

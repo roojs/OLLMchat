@@ -84,6 +84,7 @@ namespace OLLMtools
 			manager.register_tool(new WebFetch.Tool(project_manager));
 			var edit_tool = new EditMode.Tool(project_manager);
 			new EditMode.Request.with_manager(manager, edit_tool);
+			manager.register_tool(edit_tool);
 			manager.register_tool(new WriteFile.Tool(project_manager));
 			manager.register_tool(new GoogleSearch.Tool(project_manager));
 			manager.register_tool(new CodebaseSearch.CodebaseSearchTool(project_manager));

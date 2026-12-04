@@ -232,6 +232,9 @@ namespace OLLMchat.Agent
 				if (!entry.value.active) {
 					continue;
 				}
+				if (entry.value.description == "") {
+					continue;
+				}
 				if (config.agents.has_key(this.name)
 						&& config.agents.get(this.name).forbidden.contains(entry.key)) {
 					continue;
