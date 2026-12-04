@@ -1,13 +1,10 @@
-# Always-on `<<write>>` — chat preview, capture, apply, permissions
+# Always-on `<<write>>` — chat diff preview
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
-- 💩 **Where capture lives** — later phase, not inside the chat preview. Preview does not call [`Request`](../../liboctools/EditMode/Request.vala), [`Stream`](../../liboctools/EditMode/Stream.vala), or [`Tool`](../../liboctools/EditMode/Tool.vala). Earlier recommendation still stands for that later phase: no new capture class (user 2026-11-30).
-- 💩 **Apply timing** — when capture exists: apply on **`<</write>>` close** vs hold the file write until allow. The permission **prompt** is not part of this choice (see **Permissions**).
-- 💩 **Legacy `write` / `edit_mode` tools** — whether the tool schema stays registered for old agents. Not part of the GTK preview phase. Fence `process_chunk` stays until a capture phase removes it.
-- 💩 **Invalid action markdown** — [`2026-12-01-FEATURE-action-block-invalid-markdown.md`](2026-12-01-FEATURE-action-block-invalid-markdown.md): optional; preview can ship on the happy path first.
+None.
 
 ## User reported
 
@@ -28,11 +25,13 @@
 
 ## Success scenario
 
-- Assistant streams `<<write file="…">>…<</write>>` without a prior `write` / `edit_mode` tool turn.
-- Chat shows a **frame + SourceView** for each block; SEARCH body lines use **remove** colouring; REPLACE body lines use **add** colouring (same tones as editor diff tags).
-- On **`<</write>>`**, client parses whole-file or Aider hunks → `FileChange`(s); **in-project** paths apply through existing diff-review / RPC (no new UX).
-- **Outside-project** paths: **one allow/reject WRITE question per block**, as soon as that entry is detected; reject drops that block; allow then applies. Not at message end.
-- Harness corpus from [`tests/data/always-on-edit-brace-poc/runs/`](../../tests/data/always-on-edit-brace-poc/runs/) applies to temp files with same diffs as today’s fence path (offline test before live agent).
+- Chat shows a **frame + SourceView** for each `<<write>>` block.
+- SEARCH body lines use **remove** colouring.
+- REPLACE body lines use **add** colouring (same tones as editor diff tags).
+- Lines before the first SEARCH marker and after the last REPLACE marker stay uncoloured.
+- A whole-file body with no markers stays uncoloured.
+- Closing `<</write>>` ends the frame the same way a code fence ends.
+- Capture, apply, and permissions are not this report. See [Continued in](#continued-in).
 
 ## Current behavior
 
@@ -134,7 +133,7 @@ Parser column is **✔️** in [`libocmarkdown`](../../libocmarkdown/). The prev
 
 ---
 
-### ✔️ Phase 2 — GTK preview
+### ✅ Phase 2 — GTK preview
 
 **Goal**
 
@@ -368,18 +367,9 @@ Same insert, then paint that range when `preview_kind` is SEARCH or REPLACE.
 
 ---
 
-### Later — capture, apply, permissions
+## Continued in
 
-Not part of Phase 2. No fences until that phase is written on its own.
-
-- Preview stays ignorant of `EditMode`.
-- 🚫 Permission in [`Request.on_message_completed`](../../liboctools/EditMode/Request.vala). The prompt runs when a permission-required entry is detected.
-- 🚫 Registering `add_stream_monitor` so turn-end can ask permission. Stream-monitor chunk capture is the legacy fence path, not the preview.
-- 🚫 `Render.edit_tool` / `ChatView` wiring the edit tool into the markdown renderer.
-- Legacy fence path (`on_stream_chunk`, `process_chunk`) stays until the capture phase removes it.
-- Inside project: apply with the existing diff-review / RPC path.
-- Outside project: one allow/reject WRITE question per block, at detection time.
-- Tool retirement and invalid-markdown policy stay in **User decisions required**.
+- [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md) — feed completed `<<write>>` blocks to the edit tool. Preview stays ignorant of `EditMode`.
 
 ## LLM
 
@@ -402,3 +392,4 @@ Not part of Phase 2. No fences until that phase is written on its own.
 - ✔️ **2026-12-03** — Phase 2 GTK preview landed in [`Render.vala`](../../libocmarkdowngtk/Render.vala) and [`RenderSourceView.vala`](../../libocmarkdowngtk/RenderSourceView.vala). `Render.add()` / `clear()` treat `action_view` like `childview`. Built `oc-test-gtkmd` OK.
 - ✔️ **2026-12-03** — `oc-test-gtkmd --stream 0` assert: **reverted** `text_start_pos = chunk_pos` / `chunk_pos = chunk.length` workaround. **Root fix** — mid-line action chunks used [`check_action_newline`](../../libocmarkdown/BlockMap.vala) (plain body) instead of [`ActionBlock.check_line`](../../libocmarkdown/ActionBlock.vala) (HOLD/marker FSM); [`Parser.add`](../../libocmarkdown/Parser.vala) now calls `check_line` when `blockmap.action_block != null` and `!at_line_start`.
 - ℹ️ User verify: `build/examples/oc-test-gtkmd --stream 0 tests/markdown/repro-action-write-context.md`.
+- ✅ **2026-12-04** — User confirmed the diff preview. Capture and apply left this report for [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md).

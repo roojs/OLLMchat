@@ -234,6 +234,7 @@ namespace Markdown {
 				return false;
 			}
 			if (line[0] == '<') {
+				this.segment_body = "";
 				renderer.on_action_marker(true, ActionKind.SEARCH);
 			} else if (line[0] == '>') {
 				renderer.on_action_marker(true, ActionKind.REPLACE);

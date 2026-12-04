@@ -42,7 +42,7 @@ None.
 ## Codebase observed behavior
 
 - [`libocmarkdown/Parser.vala`](../../libocmarkdown/Parser.vala) — `ActionKind`, `FormatType.ACTION_SEARCH` / `ACTION_DIVIDER` / `ACTION_REPLACE` (renderer via `on_node` → `on_action_marker`).
-- Downstream: [`2026-11-30-FEATURE-always-on-write-capture-display-apply.md`](../2026-11-30-FEATURE-always-on-write-capture-display-apply.md) — wire `Stream` to `on_action` / markers / `changes`.
+- Downstream: [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md) — wire `Stream` to `on_action` / markers / `changes`.
 
 ## Debugging
 
@@ -58,7 +58,7 @@ None.
 
 **Doc shape:** each change is **`#### N. path/to/file — topic`**, then **`##### Add` / `##### Replace` / `##### Remove`** with a **`**Where:**`** line (method or branch). No orphan “wire” blocks without file + edit kind ([`guide-to-writing-plans.md` Edit syntax](../../docs/guide-to-writing-plans.md#edit-syntax-contract)).
 
-**Blocks:** capture bug is **blocked on this file** — land Phases 1→3 here before [`2026-11-30-FEATURE-always-on-write-capture-display-apply.md`](2026-11-30-FEATURE-always-on-write-capture-display-apply.md).
+**Blocks:** capture bug is **blocked on this file** — land Phases 1→3 here before [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md).
 
 **Verify proposed Vala:** [`docs/coding-standards-router.md`](../../docs/coding-standards-router.md) — `gee-hashmap-access`, `property-initialization`, `switch-case`, `method-names-new-methods`, `debug-warning-statements`. **Required:** **`ActionBlock`** (`state`, `tag`, `attrs`) owns pass vs hold; attrs FSM; body **`GLib.Regex`** once at `\n` in **`HOLD`**. No `action_` prefix on members inside **`ActionBlock`**.
 
@@ -104,7 +104,7 @@ None.
 
 - **Mid-line** unchanged: `check_action_newline`. Closer: `peek_action_end` before `check_line`.
 
-**Downstream streaming contract** — [`2026-11-30-FEATURE-always-on-write-capture-display-apply.md`](2026-11-30-FEATURE-always-on-write-capture-display-apply.md)
+**Downstream streaming contract** — [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md)
 
 - 🔷 **Hooks:** `on_action(is_start, ActionBlock)` · `on_action_marker(is_start, ActionKind)` · `on_action_body(text)`.
 - 🔷 **GTK:** `on_action(true)`, marker **start**, `on_action_body`.
@@ -876,7 +876,7 @@ Split `<<<<` then `<<< SEARCH\n` across chunks → one `START ACTION SEARCH` aft
 ## LLM
 
 - ℹ️ **2026-11-30** — Split from capture bug; interim stub explicit per user.
-- ℹ️ **2026-11-30** — Phase 3: parser owns hunk markers; consumer [`2026-11-30-FEATURE-always-on-write-capture-display-apply.md`](2026-11-30-FEATURE-always-on-write-capture-display-apply.md).
+- ℹ️ **2026-11-30** — Phase 3: parser owns hunk markers; consumer [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md).
 - ℹ️ **2026-11-30** — Attr FSM: `TAG`…`ATTR_DONE`; body `BODY`/`HOLD`; no “opener” naming. **Capture bug blocked here.**
 - 🔷 **2026-12-01** — User: **`ActionBlock`** class owns tag/body pass state; `BlockMap` delegates; **`null` instance** replaces reset sweeps.
 - 🔷 **2026-12-01** — Downstream: start tag → mode (markers) → body chunks → per-hunk complete; tool ignores slice stream (capture bug).

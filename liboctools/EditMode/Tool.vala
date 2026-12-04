@@ -77,6 +77,121 @@ Don't forget to close the code block with the closing ``` tag. If you don't clos
 		 * components to track and preview changes non-blockingly.
 		 */
 		public signal void change_done(string file_path, OLLMfiles.FileChange change);
+
+		/**
+		 * Apply one closed ''<<write>>'' block.
+		 *
+		 * In-project paths write immediately. Every other outcome
+		 * is a ''FileChange.with_error'' on ''capture.changes''.
+		 * The WRITE permission prompt replaces the outside-project
+		 * error later.
+		 *
+		 * @param block Closed action block from the tool parser
+		 * @param capture Always-on stream that stores the rows
+		 */
+		public async void apply_action(Markdown.ActionBlock block, Stream capture)
+		{
+			if (block.tag != "write") {
+				capture.changes.add(new OLLMfiles.FileChange.with_error(
+					null, "Unsupported action <<" + block.tag + ">>."));
+				return;
+			}
+			if (!block.attrs.has_key("file")) {
+				capture.changes.add(new OLLMfiles.FileChange.with_error(
+					null, "<<write>> is missing file=."));
+				return;
+			}
+			if (this.project_manager == null || this.project_manager.active_project == null) {
+				capture.changes.add(new OLLMfiles.FileChange.with_error(
+					null, "No active project for <<write>>."));
+				return;
+			}
+			var path = block.attrs.get("file");
+			if (!GLib.Path.is_absolute(path)) {
+				path = GLib.Path.build_filename(
+					this.project_manager.active_project.path, path);
+			}
+			var dir_path = GLib.Path.get_dirname(path);
+			var in_project = this.project_manager.file_cache.has_key(path);
+			if (!in_project &&
+				(dir_path == this.project_manager.active_project.path ||
+				dir_path.has_prefix(this.project_manager.active_project.path + "/"))) {
+				in_project = true;
+			}
+			// Permission placeholder. Later: one WRITE question, then apply or drop.
+			if (!in_project) {
+				capture.changes.add(new OLLMfiles.FileChange.with_error(
+					null, "Rejected " + path + " (outside the project)."));
+				return;
+			}
+			capture.applying += 1;
+			OLLMfiles.File? loaded = null;
+			try {
+				loaded = yield this.project_manager.active_project.fetch_file(path);
+			} catch (GLib.Error e) {
+				capture.changes.add(new OLLMfiles.FileChange.with_error(
+					null, "Error loading " + path + ": " + e.message));
+				capture.applying -= 1;
+				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
+					capture.send_response();
+					capture.changes.clear();
+					capture.parser.start();
+					capture.turn_done = false;
+				}
+				return;
+			}
+			var file = loaded;
+			if (file == null) {
+				file = new OLLMfiles.File.new_fake(this.project_manager, path);
+			}
+			var parts = new Gee.ArrayList<OLLMfiles.FileChangePart>();
+			foreach (var row in block.changes) {
+				parts.add(new OLLMfiles.FileChangePart((int) row.kind, row.body));
+			}
+			var edit = new OLLMfiles.FileChange.with_changes(file, parts);
+			if (block.changes.size == 0) {
+				edit.replacement = block.segment_body;
+			}
+			yield edit.apply_changes();
+			capture.changes.add(edit);
+			if (edit.result != "applied") {
+				capture.applying -= 1;
+				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
+					capture.send_response();
+					capture.changes.clear();
+					capture.parser.start();
+					capture.turn_done = false;
+				}
+				return;
+			}
+			file.is_need_approval = true;
+			file.last_change_type = file.id > 0 ? "modified" : "added";
+			try {
+				yield file.rpc_write();
+				if (file.last_change_type == "added" && file.id <= 0) {
+					yield file.to_real();
+				}
+			} catch (GLib.Error e) {
+				edit.result = "Error writing " + path + ": " + e.message;
+				capture.applying -= 1;
+				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
+					capture.send_response();
+					capture.changes.clear();
+					capture.parser.start();
+					capture.turn_done = false;
+				}
+				return;
+			}
+			yield this.project_manager.review_files.refresh();
+			this.change_done(path, edit);
+			capture.applying -= 1;
+			if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
+				capture.send_response();
+				capture.changes.clear();
+				capture.parser.start();
+				capture.turn_done = false;
+			}
+		}
 		
 		/**
 		 * ProjectManager instance for accessing project context.
@@ -92,6 +207,8 @@ Don't forget to close the code block with the closing ``` tag. If you don't clos
 		public Gee.ArrayList<Request> active_requests = new Gee.ArrayList<Request>((a, b) => {
 			return a.request_id == b.request_id;
 		});
+
+		public Stream capture { get; set; }
 		
 		public Tool(OLLMfiles.ProjectManager? project_manager = null)
 		{

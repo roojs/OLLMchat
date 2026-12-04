@@ -42,6 +42,7 @@ ocfiles_gir_src = files([
   'FileBuffer.vala',
   'DummyFileBuffer.vala',
   'FileChange.vala',
+  'FileChangePart.vala',
   'FileHistory.vala',
   'FileAlias.vala',
   'FileWithHistory.vala',

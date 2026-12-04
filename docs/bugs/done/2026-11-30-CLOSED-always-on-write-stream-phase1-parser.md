@@ -590,7 +590,8 @@ Wire expected DummyRenderer lines in [`tests/test-markdown-parser.sh`](../../tes
 
 ## Continued in
 
-- [`2026-11-30-FEATURE-always-on-write-capture-display-apply.md`](../2026-11-30-FEATURE-always-on-write-capture-display-apply.md) — Phase 2 (GTK `SourceView` preview + capture/apply) and Phase 3 (permissions).
+- [`2026-11-30-CLOSED-always-on-write-gtk-preview.md`](2026-11-30-CLOSED-always-on-write-gtk-preview.md) — GTK diff preview (closed).
+- [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md) — stream completed blocks to the edit tool.
 
 ## LLM
 

@@ -23,7 +23,6 @@ octools_src = files([
   'EditMode/Tool.vala',
   'EditMode/Request.vala',
   'EditMode/Stream.vala',
-  'EditMode/Write.vala',
   'WriteFile/Tool.vala',
   'WriteFile/Request.vala',
   'RunCommand/Tool.vala',

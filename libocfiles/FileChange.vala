@@ -57,6 +57,15 @@ namespace OLLMfiles
 		 * Replacement text to insert at the specified range.
 		 */
 		public string replacement { get; set; default = ""; }
+
+		/**
+		 * Hunk rows for {@link apply_changes}.
+		 *
+		 * Empty means ''replacement'' is the whole file.
+		 */
+		public Gee.ArrayList<FileChangePart> parts {
+			get; private set; default = new Gee.ArrayList<FileChangePart>();
+		}
 		
 		/**
 		 * AST path for this change (empty string when using line numbers).
@@ -116,6 +125,18 @@ namespace OLLMfiles
 			this.result = error_message;
 			this.completed = true;
 			this.has_error = true;
+		}
+
+		/**
+		 * One edit whose hunks are {@link FileChangePart} rows.
+		 *
+		 * @param file File the rows apply to
+		 * @param parts Copied hunk rows, old text then replacement
+		 */
+		public FileChange.with_changes(File file, Gee.ArrayList<FileChangePart> parts)
+		{
+			Object(file: file);
+			this.parts = parts;
 		}
 		
 		/**
@@ -325,6 +346,89 @@ namespace OLLMfiles
 				yield this.file.buffer.apply_edit(this);
 			} catch (GLib.Error e) {
 				this.result = "Error applying edit: " + e.message;
+				this.completed = true;
+				return;
+			}
+			this.result = "applied";
+			this.completed = true;
+		}
+
+		/**
+		 * Apply every row in ''parts''.
+		 *
+		 * An empty list writes ''replacement'' as the whole file.
+		 * Kind 0 then kind 2 is one hunk. A bad row sets
+		 * ''result'' and ''has_error'' and does not throw.
+		 */
+		public async void apply_changes()
+		{
+			if (this.file == null) {
+				this.result = "No file for apply_changes.";
+				this.has_error = true;
+				this.completed = true;
+				return;
+			}
+			this.file.manager.buffer_provider.create_buffer(this.file);
+			if (this.parts.size == 0) {
+				yield this.apply_change(true);
+				return;
+			}
+			if (!this.file.buffer.is_loaded) {
+				try {
+					yield this.file.buffer.read_async();
+				} catch (GLib.Error e) {
+					this.result = "Error loading buffer: " + e.message;
+					this.has_error = true;
+					this.completed = true;
+					return;
+				}
+			}
+			var search_body = "";
+			var have_search = false;
+			foreach (var row in this.parts) {
+				if (row.kind != 0 && row.kind != 2) {
+					continue;
+				}
+				if (row.kind == 0) {
+					search_body = row.body;
+					have_search = true;
+					continue;
+				}
+				if (!have_search) {
+					this.result = "REPLACE without SEARCH.";
+					this.has_error = true;
+					this.completed = true;
+					return;
+				}
+				have_search = false;
+				var matches = this.file.buffer.locate(search_body, true, true);
+				if (matches.size != 1) {
+					this.result = "SEARCH matched " + matches.size.to_string() + " times.";
+					this.has_error = true;
+					this.completed = true;
+					return;
+				}
+				var keys_arr = matches.keys.to_array();
+				var match_block = matches.get(keys_arr[0]);
+				var line_parts = match_block.split("\n");
+				this.start = keys_arr[0] + 1;
+				this.end = this.start + line_parts.length;
+				if (line_parts.length > 0 && line_parts[line_parts.length - 1] == "") {
+					this.end = this.end - 1;
+				}
+				this.replacement = row.body;
+				try {
+					yield this.file.buffer.apply_edit(this);
+				} catch (GLib.Error e) {
+					this.result = "Error applying edit: " + e.message;
+					this.has_error = true;
+					this.completed = true;
+					return;
+				}
+			}
+			if (have_search) {
+				this.result = "SEARCH without REPLACE.";
+				this.has_error = true;
 				this.completed = true;
 				return;
 			}

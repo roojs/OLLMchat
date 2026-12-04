@@ -14,13 +14,21 @@ namespace OLLMtools.EditMode
 	 * responsibilities in a later phase. For Phase 1, this class
 	 * provides the full interface and internal state, ready to be wired.
 	 */
-	public class Stream : GLib.Object
+	public class Stream : Markdown.RenderBase
 	{
 		// Parent Request reference (for UI messages)
 		private OLLMtools.EditMode.Request request;
+		private bool watch_actions = false;
+		private Tool apply_tool;
+		public int applying { get; set; default = 0; }
+		public bool turn_done { get; set; default = false; }
 		
-		// File for AST path resolution
-		private OLLMfiles.File file;
+		// Fence streams set this. Always-on streams never read it.
+		private OLLMfiles.File? fence_file = null;
+		private OLLMfiles.File file {
+			get { return (!) this.fence_file; }
+			set { this.fence_file = value; }
+		}
 		
 		
 		// Streaming state
@@ -46,6 +54,39 @@ namespace OLLMtools.EditMode
 		{
 			this.request = request;
 			this.file = file;
+			this.apply_tool = (Tool) request.tool;
+		}
+
+		/**
+		 * Always-on parser. Fence streams leave ''watch_actions'' false.
+		 *
+		 * @param tool Edit tool that applies closed blocks
+		 * @param request Request used to reply when the turn finishes
+		 */
+		public Stream.with_tool(Tool tool, Request request)
+		{
+			this.watch_actions = true;
+			this.apply_tool = tool;
+			this.request = request;
+		}
+
+		/**
+		 * Closed action block from the always-on parser.
+		 *
+		 * @param is_start True on the opener
+		 * @param block Live block, including ''changes'' on close
+		 */
+		public override void on_action(bool is_start, Markdown.ActionBlock block)
+		{
+			if (!this.watch_actions || is_start) {
+				return;
+			}
+			if (block.has_error) {
+				this.changes.add(new OLLMfiles.FileChange.with_error(
+					null, "<<" + block.tag + ">> ended without <</" + block.tag + ">>."));
+				return;
+			}
+			this.apply_tool.apply_action.begin(block, this);
 		}
 
 		
@@ -572,7 +613,7 @@ namespace OLLMtools.EditMode
 		 * Builds summary of applied changes and sends response to LLM.
 		 * This will trigger the "messages completed" signal to UI after response is sent.
 		 */
-		private void send_response()
+		internal void send_response()
 		{
 			if (!this.request.message_completed) {
 				return; // Message not completed yet
@@ -612,6 +653,11 @@ namespace OLLMtools.EditMode
 			} else if (failed_count > 0) {
 				summary = "No changes were applied.\n\n" +
 				 	string.joinv("\n", summary_lines) + "\n";
+			}
+
+			if (this.watch_actions) {
+				this.request.reply_with_errors(this.request.chat_response, summary, "");
+				return;
 			}
 			
 			// Calculate line count for success message

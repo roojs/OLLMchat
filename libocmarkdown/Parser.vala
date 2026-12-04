@@ -246,6 +246,7 @@ namespace Markdown
 			this.current_action = "";
 			this.at_line_start = true;
 			this.at_list_start = false;
+			this.blockmap.action_block = null;
 		}
 
 		/**

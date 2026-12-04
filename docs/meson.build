@@ -129,6 +129,7 @@ valadoc_docs = custom_target('valadoc',
     '../libocfiles/FileBuffer.vala',  # Must come before File.vala (File uses FileBuffer)
     '../libocfiles/DummyFileBuffer.vala',
     '../libocfiles/FileChange.vala',  # Must come after FileBuffer (FileBuffer uses FileChange)
+    '../libocfiles/FileChangePart.vala',
     '../libocfiles/FileHistory.vala',  # Uses FileBase
     '../libocfiles/FileAlias.vala',
     '../libocfiles/FileWithHistory.vala',
@@ -303,7 +304,6 @@ valadoc_docs = custom_target('valadoc',
     '../liboctools/EditMode/Tool.vala',
     '../liboctools/EditMode/Request.vala',
     '../liboctools/EditMode/Stream.vala',
-    '../liboctools/EditMode/Write.vala',
     '../liboctools/WriteFile/Tool.vala',
     '../liboctools/WriteFile/Request.vala',
     '../liboctools/RunCommand/Tool.vala',

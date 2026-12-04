@@ -1,1 +1,0 @@
-../../../../liboctools/EditMode/Write.vala

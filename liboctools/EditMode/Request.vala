@@ -143,6 +143,46 @@ Edit mode is on for this path. In this same assistant message only:
 		public Request()
 		{
 		}
+
+		/**
+		 * Always-on listener. Closed write blocks apply through ''tool''.
+		 *
+		 * @param manager History manager that emits stream chunks
+		 * @param tool Inactive edit tool that applies the blocks
+		 */
+		public Request.with_manager(OLLMchat.History.Manager manager, Tool tool)
+		{
+			this.tool = tool;
+			tool.capture = new Stream.with_tool(tool, this);
+			manager.stream_chunk.connect((text, is_thinking, response) => {
+				if (is_thinking) {
+					return;
+				}
+				tool.capture.parser.add(text, response.done);
+				if (!response.done) {
+					return;
+				}
+				tool.capture.parser.flush();
+				tool.capture.turn_done = true;
+				this.agent = manager.session.agent;
+				this.chat_response = response;
+				this.message_completed = true;
+				if (tool.capture.applying > 0) {
+					return;
+				}
+				if (tool.capture.changes.size == 0) {
+					tool.capture.parser.start();
+					tool.capture.turn_done = false;
+					this.message_completed = false;
+					return;
+				}
+				tool.capture.send_response();
+				tool.capture.changes.clear();
+				tool.capture.parser.start();
+				tool.capture.turn_done = false;
+				this.message_completed = false;
+			});
+		}
 		
 		public override bool defer_stream_monitor {
 			get { return true; }
