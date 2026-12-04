@@ -138,16 +138,33 @@ namespace OLLMrpc.Transport
 		}
 
 		/**
-		 * POST one {@link OLLMrpc.Request} (JSON or bin per {@link bin_body}).
+		 * POST one {@link OLLMrpc.Request}.
 		 *
-		 * @param request wire request; the caller owns
-		 *   {@link OLLMrpc.Request.id} (''0'' is fine for one-shot calls)
-		 * @return decoded {@link OLLMrpc.Response}
+		 * Empty ''path'' posts {@link rpc_path} (the whole
+		 * request, JSON or bin, plus session headers).
+		 * A path posts that URL under {@link base_url}.
+		 * The body is {@link Request.args} in the standard
+		 * argument encoding. No session headers.
+		 *
+		 * == Example ==
+		 *
+		 * {{{
+		 * var response = yield client.call(new OLLMrpc.Request() {
+		 *     args = OLLMrpc.args("ii", 3, 10)
+		 * }, "/v1/alarms/page");
+		 * }}}
+		 *
+		 * @param request wire request; args from {@link OLLMrpc.args}
+		 * @param path route path, or ''""'' for {@link rpc_path}
+		 * @return decoded {@link Response}
 		 * @throws GLib.Error HTTP non-2xx or encode/parse failure
 		 */
-		public async Response call(Request request) throws GLib.Error
+		public async Response call(Request request, string path = "") throws GLib.Error
 		{
 			var url = this.base_url + this.rpc_path;
+			if (path != "") {
+				url = this.base_url + path;
+			}
 			var message = new Soup.Message("POST", url);
 			if (this.tls_certificate != null) {
 				this.soup.tls_interaction = new CertAsk(this.tls_certificate);
@@ -167,17 +184,39 @@ namespace OLLMrpc.Transport
 			foreach (var key in this.headers.keys) {
 				req_headers.replace(key, this.headers.get(key));
 			}
-			if (this.session_id != "") {
+			if (path == "" && this.session_id != "") {
 				req_headers.replace("X-rpc-session", this.session_id);
 			}
-			if (this.send_reset) {
+			if (path == "" && this.send_reset) {
 				req_headers.replace("X-rpc-sequence", "-1");
-			} else {
+			}
+			if (path == "" && !this.send_reset) {
 				req_headers.replace("X-rpc-sequence",
 					"%u".printf(this.sequence));
 			}
 			var bytes = (GLib.Bytes?) null;
-			if (this.bin_body) {
+			if (path != "") {
+				var mem = new GLib.MemoryOutputStream.resizable();
+				var ctx = new Bin.Stream(null, new GLib.DataOutputStream(mem));
+				if (request.args.size > 0) {
+					ctx.out_stream.put_byte((uint8) GLib.Type.INVALID | 0x80);
+					if (request.args.size < 128) {
+						ctx.out_stream.put_byte((uint8) request.args.size);
+					} else {
+						ctx.out_stream.put_byte(
+							(uint8) (0x80 | ((request.args.size >> 8) & 0x7F)));
+						ctx.out_stream.put_byte((uint8) (request.args.size & 0xFF));
+					}
+					foreach (var val in request.args) {
+						Bin.StreamValue.write(ctx, val);
+					}
+				}
+				ctx.out_stream.close();
+				message.set_request_body_from_bytes(
+					"application/octet-stream", mem.steal_as_bytes());
+				bytes = yield this.soup.send_and_read_async(
+					message, GLib.Priority.DEFAULT, null);
+			} else if (this.bin_body) {
 #if G_OS_WIN32
 				var read_handle = (void*) null;
 				var write_handle = (void*) null;
@@ -254,7 +293,7 @@ namespace OLLMrpc.Transport
 			}
 			this.send_reset = false;
 			var response = (Response?) null;
-			if (this.bin_body) {
+			if (path == "" && this.bin_body) {
 				this.bin.in_stream = new GLib.DataInputStream(
 					new GLib.MemoryInputStream.from_bytes(bytes)
 				);

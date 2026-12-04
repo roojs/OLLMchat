@@ -11,7 +11,30 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.22] - Unreleased
+## [1.4.23] - Unreleased
+
+Work since **1.4.22** (2026-12-02).
+
+### Added
+
+#### libocrpc
+
+- A typed route `POST` with `Content-Type: application/octet-stream` reads the body as the standard binary argument list and assigns it to `request.args`
+- `HttpClient.call` takes a route path. An empty path still posts `/rpc` with the whole request and the session headers. A path posts that URL and sends `request.args` from `OLLMrpc.args`
+
+### Changed
+
+#### Edit tool
+
+- Always-on `<<write>>` capture stores a completed block and applies it on close through `FileChange`. Paths outside the project are rejected. The `write` tool and the `edit_mode` schema are removed
+- An active tool can add its body to the system message. The edit tool's body is the `<<write>>` rules, and an empty description means it is not offered as a function
+- Markdown action blocks render in the chat view, including `<<write>>` previews
+
+#### Windows
+
+- The installer turns NSIS logging on and records the product version at start
+
+## [1.4.22] - 2026-12-02
 
 Work since **1.4.21** (2026-12-02).
 

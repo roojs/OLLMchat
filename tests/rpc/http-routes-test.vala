@@ -93,7 +93,8 @@ namespace RpcDummy.Alarm
 			OLLMrpc.Http.routes("Alarm", typeof(Service),
 				"/v1/alarms/{id}", "GET", "get", "s", typeof(void), typeof(void),
 				"/v1/alarms", "POST", "create", "o", typeof(AlarmCreate), typeof(Alarm),
-				"/v1/alarms/{id}", "DELETE", "remove", "s", typeof(void), typeof(void)
+				"/v1/alarms/{id}", "DELETE", "remove", "s", typeof(void), typeof(void),
+				"/v1/alarms/page", "POST", "page", "ii", typeof(void), typeof(void)
 			);
 		}
 
@@ -152,6 +153,13 @@ namespace RpcDummy.Alarm
 				error = OLLMrpc.RpcErrorCode.to_error(
 					(int) OLLMrpc.RpcErrorCode.INVALID_PARAMS
 				)
+			});
+		}
+
+		public void page(OLLMrpc.Request request, int offset, int limit)
+		{
+			request.reply(new OLLMrpc.Response() {
+				retval = OLLMrpc.val("s", "%d,%d".printf(offset, limit))
 			});
 		}
 	}
@@ -341,6 +349,30 @@ namespace OLLMrpcTests
 				command_line,
 				status == 200 && text.contains("error"),
 				"get after delete expected error: %u %s".printf(status, text)
+			);
+
+			var page_client = new OLLMrpc.Transport.HttpClient(
+				"http://127.0.0.1:%u".printf(http.port)
+			);
+			OLLMrpc.Response? page_response = null;
+			var page_err = "";
+			loop = new GLib.MainLoop();
+			page_client.call.begin(new OLLMrpc.Request() {
+				args = OLLMrpc.args("ii", 3, 10)
+			}, "/v1/alarms/page", (obj, res) => {
+				try {
+					page_response = page_client.call.end(res);
+				} catch (GLib.Error e) {
+					page_err = e.message;
+				}
+				loop.quit();
+			});
+			loop.run();
+			this.check(command_line, page_err == "", "page error: %s".printf(page_err));
+			this.check(
+				command_line,
+				page_response != null && page_response.retval.get_string() == "3,10",
+				"page args"
 			);
 
 			http.stop();

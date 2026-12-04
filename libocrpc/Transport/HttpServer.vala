@@ -386,7 +386,58 @@ namespace OLLMrpc.Transport
 			};
 			var have_body = false;
 			var body = (GLib.Object) null;
-			if (route.request_type != typeof(void)) {
+			var content_type = msg.get_request_headers().get_one("Content-Type");
+			if (content_type == null) {
+				content_type = "";
+			}
+			var took_bin = verb == "POST" &&
+				content_type.has_prefix("application/octet-stream");
+			if (took_bin) {
+				var bytes = msg.get_request_body().flatten();
+				if (bytes.get_size() > 0) {
+					var ctx = new Bin.Stream(
+						new GLib.DataInputStream(
+							new GLib.MemoryInputStream.from_bytes(bytes)
+						),
+						null
+					);
+					var type_byte = (uint8) 0;
+					try {
+						type_byte = ctx.in_stream.read_byte();
+					} catch (GLib.Error e) {
+						reply.write(new Response() {
+							error = new OLLMrpc.Error.PARSE_ERROR("invalid bin: " + e.message)
+						});
+						msg.set_status(400, null);
+						return;
+					}
+					if (type_byte != ((uint8) GLib.Type.INVALID | 0x80)) {
+						reply.write(new Response() {
+							error = new OLLMrpc.Error.PARSE_ERROR("invalid bin: not an argument list")
+						});
+						msg.set_status(400, null);
+						return;
+					}
+					try {
+						var n = ctx.in_stream.read_byte();
+						var count = n & 0x7F;
+						if ((n & 0x80) != 0) {
+							count = (count << 8) | ctx.in_stream.read_byte();
+						}
+						for (var i = 0; i < count; i++) {
+							var elem = ctx.in_stream.read_byte();
+							request.args.add(Bin.StreamValue.read(ctx, elem));
+						}
+					} catch (GLib.Error e) {
+						reply.write(new Response() {
+							error = new OLLMrpc.Error.PARSE_ERROR("invalid bin: " + e.message)
+						});
+						msg.set_status(400, null);
+						return;
+					}
+				}
+			}
+			if (!took_bin && route.request_type != typeof(void)) {
 				var bytes = msg.get_request_body().flatten();
 				if (bytes.get_size() > 0) {
 					var parser = new Json.Parser();
@@ -440,11 +491,13 @@ namespace OLLMrpc.Transport
 					have_body = true;
 				}
 			}
-			if (route.variable && have_body) {
+			if (!took_bin && route.variable && have_body) {
 				request.args = OLLMrpc.args("so", path_id, body);
-			} else if (route.variable) {
+			}
+			if (!took_bin && route.variable && !have_body) {
 				request.args = OLLMrpc.args("s", path_id);
-			} else if (have_body) {
+			}
+			if (!took_bin && !route.variable && have_body) {
 				request.args = OLLMrpc.args("o", body);
 			}
 			if (!this.allow_rpc(reply, request)) {
