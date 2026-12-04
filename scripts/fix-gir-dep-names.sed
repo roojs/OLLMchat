@@ -23,3 +23,4 @@ s/OLLMchat\.Config2/OLLMchat.SettingsConfig2/g
 s/OLLMchat\.ToolCall/OLLMchat.ResponseToolCall/g
 s/OLLMchat\.WrapInterface/OLLMchat.ToolWrapInterface/g
 s/type name="OLLMchat\.Chat"/type name="OLLMchat.ResponseChat"/g
+s/"Markdown\./"OCMarkdown./g
