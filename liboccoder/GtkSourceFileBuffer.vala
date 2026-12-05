@@ -22,9 +22,8 @@ namespace OLLMcoder
 	 * GTK SourceView buffer implementation for GUI contexts.
 	 * 
 	 * Extends GtkSource.Buffer directly and provides FileBuffer interface.
-	 * Provides syntax highlighting via GtkSource.Language, tracks file modification
-	 * time and auto-reloads if file changed on disk, and supports cursor position
-	 * and text selection. Integrates with GTK SourceView widgets.
+	 * Provides syntax highlighting via GtkSource.Language and supports
+	 * cursor position and text selection in GTK SourceView widgets.
 	 * 
 	 * == When to Use ==
 	 * 
@@ -35,7 +34,6 @@ namespace OLLMcoder
 	 *  * Need cursor position tracking
 	 *  * Need text selection support
 	 *  * Working with SourceView widgets
-	 *  * Need auto-reload when file changes on disk
 	 */
 	public class GtkSourceFileBuffer : GtkSource.Buffer, OLLMfiles.FileBuffer
 	{
@@ -105,56 +103,16 @@ namespace OLLMcoder
 		}
 		
 		/**
-		 * Read file contents asynchronously.
-		 * 
-		 * Checks file modification time and reloads buffer if file was modified
-		 * since last read. Updates buffer text and last_read_timestamp.
-		 * 
-		 * == Behavior ==
-		 * 
-		 *  * Gets file modification time from filesystem
-		 *  * Compares with last_read_timestamp
-		 *  * If file was modified (or first read), reloads from disk using read_async_real()
-		 *  * Updates buffer text and last_read_timestamp
-		 *  * Sets is_loaded = true
-		 *  * Returns current buffer contents
-		 * 
-		 * @return File contents as string
-		 * @throws Error if file cannot be read
+		 * Populate the GTK buffer with exact text without a file operation.
+		 *
+		 * @param contents exact text to place in the buffer
 		 */
-		public async string read_async() throws Error
+		public void replace_text(string contents)
 		{
-			var file_obj = GLib.File.new_for_path(this.file.path);
-			if (!GLib.FileUtils.test(file_obj.get_path(), GLib.FileTest.EXISTS)) {
-				throw new GLib.FileError.NOENT("File not found: " + this.file.path);
-			}
-			
-			// Get file modification time
-			var file_info = file_obj.query_info(
-				GLib.FileAttribute.TIME_MODIFIED,
-				GLib.FileQueryInfoFlags.NONE,
-				null
-			);
-			var mod_time = file_info.get_modification_date_time();
-			var mod_timestamp = mod_time.to_unix();
-			
-			// Check if file was modified since last read
-			if (this.last_read_timestamp == 0 || mod_timestamp > this.last_read_timestamp) {
-				// Reload buffer from disk using shared method
-				var contents = yield read_async_real();
-				this.text = contents;
-				this.last_read_timestamp = mod_timestamp;
-				this.is_loaded = true;
-				// Reset detection flag when file content changes
-				this.detection_done = false;
-				// Detect indentation after loading
-				this.detect_indentation();
-			}
-			
-			// Return buffer contents
-			Gtk.TextIter start, end;
-			this.get_bounds(out start, out end);
-			return ((Gtk.TextBuffer) this).get_text(start, end, true);
+			this.text = contents;
+			this.is_loaded = true;
+			this.detection_done = false;
+			this.detect_indentation();
 		}
 		
 		/**

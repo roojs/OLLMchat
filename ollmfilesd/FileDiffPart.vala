@@ -154,8 +154,9 @@ namespace OLLMfilesd
 			}
 			var item = this.history.part.get((int) id);
 			item.commit.begin(this.history, this.rpc_manager.db, action, (obj, res) => {
+				var delete_id = (int64) 0;
 				try {
-					item.commit.end(res);
+					delete_id = item.commit.end(res);
 				} catch (GLib.Error e) {
 					request.reply(new OLLMrpc.Response() {
 						id = request.id,
@@ -165,6 +166,7 @@ namespace OLLMfilesd
 				}
 				request.reply(new OLLMrpc.Response() {
 					id = request.id,
+					msg = delete_id > 0 ? delete_id.to_string() : "",
 					retval = OLLMrpc.val("o", item)
 				});
 			});
@@ -174,9 +176,9 @@ namespace OLLMfilesd
 		 * Store one decision and write the project file when the
 		 * hunk text on disk has to change.
 		 *
-		 * Reject of a pending or accepted hunk writes ''hunk_remove''.
-		 * Accept or reset of a rejected hunk writes ''hunk_add''
-		 * through the project file's buffer. Later hunks on the
+		 * Reject writes ''hunk_remove'' and reset of a rejected hunk
+		 * writes ''hunk_add''. For a newly added file, reject deletes
+		 * the file and reset restores its backup. Later hunks on the
 		 * remembered list shift by the line delta. Updates
 		 * ''live_stamp'' from {@link File.mtime_on_disk} after the
 		 * write, then stores the decision and updates review state.
@@ -184,9 +186,10 @@ namespace OLLMfilesd
 		 * @param history the registered {@code FileHistory} handler
 		 * @param db daemon database
 		 * @param action 1 accept, -1 reject, 0 reset
+		 * @return the deletion history id, or 0 if no file was deleted
 		 * @throws GLib.Error the project file could not be read or written
 		 */
-		public async void commit(FileHistory history, SQ.Database db, int action) throws GLib.Error
+		public async int64 commit(FileHistory history, SQ.Database db, int action) throws GLib.Error
 		{
 			var histories = new Gee.ArrayList<FileHistory>();
 			FileHistory.query(db).select("WHERE id = %lld".printf(this.file_history_id), histories);
@@ -195,8 +198,57 @@ namespace OLLMfilesd
 			}
 			var list = history.live.get((int) this.file_history_id);
 			var added_delete_id = (int64) 0;
+			var restore_added = histories.get(0).change_type == "added" &&
+				this.accepted == -1 && action != -1;
 			if ((action == -1 && this.accepted != -1) || (action != -1 && this.accepted == -1)) {
 				var file = history.rpc_manager.get_file_from_active_project(histories.get(0).path);
+				if (restore_added) {
+					var project = history.rpc_manager.active_project;
+					if (project == null) {
+						throw new GLib.IOError.NOT_FOUND("No active project for the rejected file");
+					}
+					if (file != null && file.id != histories.get(0).filebase_id) {
+						throw new GLib.IOError.EXISTS("A different file is already indexed at the rejected path");
+					}
+					var backups = new Gee.ArrayList<FileHistory>();
+					FileHistory.query(db).select(
+						("WHERE filebase_id = %lld AND change_type = 'revert' " +
+							"AND backup_path != '' ORDER BY id DESC LIMIT 1").printf(
+							histories.get(0).filebase_id), backups);
+					if (backups.size == 0) {
+						throw new GLib.IOError.NOT_FOUND("No backup for the rejected file");
+					}
+					var reindex = file == null;
+					if (reindex) {
+						var found = new Gee.ArrayList<FileBase>();
+						FileBase.query(db, history.rpc_manager).select(
+							"WHERE id = %lld".printf(histories.get(0).filebase_id), found);
+						if (found.size == 0) {
+							throw new GLib.IOError.NOT_FOUND("Rejected file metadata is missing");
+						}
+						file = new File(history.rpc_manager);
+						file.copy_from(found.get(0), { "manager", "buffer", "parent" });
+						file.parent = project.project_files.folder_map.get(GLib.Path.get_dirname(file.path));
+						if (file.parent == null) {
+							throw new GLib.IOError.NOT_FOUND("Rejected file's folder is missing");
+						}
+					}
+					yield GLib.File.new_for_path(backups.get(0).backup_path).copy_async(
+						GLib.File.new_for_path(file.path), GLib.FileCopyFlags.NONE);
+					file.buffer = null;
+					file.delete_id = 0;
+					file.last_modified = file.mtime_on_disk();
+					file.is_need_approval = action == 0;
+					file.last_change_type = action == 0 ? "added" : "";
+					file.saveToDB(db, null, false);
+					if (reindex) {
+						file.parent.children.append(file);
+						history.rpc_manager.file_cache.set(file.path, file);
+						project.project_files.update_from(project);
+					}
+					this.new_line_end = this.new_line_start + this.hunk_add.split("\n").length - 1;
+					history.live_stamp.set((int) this.file_history_id, (int) file.last_modified);
+				}
 				if (file == null) {
 					throw new GLib.IOError.FAILED("file not found");
 				}
@@ -210,8 +262,9 @@ namespace OLLMfilesd
 						yield GLib.File.new_for_path(file.path).delete_async();
 					}
 					this.new_line_end = this.new_line_start - 1;
+					history.live_stamp.set((int) this.file_history_id, 0);
 				}
-				if (added_delete_id == 0) {
+				if (added_delete_id == 0 && !restore_added) {
 					var insert = this.hunk_add;
 					if (action == -1) {
 						insert = this.hunk_remove;
@@ -263,23 +316,22 @@ namespace OLLMfilesd
 				}
 			}
 			histories.get(0).reviewed = open ? 0 : 1;
-			if (open) {
-				FileHistory.query(db).updateById(histories.get(0));
-				db.backupDB();
-				return;
+			var poke = (int64) 0;
+			if (!open || restore_added) {
+				var max_ids = FileHistory.query(db).fetchAllInt64(
+					FileHistory.query(db).selectPrepare("SELECT MAX(id) FROM file_history"));
+				poke = (max_ids.size > 0 ? max_ids.get(0) : (int64) 0) + 1;
+				histories.get(0).since_id = poke;
 			}
-			var max_ids = FileHistory.query(db).fetchAllInt64(
-				FileHistory.query(db).selectPrepare("SELECT MAX(id) FROM file_history"));
-			var poke = (int64) 1;
-			if (max_ids.size > 0) {
-				poke = max_ids.get(0) + 1;
-			}
-			histories.get(0).since_id = poke;
 			FileHistory.query(db).updateById(histories.get(0));
+			if (open) {
+				db.backupDB();
+				return 0;
+			}
 			var left = new Gee.ArrayList<FileHistory>();
 			FileHistory.query(db).select(
-				"WHERE path = '" + histories.get(0).path.replace("'", "''") +
-					"' AND reviewed = 0 ORDER BY timestamp DESC", left);
+				"WHERE filebase_id = %lld AND reviewed = 0 ORDER BY timestamp DESC".printf(
+					histories.get(0).filebase_id), left);
 			if (left.size > 0) {
 				if (action == 1) {
 					var row = history.rpc_manager.get_file_from_active_project(
@@ -291,7 +343,7 @@ namespace OLLMfilesd
 								"' AND base_type = 'f'", found);
 						if (found.size == 0) {
 							db.backupDB();
-							return;
+							return 0;
 						}
 						row = new File(history.rpc_manager);
 						row.copy_from(found.get(0), {
@@ -300,12 +352,12 @@ namespace OLLMfilesd
 					}
 					histories.get(0).approve(db, row);
 					db.backupDB();
-					return;
+					return 0;
 				}
 				left.get(0).since_id = poke;
 				FileHistory.query(db).updateById(left.get(0));
 				db.backupDB();
-				return;
+				return 0;
 			}
 			var row = history.rpc_manager.get_file_from_active_project(histories.get(0).path);
 			if (row == null) {
@@ -315,7 +367,7 @@ namespace OLLMfilesd
 						"' AND base_type = 'f'", found);
 				if (found.size == 0) {
 					db.backupDB();
-					return;
+					return 0;
 				}
 				row = new File(history.rpc_manager);
 				row.copy_from(found.get(0), { "manager", "buffer", "parent" });
@@ -326,7 +378,7 @@ namespace OLLMfilesd
 			foreach (var target in targets) {
 				target.is_need_approval = false;
 				target.last_change_type = "";
-				if (added_delete_id > 0) {
+				if (added_delete_id > 0 && target.id == row.id) {
 					target.delete_id = added_delete_id;
 				}
 				target.saveToDB(db, null, false);
@@ -340,6 +392,7 @@ namespace OLLMfilesd
 			if (added_delete_id > 0) {
 				yield history.rpc_manager.delete_manager.cleanup();
 			}
+			return added_delete_id;
 		}
 
 		/**

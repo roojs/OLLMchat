@@ -154,32 +154,7 @@ namespace OLLMfiles
 			
 			// Detect language from filename
 			this.detect_language();
-			
-			// Set is_text from content type if available
-			try {
-				var file = GLib.File.new_for_path(path);
-				if (GLib.FileUtils.test(file.get_path(), GLib.FileTest.EXISTS)) {
-					var file_info = file.query_info(
-						GLib.FileAttribute.STANDARD_CONTENT_TYPE + "," +
-						GLib.FileAttribute.TIME_MODIFIED,
-						GLib.FileQueryInfoFlags.NONE,
-						null
-					);
-					var content_type = file_info.get_content_type();
-					this.is_text = content_type != null && content_type != "" && content_type.has_prefix("text/");
-					if (!this.is_text && this.language != "") {
-						this.is_text = true;
-					}
-					// Set last_modified from FileInfo
-					var mod_time = file_info.get_modification_date_time();
-					if (mod_time != null) {
-						this.last_modified = mod_time.to_unix();
-					}
-				}
-			} catch (GLib.Error e) {
-				// File might not exist yet, that's okay for fake files
-				GLib.debug("File.new_fake: Could not query file info for %s: %s", path, e.message);
-			}
+			this.is_text = this.language != "";
 		}
 		
 		/**
@@ -430,31 +405,12 @@ namespace OLLMfiles
 			if (this.buffer == null) {
 				this.manager.buffer_provider.create_buffer(this);
 			}
-			try {
-				yield this.buffer.clear();
-				if (response.msg != "") {
-					var replacement = response.msg;
-					if (response.msg_encode == 1) {
-						replacement = (string) GLib.Base64.decode(
-							response.msg
-						);
-					}
-					yield this.buffer.apply_edit(new FileChange(this) {
-						start = 1,
-						end = 1,
-						replacement = replacement
-					});
-				}
-				this.buffer.is_modified = false;
-				this.buffer.last_read_timestamp = GLib.get_monotonic_time();
-			} catch (GLib.Error e) {
-				GLib.warning(
-					"buffer load failed %s: %s",
-					this.path,
-					e.message
-				);
-				return false;
-			}
+			var contents = response.msg_encode == 1
+				? (string) GLib.Base64.decode(response.msg)
+				: response.msg;
+			this.buffer.replace_text(contents);
+			this.buffer.is_modified = false;
+			this.buffer.last_read_timestamp = GLib.get_monotonic_time();
 			return true;
 		}
 

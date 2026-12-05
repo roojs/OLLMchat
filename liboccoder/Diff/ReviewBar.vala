@@ -1215,7 +1215,9 @@ namespace OLLMcoder.Diff
 			this.visible = this.file_count > 0 || this.hunks.size > 0;
 			GLib.debug("review bar visible=%s files=%d parts=%d hunks=%d",
 				this.visible.to_string(), this.file_count, this.parts.size, this.hunks.size);
-			this.file_nav.visible = this.live_queue ? this.file_count > 0 : this.file_count > 1;
+			this.file_nav.visible = this.live_queue
+				? this.file_count > 0 || (editor_is_bar && this.source_view.current_file.delete_id > 0)
+				: this.file_count > 1;
 			this.feedback_btn.visible = this.review_responses.size > 0;
 			this.unapprove_btn.visible = false;
 			this.map_width = 0;
@@ -1483,13 +1485,15 @@ namespace OLLMcoder.Diff
 				this.map_area.queue_draw();
 				return;
 			}
-			if (this.active == i) {
+			var rejected_file = this.source_view.current_file != null &&
+				this.source_view.current_file.delete_id > 0 && this.queue.size == 0;
+			if (this.active == i && !rejected_file) {
 				return;
 			}
 			this.active = i;
 			if (this.source_view.current_file == null ||
-				this.file_index >= this.queue.size ||
-				this.source_view.current_file.path != this.queue.get(this.file_index).path) {
+				(!rejected_file && (this.file_index >= this.queue.size ||
+					this.source_view.current_file.path != this.queue.get(this.file_index).path))) {
 				this.file_index_changed(this.file_index);
 				this.map_area.queue_draw();
 				return;
@@ -1595,6 +1599,13 @@ namespace OLLMcoder.Diff
 			if (action != 0) {
 				this.next();
 			}
+			var delete_id = int64.parse(response.msg);
+			if (delete_id > 0 && file != null && file == this.source_view.current_file) {
+				file.delete_id = delete_id;
+				yield this.source_view.manager.review_files.refresh();
+				this.part_sending = false;
+				return;
+			}
 			if (file != null && (action == -1 || before.accepted == -1)) {
 				var add_count = before.new_line_end < before.new_line_start
 					? 0 : before.new_line_end - before.new_line_start + 1;
@@ -1623,6 +1634,12 @@ namespace OLLMcoder.Diff
 					}
 					buffer.insert(ref start_iter, replacement, -1);
 				}
+			}
+			if (file != null && file.delete_id > 0 && action == 0) {
+				file.delete_id = 0;
+				yield this.source_view.manager.review_files.refresh();
+				this.part_sending = false;
+				return;
 			}
 			var chunk_open = false;
 			foreach (var part in this.parts) {
@@ -1675,6 +1692,14 @@ namespace OLLMcoder.Diff
 			}
 			var file = this.source_view.current_file;
 			if (file == null) {
+				return;
+			}
+			var delete_id = int64.parse(response.msg);
+			if (delete_id > 0) {
+				this.update_diff((Gee.ArrayList<OLLMfiles.FileDiffPart>) response.retval.get_object(),
+					this.file_index);
+				file.delete_id = delete_id;
+				yield this.source_view.manager.review_files.refresh();
 				return;
 			}
 			var ordered = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
@@ -1781,7 +1806,8 @@ namespace OLLMcoder.Diff
 					}
 				}
 				if (keep_bar) {
-					this.file_nav_btn.label = "Changes accepted";
+					this.file_nav_btn.label = current_file.delete_id > 0
+						? "Changes rejected" : "Changes accepted";
 					this.file_nav_btn.remove_css_class("oc-review-cta");
 					this.file_nav.visible = true;
 					this.map_host.visible = true;

@@ -27,7 +27,7 @@ namespace OLLMfiles
 	 * In-memory buffer implementation for non-GTK contexts (tools, CLI).
 	 * 
 	 * Uses in-memory string[] array for line cache. No GTK dependencies.
-	 * Always reads from disk (no timestamp checking). No cursor/selection support
+	 * Populated through the file daemon. No cursor/selection support
 	 * (returns defaults). sync_to_file() is not supported (throws IOError.NOT_SUPPORTED).
 	 * 
 	 * == When to Use ==
@@ -50,7 +50,7 @@ namespace OLLMfiles
 		/**
 		 * Cached lines array.
 		 */
-		private string[]? lines = null;
+		private string[] lines = {};
 		
 		/**
 		 * Constructor.
@@ -63,26 +63,14 @@ namespace OLLMfiles
 		}
 		
 		/**
-		 * Read file contents asynchronously.
-		 * 
-		 * Always reads from disk and updates cache. Unlike GtkSourceFileBuffer,
-		 * does not check file modification time - always reads fresh from disk.
-		 * 
-		 * == Process ==
-		 * 
-		 *  1. Reads file from disk using read_async_real()
-		 *  2. Splits contents into lines array cache
-		 *  3. Sets is_loaded = true
-		 *  4. Returns file contents
-		 * 
-		 * @return File contents as string
-		 * @throws Error if file cannot be read
+		 * Populate the line cache without reading or writing a file.
+		 *
+		 * @param contents exact text to place in the buffer
 		 */
-		public async string read_async() throws Error
+		public void replace_text(string contents)
 		{
-			var contents = yield read_async_real();
 			this.lines = contents.split("\n");
-			return contents;
+			this.is_loaded = true;
 		}
 		
 		/**
@@ -94,27 +82,6 @@ namespace OLLMfiles
 		 */
 		public string get_text(int start_line = 0, int end_line = -1)
 		{
-			// Ensure cache is loaded
-			if (this.lines == null) {
-				try {
-					// Load synchronously for get_text (caller should use read_async first)
-					var file_obj = GLib.File.new_for_path(this.file.path);
-					if (!GLib.FileUtils.test(file_obj.get_path(), GLib.FileTest.EXISTS)) {
-						return "";
-					}
-					
-					string contents;
-					GLib.FileUtils.get_contents(this.file.path, out contents);
-					if (this.file.is_text && !contents.validate()) {
-						contents = contents.make_valid();
-					}
-					this.lines = contents.split("\n");
-				} catch (GLib.Error e) {
-					GLib.debug("DummyFileBuffer.get_text: Failed to read file %s: %s", this.file.path, e.message);
-					return "";
-				}
-			}
-			
 			// Handle line range (0-based inclusive; ''end_line == -1'' = through last line)
 			if (start_line < 0 || start_line >= this.lines.length) {
 				return "";
@@ -134,25 +101,6 @@ namespace OLLMfiles
 		 */
 		public int get_line_count()
 		{
-			if (this.lines == null) {
-				// Try to load cache
-				try {
-					var file_obj = GLib.File.new_for_path(this.file.path);
-					if (!GLib.FileUtils.test(file_obj.get_path(), GLib.FileTest.EXISTS)) {
-						return 0;
-					}
-					
-					string contents;
-					GLib.FileUtils.get_contents(this.file.path, out contents);
-					if (this.file.is_text && !contents.validate()) {
-						contents = contents.make_valid();
-					}
-					this.lines = contents.split("\n");
-				} catch (GLib.Error e) {
-					return 0;
-				}
-			}
-			
 			return this.lines.length;
 		}
 		
@@ -164,25 +112,6 @@ namespace OLLMfiles
 		 */
 		public string get_line(int line)
 		{
-			if (this.lines == null) {
-				// Try to load cache
-				try {
-					var file_obj = GLib.File.new_for_path(this.file.path);
-					if (!GLib.FileUtils.test(file_obj.get_path(), GLib.FileTest.EXISTS)) {
-						return "";
-					}
-					
-					string contents;
-					GLib.FileUtils.get_contents(this.file.path, out contents);
-					if (this.file.is_text && !contents.validate()) {
-						contents = contents.make_valid();
-					}
-					this.lines = contents.split("\n");
-				} catch (GLib.Error e) {
-					return "";
-				}
-			}
-			
 			if (line < 0 || line >= this.lines.length) {
 				return "";
 			}
@@ -272,45 +201,7 @@ namespace OLLMfiles
 				return result;
 			}
 			/* Trimmed multiline not implemented on dummy; same as literal search. */
-			var path_file = GLib.File.new_for_path(this.file.path);
-			GLib.FileInputStream stream;
-			try {
-				if (!GLib.FileUtils.test(path_file.get_path(), GLib.FileTest.EXISTS)) {
-					return result;
-				}
-				stream = path_file.read(null);
-			} catch (GLib.Error e) {
-				GLib.debug("DummyFileBuffer.locate: %s", e.message);
-				return result;
-			}
-			var window = "";
-			long line_base = 0;
-			if (needle.length < 1) {
-				return result;
-			}
-			var eof = false;
-			var chunk_buf = new uint8[65536];
-			while (!eof) {
-				ssize_t n_read;
-				try {
-					n_read = stream.read(chunk_buf);
-				} catch (GLib.Error e) {
-					GLib.debug("DummyFileBuffer.locate: %s", e.message);
-					break; /* continuation: fall through to return partial result */
-				}
-				if (n_read < 0) {
-					break; /* same: best-effort map so far */
-				}
-				eof = eof || n_read == 0;
-				window = n_read > 0 ? window + (string) chunk_buf[0:n_read] : window;
-				if (this.locate_in_window(window, needle, line_base, eof, case_sensitive, result)) {
-					var keep_from = window.length - needle.length;
-					line_base += keep_from > 0
-						? window.substring(0, keep_from).split("\n").length - 1
-						: 0;
-					window = window.substring(keep_from);
-				}
-			}
+			this.locate_in_window(this.get_text(), needle, 0, true, case_sensitive, result);
 			return result;
 		}
 		
@@ -393,7 +284,7 @@ namespace OLLMfiles
 		public async void write(string contents) throws Error
 		{
 			// Update cache
-			this.lines = contents.split("\n");
+			this.replace_text(contents);
 			
 			// Write to file (backup, write, update metadata)
 			yield this.write_real(contents);
@@ -424,8 +315,8 @@ namespace OLLMfiles
 		public async void apply_edit(FileChange change) throws Error
 		{
 			// Ensure buffer is loaded
-			if (this.lines == null) {
-				yield this.read_async();
+			if (!this.is_loaded) {
+				yield ((FileBuffer) this).read_async();
 			}
 			
 			// Convert 1-based (inclusive start, exclusive end) to 0-based array indices
@@ -464,14 +355,11 @@ namespace OLLMfiles
 			}
 			var lines_after = this.lines[end_idx:this.lines.length];
 			
-			// Build new lines array efficiently using GLib.Array
-			var array = new GLib.Array<string>(false, true, sizeof(string));
-			array.append_vals(lines_before, lines_before.length);
-			array.append_vals(replacement_lines, replacement_lines.length);
-			array.append_vals(lines_after, lines_after.length);
-			
-			// Take ownership to avoid array copying
-			this.lines = (owned) array.data;
+			var edited = new Gee.ArrayList<string>();
+			edited.add_all_array(lines_before);
+			edited.add_all_array(replacement_lines);
+			edited.add_all_array(lines_after);
+			this.lines = edited.to_array();
 		}
 		
 		/**
@@ -504,8 +392,8 @@ namespace OLLMfiles
 		public async void apply_edits(Gee.ArrayList<FileChange> changes) throws Error
 		{
 			// Ensure buffer is loaded
-			if (this.lines == null) {
-				yield this.read_async();
+			if (!this.is_loaded) {
+				yield ((FileBuffer) this).read_async();
 			}
 			
 			// Sort changes by start line (descending) so we can apply them in reverse order

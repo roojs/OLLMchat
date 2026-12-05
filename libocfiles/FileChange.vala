@@ -370,7 +370,9 @@ namespace OLLMfiles
 			}
 			this.file.manager.buffer_provider.create_buffer(this.file);
 			if (this.parts.size == 0) {
-				yield this.apply_change(true);
+				this.file.buffer.replace_text(this.replacement);
+				this.result = "applied";
+				this.completed = true;
 				return;
 			}
 			if (!this.file.buffer.is_loaded) {

@@ -44,6 +44,7 @@ Each component directory has its own `meson.build`.
 
 - `liboccoder/` - Code editor and project management (liboccoder.so, namespace: `OLLMcoder`)
   - `SourceView.vala` - Code editor component with syntax highlighting
+  - [File approval and review flow](approval-review-flow.md) - Numbered behavior specification for the editor and file daemon
   - `GtkSourceFileBuffer.vala` - GTK SourceView buffer implementation
   - `BufferProvider.vala`, `GitProvider.vala` - Buffer and git providers for GTK contexts
   - `SearchableDropdown.vala`, `ProjectDropdown.vala`, `FileDropdown.vala` - Dropdown widgets

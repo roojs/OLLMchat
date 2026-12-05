@@ -1,6 +1,6 @@
 # `<<write>>` writes the file only after streaming ends
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
@@ -58,18 +58,19 @@ None.
 
 ### Proposed fix
 
-### Phase 1 — Replay a write stream in the existing editor test
+### ✔️ Phase 1 — Replay a write stream in the existing editor test
 
 - Extend [`test-review-flow`](../../tests/review-flow-test.vala) with a separate `write_stream` scenario. Keep the existing diff and review checks.
+  - Use `wait_until` for bounded waits on RPC and editor events. Register each path case separately so the first failure does not hide the others.
   - It already runs a real `SourceView` and a stub file server over a private socket. That lets the test assert both the RPC order and what the user sees, which a dummy buffer alone cannot do.
   - Link the existing test target against `octools_vapi_dep` in [`tests/meson.build`](../../tests/meson.build).
   - Construct the real `EditMode.Stream.with_tool` and feed its parser separate `add` calls for the opener, first body chunk, later body chunk, and closer. Do not call `on_action` or `on_action_body` directly.
   - Use a temporary project directory and have the stub persist the exact `File.rpc_write` payload there before acknowledging. Stub `File.fetch` and `File.exists` independently, and let `File.register` return the file row after the first write. No model or live daemon is needed.
 - Script the ordering with RPC checkpoints:
   1. Feed the opener alone. Assert no write and no editor open.
-  2. Feed `first` with no closer. At the first write, check the exact bytes on disk and hold the reply.
-  3. Feed `\nsecond\n` while that reply is held. Assert the editor has not opened and the second payload has not been sent yet.
-  4. Release the first write reply and allow registration. At `SourceView.file_changed`, assert the editor opened on `first`. A second write arriving before this signal fails the test.
+  2. Feed `first\n` with no closer. At the first write, check that the first line reached disk and hold the reply.
+  3. Feed `second\n` while that reply is held. Assert the editor has not opened and the second payload has not been sent yet.
+  4. Release the first write reply and allow registration. At `SourceView.file_changed`, assert the editor shows the first acknowledged snapshot. A second write arriving before this signal fails the test.
   5. Let the second write finish. Assert the same editor buffer and the file on disk both contain `first\nsecond\n`.
   6. Send the closer. Assert there were exactly two writes and one editor open for that path.
 - Run separate path cases:
@@ -77,13 +78,212 @@ None.
   - Previously deleted: index row present and no file on disk. This isolates index membership being mistaken for disk existence.
   - Existing: index row and file on disk. Use a complete replacement and assert zero writes and zero `file_writing` signals before the closer, then one write after it.
 - Return no pending review rows in this scenario, so review auto-open cannot satisfy the editor assertion. Use bounded waits for observable events and hold replies explicitly to create ordering, without timed sleeps.
-- Run with `meson test -C build test-review-flow --print-errorlogs` using the same GTK environment as the existing test.
+- Run with `meson test -C build 'test-review-write-stream-*' --print-errorlogs` using the same GTK environment as the existing test.
 
-### Phase 2 — Correct the branches the test reproduces
+### ✔️ Phase 2 — Correct the branches the test reproduces
 
-- In [`Stream.on_action`](../../liboctools/EditMode/Stream.vala), if a missing path is routed to close because of its index row, use the daemon disk probe to choose the live-write branch. Keep existing files on the close path.
-- In [`Stream.push_stream`](../../liboctools/EditMode/Stream.vala), finish first-write registration and emit `file_writing` before draining newer snapshots. Keep the writer busy through registration so later chunks queue behind it.
-- Record the failing checkpoints before writing the exact product hunks. Use the same scripted run to verify the changes.
+- Before: the isolated build reproduced both failures. The existing-file control passed.
+- After: all three cases passed in three consecutive runs (9/9).
+- The same patch was applied to the main checkout after review. All three cases passed there in three consecutive runs (9/9).
+
+#### `Stream.on_action` — Check disk existence at the opener
+
+- Why: an absent file can still have an index row. Only a path reported missing by the daemon enters the live-write branch.
+- Where: remove the private `path` field and its reset in [`Stream.vala`](../../liboctools/EditMode/Stream.vala). The per-block `File` now identifies the pending probe, even if a later block uses the same path.
+
+##### Remove
+
+```vala
+		private string path = "";
+```
+
+##### Remove
+
+```vala
+			this.path = "";
+```
+
+- Where: at the end of the opener path, after the project-path check.
+
+##### Remove
+
+```vala
+			this.path = path;
+			this.phase = Phase.CHECK;
+			this.apply_tool.project_manager.active_project.fetch_file.begin(path, (obj, res) => {
+				if (this.path != path) {
+					return;
+				}
+				if (this.apply_tool.project_manager.active_project.fetch_file.end(res) != null) {
+					this.phase = Phase.OFF;
+					this.path = "";
+					if (this.state == State.CLOSED) {
+						this.apply_tool.apply_action.begin(block, this);
+					}
+					return;
+				}
+				this.new_file = new OLLMfiles.File.new_fake(
+					this.apply_tool.project_manager, path);
+				this.apply_tool.project_manager.buffer_provider.create_buffer(this.new_file);
+```
+
+##### Replace with
+
+```vala
+			var file = new OLLMfiles.File.new_fake(this.apply_tool.project_manager, path);
+			this.new_file = file;
+			this.phase = Phase.CHECK;
+			file.exists.begin((obj, res) => {
+				if (this.new_file != file) {
+					return;
+				}
+				var missing = false;
+				try {
+					missing = file.exists.end(res) == GLib.FileType.UNKNOWN;
+				} catch (GLib.Error e) {
+					GLib.warning("Could not check whether %s exists: %s", file.path, e.message);
+				}
+				if (!missing) {
+					this.phase = Phase.OFF;
+					this.new_file = null;
+					if (this.state == State.CLOSED) {
+						this.apply_tool.apply_action.begin(block, this);
+					}
+					return;
+				}
+				this.apply_tool.project_manager.buffer_provider.create_buffer(file);
+```
+
+#### `Stream.push_stream` — Open on the first acknowledged write
+
+- Why: waiting for the queue to empty delays the signal while the model keeps producing text.
+- Keep the writer busy through registration. A later body chunk stays queued until the editor is told about the first snapshot.
+- Keep the original file reference across asynchronous calls. A reply for an earlier block must not update a later block's state.
+- If registration fails, log it and keep draining the disk writes. Do not emit an editor signal for a file that failed to register.
+
+##### Remove
+
+```vala
+		 * The first caught-up write emits ''file_writing''.
+```
+
+##### Replace with
+
+```vala
+		 * The first write registers the file and emits ''file_writing''.
+```
+
+##### Remove
+
+```vala
+			if (this.state == State.BUSY || this.new_file == null) {
+				return;
+			}
+			if (this.new_file.buffer == null) {
+				return;
+			}
+```
+
+##### Replace with
+
+```vala
+			var file = this.new_file;
+			if (this.state == State.BUSY || file == null) {
+				return;
+			}
+			if (file.buffer == null) {
+				return;
+			}
+```
+
+- Where: after setting `State.BUSY`, replace the remainder of the method body.
+
+##### Remove
+
+```vala
+			this.new_file.buffer.is_loaded = true;
+			if (this.new_file.buffer.get_class().find_property("text") != null) {
+				this.new_file.buffer.set("text", snap);
+			}
+			try {
+				yield this.new_file.rpc_write(snap);
+			} catch (GLib.Error e) {
+				if (this.state == State.BUSY) {
+					this.state = was_closed ? State.CLOSED : State.OPEN;
+				}
+				return;
+			}
+			if (this.state == State.BUSY) {
+				this.state = was_closed ? State.CLOSED : State.OPEN;
+			}
+			if (this.held != snap) {
+				yield this.push_stream();
+				return;
+			}
+			if (this.phase != Phase.HOLD) {
+				return;
+			}
+			this.phase = Phase.LIVE;
+			try {
+				yield this.new_file.to_real();
+			} catch (GLib.Error e) {
+				return;
+			}
+			this.apply_tool.project_manager.file_writing(this.new_file);
+```
+
+##### Replace with
+
+```vala
+			file.buffer.is_loaded = true;
+			if (file.buffer.get_class().find_property("text") != null) {
+				file.buffer.set("text", snap);
+			}
+			try {
+				yield file.rpc_write(snap);
+			} catch (GLib.Error e) {
+				if (this.new_file == file && this.state == State.BUSY) {
+					this.state = was_closed ? State.CLOSED : State.OPEN;
+				}
+				return;
+			}
+			if (this.new_file != file) {
+				return;
+			}
+			if (this.phase == Phase.HOLD) {
+				this.phase = Phase.LIVE;
+				var registered = false;
+				try {
+					yield file.to_real();
+					registered = true;
+				} catch (GLib.Error e) {
+					GLib.warning("Could not register %s after writing it: %s", file.path, e.message);
+				}
+				if (this.new_file != file) {
+					return;
+				}
+				if (registered) {
+					this.apply_tool.project_manager.file_writing(file);
+				}
+			}
+			if (this.state == State.BUSY) {
+				this.state = was_closed ? State.CLOSED : State.OPEN;
+			}
+			if (this.held != snap) {
+				yield this.push_stream();
+			}
+```
+
+#### Isolated verification
+
+```bash
+ninja -C build/write-stream-probe/build tests/test-review-flow
+meson test -C build/write-stream-probe/build --no-rebuild --repeat 3 \
+  'test-review-write-stream-*' --print-errorlogs
+```
+
+- The test executable loaded `liboctools`, `libocfiles`, and `liboccoder` from the isolated build.
+- This verifies the real parser and editor against the stub file server. It does not verify a live daemon session.
 
 ### LLM
 
@@ -92,3 +292,7 @@ None.
 - ℹ️ `sample.txt` is the path from the [earlier deletion report](done/2026-12-05-CLOSED-deleted-file-shown-empty.md). Its disk state at the opener is unverified.
 - ℹ️ The [single-`>` opener fix](done/2026-12-05-CLOSED-write-opener-single-angle.md) passed parser regression tests. Those tests do not check when disk writes or editor opens happen.
 - ℹ️ The 13:42 retry ended with `Unexpected error: Exception has been thrown` before saving any assistant output. It did not exercise this path.
+- ✔️ The simulated fresh-path stream wrote before the closer, but the editor opened after the second write.
+- ✔️ The simulated deleted path returned an index row and made no write before the closer.
+- ✔️ The existing-file control passed. It wrote once on close and did not signal `file_writing`.
+- ℹ️ The fixture sends a complete first body line because the parser holds an incomplete line at the start of an action body.

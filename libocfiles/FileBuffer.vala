@@ -63,69 +63,28 @@ namespace OLLMfiles
 		public abstract File file { get; set; }
 		
 		/**
-		 * Read file contents asynchronously and update buffer.
-		 * 
-		 * Reads file contents asynchronously and updates buffer. For GTK buffers,
-		 * checks file modification time and reloads from disk if file was modified
-		 * since last read. For dummy buffers, always reads from disk.
-		 * 
-		 * == GtkSourceFileBuffer Behavior ==
-		 * 
-		 *  * Tracks last_read_timestamp (Unix timestamp)
-		 *  * On read_async(), compares file modification time vs last_read_timestamp
-		 *  * If file was modified since last read, reloads buffer from disk
-		 *  * Updates last_read_timestamp after successful read
-		 *  * Returns current buffer contents
-		 * 
-		 * == DummyFileBuffer Behavior ==
-		 * 
-		 *  * Always reads from disk
-		 *  * Updates lines array cache
-		 *  * Returns file contents
-		 * 
-		 * Usage:
-		 * {{{
-		 * try {
-		 *     var contents = yield file.buffer.read_async();
-		 *     // Use contents...
-		 * } catch (Error e) {
-		 *     // Handle error (file not found, permission denied, etc.)
-		 * }
-		 * }}}
-		 * 
-		 * @return File contents as string
-		 * @throws Error if file cannot be read
+		 * Read through the daemon unless the buffer has unsaved edits.
+		 *
+		 * @return buffer contents after the read
+		 * @throws GLib.Error if the daemon read fails
 		 */
-		public abstract async string read_async() throws Error;
-		
-		/**
-		 * Internal method: Read file from disk and update last_viewed timestamp.
-		 * 
-		 * Shared implementation for reading file contents. Updates file.last_viewed.
-		 * 
-		 * @return File contents as string
-		 * @throws Error if file cannot be read
-		 */
-		protected async string read_async_real() throws Error
+		public async string read_async() throws GLib.Error
 		{
-			var file_obj = GLib.File.new_for_path(this.file.path);
-			if (!GLib.FileUtils.test(file_obj.get_path(), GLib.FileTest.EXISTS)) {
-				throw new GLib.FileError.NOENT("File not found: " + this.file.path);
+			if (this.is_modified) {
+				return this.get_text();
 			}
-			
-			uint8[] data;
-			string etag;
-			yield file_obj.load_contents_async(null, out data, out etag);
-			
-			// Update last_viewed timestamp
-			this.file.last_viewed = new GLib.DateTime.now_local().to_unix();
-			
-			var text = (string) data;
-			if (this.file.is_text && !text.validate()) {
-				text = text.make_valid();
+			if (!(yield this.file.read())) {
+				throw new GLib.IOError.FAILED("Could not read " + this.file.path);
 			}
-			return text;
+			return this.get_text();
 		}
+
+		/**
+		 * Replace the loaded buffer text without reading or writing a file.
+		 *
+		 * @param contents exact text to place in the buffer
+		 */
+		public abstract void replace_text(string contents);
 		
 		/**
 		 * Get text from buffer, optionally limited to a line range.
@@ -373,8 +332,7 @@ namespace OLLMfiles
 		 * in buffer coordinates, not the minimal substring span only. The needle is
 		 * always a literal string, not a user regex (regex may be used internally on
 		 * GtkSource paths only). On DummyFileBuffer, match_trimmed is ignored and
-		 * treated the same as a plain substring search; searching uses chunked I/O
-		 * and does not load the whole file into one string.
+		 * treated the same as a plain substring search of the loaded text.
 		 *
 		 * @param needle literal text to find; may contain "\n" for multiline
 		 * @param match_trimmed trimmed multiline semantics on GtkSourceFileBuffer only

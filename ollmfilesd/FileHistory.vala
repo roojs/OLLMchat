@@ -499,8 +499,9 @@ namespace OLLMfilesd
 			}
 			var file = this.rpc_manager.get_file_from_active_project(
 				histories.get(0).path);
-			if (file != null && GLib.FileUtils.test(file.path, GLib.FileTest.EXISTS)) {
-				var stamp = file.mtime_on_disk();
+			var on_disk = file != null && GLib.FileUtils.test(file.path, GLib.FileTest.EXISTS);
+			if (on_disk || histories.get(0).change_type == "added") {
+				var stamp = on_disk ? file.mtime_on_disk() : (int64) 0;
 				if (this.live.has_key((int) id) && this.live_stamp.has_key((int) id) &&
 					this.live_stamp.get((int) id) == (int) stamp) {
 					if (this.live.get((int) id).size > 0) {
@@ -635,9 +636,10 @@ namespace OLLMfilesd
 				yield histories.get(0).revert(request, this.rpc_manager);
 				return;
 			}
+			var delete_id = (int64) 0;
 			try {
 				foreach (var part in rows) {
-					yield part.commit(this, this.rpc_manager.db, action);
+					delete_id = int64.max(delete_id, yield part.commit(this, this.rpc_manager.db, action));
 				}
 			} catch (GLib.Error e) {
 				request.reply(new OLLMrpc.Response() {
@@ -648,6 +650,7 @@ namespace OLLMfilesd
 			}
 			request.reply(new OLLMrpc.Response() {
 				id = request.id,
+				msg = delete_id > 0 ? delete_id.to_string() : "",
 				retval = OLLMrpc.val("o", this.live.get(id))
 			});
 		}
@@ -688,8 +691,8 @@ namespace OLLMfilesd
 			var backup = "";
 			var oldest = new Gee.ArrayList<FileHistory>();
 			FileHistory.query(this.rpc_manager.db).select(
-				"WHERE path = '" + history.path.replace("'", "''") +
-					"' AND reviewed = 0 ORDER BY id ASC LIMIT 1",
+				"WHERE filebase_id = %lld AND reviewed = 0 ORDER BY id ASC LIMIT 1".printf(
+					history.filebase_id),
 				oldest
 			);
 			var stack_added = oldest.size > 0
@@ -708,9 +711,8 @@ namespace OLLMfilesd
 			if (backup_path == "" && !on_disk) {
 				var earlier = new Gee.ArrayList<FileHistory>();
 				FileHistory.query(this.rpc_manager.db).select(
-					"WHERE path = '" + history.path.replace("'", "''") +
-						"' AND id < " + history.id.to_string() +
-						" AND backup_path != '' ORDER BY id DESC",
+					("WHERE filebase_id = %lld AND id < %lld " +
+						"AND backup_path != '' ORDER BY id DESC").printf(history.filebase_id, history.id),
 					earlier);
 				foreach (var old in earlier) {
 					if (old.reviewed != 0) {

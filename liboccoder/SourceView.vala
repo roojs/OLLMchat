@@ -737,7 +737,15 @@ namespace OLLMcoder
 					if (file.delete_id > 0) {
 						this.handle_file_deleted(file);
 						this.show_pending_diff.begin(file);
+						return;
 					}
+					this.deleted_banner.visible = false;
+					this.source_view.remove_css_class("file-deleted");
+					this.scrolled_window.visible = true;
+					this.save_button.sensitive = true;
+	#if !ANDROID
+					this.source_view.editable = true;
+	#endif
 				});
 
 				yield this.manager.review_files.refresh();
@@ -964,7 +972,7 @@ namespace OLLMcoder
 				var repaint = this.change_view.parts.size > 0;
 				this.change_view.parts.clear();
 				this.change_view.empty = true;
-				if (repaint) {
+				if (repaint && !this.deleted_banner.visible) {
 					try {
 						yield file.read();
 					} catch (GLib.Error e) {
@@ -1376,7 +1384,12 @@ namespace OLLMcoder
 			 */
 			private void handle_file_deleted(OLLMfiles.File file)
 			{
-				(this.source_view.buffer as GtkSource.Buffer).set_text("", -1);
+				var buffer = this.source_view.buffer as GtkSource.Buffer;
+				var start = Gtk.TextIter();
+				var end = Gtk.TextIter();
+				buffer.get_bounds(out start, out end);
+				buffer.remove_source_marks(start, end, null);
+				buffer.set_text("", -1);
 				this.change_view.parts.clear();
 				this.change_view.empty = true;
 				this.source_view.editable = false;
