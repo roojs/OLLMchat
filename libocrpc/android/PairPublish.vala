@@ -31,6 +31,13 @@ namespace OLLMrpc.Transport
 		public uint16 min_port { get; set; default = 1024; }
 
 		/**
+		 * Matches the desktop property. This stub does not publish.
+		 */
+		public Gee.HashMap<string, string> txt {
+			get; set; default = new Gee.HashMap<string, string>();
+		}
+
+		/**
 		 * Unused on Android. The desktop class emits this
 		 * when Avahi fails after {@link start} returns.
 		 */

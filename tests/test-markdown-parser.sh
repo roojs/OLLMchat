@@ -57,9 +57,10 @@ MARKDOWN_TEST_LABELS=(
 	'9. Action write block <<write>> (callback trace)'
 	'10. Action write context fixture — random stream chunks (no crash)'
 	'11. Slipped write closers (callback trace)'
+	'12. Single-angle write opener (whole input and stream chunks)'
 )
 # Substrings that identify each test in FAILED_TESTS descriptions
-MARKDOWN_TEST_KEYS=("Formatting HTML" "Blocks callback" "Tables HTML" "Links callback" "Indented fenced" "Nested lists" "oc-frame-info format" "Four-backtick fence" "Action write block" "Action write stream chunks" "Slipped write closer")
+MARKDOWN_TEST_KEYS=("Formatting HTML" "Blocks callback" "Tables HTML" "Links callback" "Indented fenced" "Nested lists" "oc-frame-info format" "Four-backtick fence" "Action write block" "Action write stream chunks" "Slipped write closer" "Single-angle write opener")
 
 # Test 1: Simple formatting (bold, italic, code, etc.) → HTML
 test_formatting() {
@@ -188,6 +189,40 @@ test_action_write_slash_closer() {
 	test-match "$testname" "$actual" "$expected" "Slipped write closer callback trace" || true
 }
 
+# Test 12: only the two whole-line write openers produce action callbacks
+test_action_write_single_angle() {
+	echo '=== Test 12: Single-angle write opener (whole input and stream chunks) ==='
+	reset_test_state
+	local testname="markdown_action_write_single_angle"
+	local description="Single-angle write opener"
+	local fixture="markdown/repro-action-write-single-angle.md"
+	local actual="$TEST_DIR/action-write-single-angle-actual-trace.txt"
+	local expected="$MD_DATA/repro-action-write-single-angle-expected-trace.txt"
+	local seed
+	for seed in 0 $(seq 1 20); do
+		local args=()
+		if [ "$seed" -ne 0 ]; then
+			args=(--stream-chunks --stream-seed "$seed")
+		fi
+		if ! (cd "$SCRIPT_DIR" && "$OC_MARKDOWN_TEST" "${args[@]}" "$fixture" 2>/dev/null) |
+			awk '
+				/^[[:space:]]*(START ACTION tag=|END ACTION tag=)/ { print }
+				/^[[:space:]]*ACTION BODY text=/ {
+					print
+					if ($0 ~ /^[[:space:]]*ACTION BODY text="$/ && getline > 0) print
+				}
+			' > "$actual"; then
+			test_fail "$testname: $description seed $seed aborted"
+			return
+		fi
+		if ! diff -u "$expected" "$actual"; then
+			test_fail "$testname: $description seed $seed"
+			return
+		fi
+	done
+	test_pass "$testname: $description in whole input and 20 stream seeds"
+}
+
 # Actual/expected paths for each test (order matches MARKDOWN_TEST_LABELS)
 # Expected files define correct output; test fails if parser output does not match.
 MARKDOWN_ACTUAL_FILES=(
@@ -202,6 +237,7 @@ MARKDOWN_ACTUAL_FILES=(
 	"$TEST_DIR/action-write-block-actual-trace.txt"
 	""
 	"$TEST_DIR/action-write-slash-closer-actual-trace.txt"
+	"$TEST_DIR/action-write-single-angle-actual-trace.txt"
 )
 MARKDOWN_EXPECTED_FILES=(
 	"$MD_DATA/formatting-expected.html"
@@ -215,6 +251,7 @@ MARKDOWN_EXPECTED_FILES=(
 	"$MD_DATA/repro-action-write-block-expected-trace.txt"
 	""
 	"$MD_DATA/repro-action-write-slash-closer-expected-trace.txt"
+	"$MD_DATA/repro-action-write-single-angle-expected-trace.txt"
 )
 
 # Print which tests passed/failed and, if any failed, show diffs again at the end
@@ -232,9 +269,9 @@ print_markdown_results() {
 	done
 	echo ""
 	if [ "$TESTS_FAILED" -eq 0 ]; then
-		echo -e "${GREEN}Markdown parser: all 11 tests passed.${NC}"
+		echo -e "${GREEN}Markdown parser: all ${#MARKDOWN_TEST_LABELS[@]} tests passed.${NC}"
 	else
-		echo -e "${RED}Markdown parser: $TESTS_FAILED of 11 tests failed.${NC}"
+		echo -e "${RED}Markdown parser: $TESTS_FAILED of ${#MARKDOWN_TEST_LABELS[@]} tests failed.${NC}"
 		echo ""
 		echo "=== FAILURE DETAILS (diffs below) ==="
 		for i in "${!MARKDOWN_TEST_LABELS[@]}"; do
@@ -258,7 +295,7 @@ print_markdown_results() {
 
 # Main
 echo ""
-echo "=== Markdown parser test suite (11 tests) ==="
+echo "=== Markdown parser test suite (${#MARKDOWN_TEST_LABELS[@]} tests) ==="
 echo "  • Formatting:       oc-md2html on markdown/formatting.md → HTML"
 echo "  • Blocks:           oc-markdown-test on markdown/blocks.md → callback trace"
 echo "  • Tables:           oc-md2html on markdown/tables.md → HTML"
@@ -270,6 +307,7 @@ echo "  • Nested fence:    oc-markdown-test on markdown/nested-backtick-fence.
 echo "  • Action write:    oc-markdown-test on markdown/repro-action-write-block.md → callback trace"
 echo "  • Write stream:    oc-markdown-test --stream-chunks seeds 1–100 on markdown/repro-action-write-context.md"
 echo "  • Slipped closer:  oc-markdown-test on markdown/repro-action-write-slash-closer.md → callback trace"
+echo "  • Slipped opener:  oc-markdown-test on markdown/repro-action-write-single-angle.md → action callbacks"
 echo ""
 
 setup_test_env
@@ -284,6 +322,7 @@ test_nested_backtick_fence
 test_action_write_block
 test_action_write_stream_chunks
 test_action_write_slash_closer
+test_action_write_single_angle
 print_test_summary
 print_markdown_results
 exit $([ "$TESTS_FAILED" -eq 0 ] && echo 0 || echo 1)

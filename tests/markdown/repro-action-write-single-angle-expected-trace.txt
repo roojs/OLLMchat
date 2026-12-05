@@ -1,0 +1,10 @@
+START ACTION tag=write attrs=1 keys file=sample.txt
+  ACTION BODY text="first body line"
+  ACTION BODY text="
+"
+  END ACTION tag=write attrs=0 keys
+START ACTION tag=write attrs=1 keys file=normal.txt
+  ACTION BODY text="canonical body"
+  ACTION BODY text="
+"
+  END ACTION tag=write attrs=0 keys

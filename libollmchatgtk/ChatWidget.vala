@@ -706,7 +706,8 @@ namespace OLLMchatGtk
 				this.handle_error(error_msg);
 			} catch (GLib.Error e) {
 				// Generic error handling
-				this.handle_error(@"Unexpected error: $(e.message)");
+				this.handle_error("Unexpected error [%s:%d]: %s".printf(
+					e.domain.to_string(), e.code, e.message));
 			}
 		}
 

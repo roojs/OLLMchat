@@ -436,6 +436,7 @@ namespace OLLMfiles
 		 *
 		 * Does not read DB ''is_active'' flags. Empty ''project_path'' is a
 		 * no-op. Empty ''file_path'' activates the project only.
+		 * A deleted file off the review list is not opened.
 		 *
 		 * @param project_path Absolute project path from ''Settings.Window.project''
 		 * @param file_path Absolute file path from ''Settings.Window.file'', or empty
@@ -457,6 +458,10 @@ namespace OLLMfiles
 			}
 			try {
 				var file = yield project.fetch_file(file_path);
+				if (file != null && file.delete_id > 0 &&
+					!this.review_files.file_map.has_key(file.path)) {
+					return;
+				}
 				if (file != null) {
 					this.activate_file(file);
 					return;

@@ -1,6 +1,6 @@
 # Open a new file in the editor while `<<write>>` is still streaming
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -43,11 +43,11 @@
 
 - What you said: a new file should start landing as soon as the write opener and the first body text arrive, and the editor should open onto that stream. The chat stays as it is.
 - Tool calls: none. This is the write block, not a tool call.
-- Observable product outcome: the file is created only when `<</write>>` closes, inside [`EditMode.Tool.apply_action`](../../liboctools/EditMode/Tool.vala). Nothing opens the editor while the block is still streaming.
+- Observable product outcome: the file is created only when `<</write>>` closes, inside [`EditMode.Tool.apply_action`](../../../liboctools/EditMode/Tool.vala). Nothing opens the editor while the block is still streaming.
 
 ### Codebase observed behavior
 
-- [`EditMode.Stream.on_action`](../../liboctools/EditMode/Stream.vala) returns immediately when `is_start` is true. Apply runs only on the closer.
+- [`EditMode.Stream.on_action`](../../../liboctools/EditMode/Stream.vala) returns immediately when `is_start` is true. Apply runs only on the closer.
 
 ```vala
 if (!this.watch_actions || is_start) {
@@ -55,16 +55,16 @@ if (!this.watch_actions || is_start) {
 }
 ```
 
-- [`EditMode.Request.with_manager`](../../liboctools/EditMode/Request.vala) feeds assistant chunks to `tool.capture.parser`. That parser is not the chat renderer.
-- [`ChatView`](../../libollmchatgtk/ChatView.vala) feeds the same assistant text to its own renderer. The chat frame does not need a change.
-- [`Tool.apply_action`](../../liboctools/EditMode/Tool.vala) loads the path, and uses `File.new_fake` when `fetch_file` returns null. A body with no SEARCH/REPLACE rows is `edit.replacement`. It then calls `rpc_write` and, for a new file, `to_real`.
-- [`File.rpc_write`](../../libocfiles/File.vala) sends `buffer.get_text()` when the content argument is empty.
-- [`File.rpc_write`](../../libocfiles/File.vala) is a request. The client waits on that call. The daemon replies `ok` after the bytes are on disk. That reply is how the stream knows the write finished. It is not a UI signal.
-- Daemon [`File.write`](../../ollmfilesd/File.vala) for a new path calls `to_real` before `realize`. `to_real` broadcasts `event.project.invalidate_cache` with the project path, then `realize` writes the bytes, then the RPC replies `ok`. A later modify broadcasts the same method after `realize`. The message is the project path, not the file path.
-- Client [`ProjectManager.notification`](../../libocfiles/ProjectManager.vala) only re-emits what the RPC connection received. [`OllmfilesdApplication`](../../ollmfilesd/Application.vala) is what broadcasts the daemon signal. Emitting `notification` on the client does not go to the server, and the server never sends `event.file.writing`.
-- [`SourceView`](../../liboccoder/SourceView.vala) listens to that signal for `event.project.invalidate_cache`. It refreshes the review list and reloads the file already open when the buffer is not locally modified. It does not open a different file.
-- [`SourceView.open_file`](../../liboccoder/SourceView.vala) is what shows a file. If `buffer.is_loaded` is false it reads the file from disk.
-- [`ProjectManager.activate_file`](../../libocfiles/ProjectManager.vala) emits `active_file_changed`. [`CoderView`](../../liboccoder/CoderView.vala) does not open the editor from that signal.
+- [`EditMode.Request.with_manager`](../../../liboctools/EditMode/Request.vala) feeds assistant chunks to `tool.capture.parser`. That parser is not the chat renderer.
+- [`ChatView`](../../../libollmchatgtk/ChatView.vala) feeds the same assistant text to its own renderer. The chat frame does not need a change.
+- [`Tool.apply_action`](../../../liboctools/EditMode/Tool.vala) loads the path, and uses `File.new_fake` when `fetch_file` returns null. A body with no SEARCH/REPLACE rows is `edit.replacement`. It then calls `rpc_write` and, for a new file, `to_real`.
+- [`File.rpc_write`](../../../libocfiles/File.vala) sends `buffer.get_text()` when the content argument is empty.
+- [`File.rpc_write`](../../../libocfiles/File.vala) is a request. The client waits on that call. The daemon replies `ok` after the bytes are on disk. That reply is how the stream knows the write finished. It is not a UI signal.
+- Daemon [`File.write`](../../../ollmfilesd/File.vala) for a new path calls `to_real` before `realize`. `to_real` broadcasts `event.project.invalidate_cache` with the project path, then `realize` writes the bytes, then the RPC replies `ok`. A later modify broadcasts the same method after `realize`. The message is the project path, not the file path.
+- Client [`ProjectManager.notification`](../../../libocfiles/ProjectManager.vala) only re-emits what the RPC connection received. [`OllmfilesdApplication`](../../../ollmfilesd/Application.vala) is what broadcasts the daemon signal. Emitting `notification` on the client does not go to the server, and the server never sends `event.file.writing`.
+- [`SourceView`](../../../liboccoder/SourceView.vala) listens to that signal for `event.project.invalidate_cache`. It refreshes the review list and reloads the file already open when the buffer is not locally modified. It does not open a different file.
+- [`SourceView.open_file`](../../../liboccoder/SourceView.vala) is what shows a file. If `buffer.is_loaded` is false it reads the file from disk.
+- [`ProjectManager.activate_file`](../../../libocfiles/ProjectManager.vala) emits `active_file_changed`. [`CoderView`](../../../liboccoder/CoderView.vala) does not open the editor from that signal.
 - Local UI signals on the client manager are `active_file_changed` and `file_metadata_changed`. Those are not RPC notifications.
 
 ### Debugging
@@ -86,7 +86,7 @@ None.
   - Body text is already `on_action_body`.
   - A missing `fetch_file` result is the same new-file test `apply_action` uses.
   - An existing file stays on the close path.
-- Where: [`liboctools/EditMode/Stream.vala`](../../liboctools/EditMode/Stream.vala) `on_action`, plus `on_action_body`. Chat renderers stay untouched.
+- Where: [`liboctools/EditMode/Stream.vala`](../../../liboctools/EditMode/Stream.vala) `on_action`, plus `on_action_body`. Chat renderers stay untouched.
 - Depends on: none.
 
 #### Add
@@ -309,8 +309,8 @@ On `Stream`, next to `watch_actions`. Two enums. `Phase` is where the new-file s
   - `SourceView` uses it to refresh the review list. It does not open a file.
   - `open_file` is local. It needs the same `File` whose buffer already holds the text.
 - Where
-  - [`libocfiles/ProjectManager.vala`](../../libocfiles/ProjectManager.vala), next to `file_metadata_changed`.
-  - [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) constructor, its own connect, not inside the `notification` handler.
+  - [`libocfiles/ProjectManager.vala`](../../../libocfiles/ProjectManager.vala), next to `file_metadata_changed`.
+  - [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) constructor, its own connect, not inside the `notification` handler.
 - Depends on: Phase 1.
 
 #### Add
@@ -342,14 +342,14 @@ In the `SourceView` constructor, after the `notification` connect. The same obje
 
 ### LLM
 
-- ℹ️ **2026-12-05** — User confirmed the write path. Archived [`done/2026-12-04-CLOSED-always-on-write-stream-to-tool.md`](done/2026-12-04-CLOSED-always-on-write-stream-to-tool.md), [`done/2026-12-04-CLOSED-write-instructions-in-system-header.md`](done/2026-12-04-CLOSED-write-instructions-in-system-header.md), and [`done/2026-12-05-CLOSED-write-slash-closer.md`](done/2026-12-05-CLOSED-write-slash-closer.md).
-- ℹ️ Left open: [`2026-12-01-FEATURE-action-block-invalid-markdown.md`](2026-12-01-FEATURE-action-block-invalid-markdown.md). That one is invalid action-block shapes, not this write path.
+- ℹ️ **2026-12-05** — User confirmed the write path. Archived [`done/2026-12-04-CLOSED-always-on-write-stream-to-tool.md`](2026-12-04-CLOSED-always-on-write-stream-to-tool.md), [`done/2026-12-04-CLOSED-write-instructions-in-system-header.md`](2026-12-04-CLOSED-write-instructions-in-system-header.md), and [`done/2026-12-05-CLOSED-write-slash-closer.md`](2026-12-05-CLOSED-write-slash-closer.md).
+- ℹ️ Left open: [`2026-12-01-FEATURE-action-block-invalid-markdown.md`](../2026-12-01-FEATURE-action-block-invalid-markdown.md). That one is invalid action-block shapes, not this write path.
 - 🚫 Do not stream an existing file. `fetch_file` returning a row means apply on close.
 - 🚫 Do not change the chat renderer. It already shows the write block.
 - ℹ️ The plan names `push_stream`. That is the one writer. Callers fire `push_stream.begin()`. The method itself yields `rpc_write` and `to_real`.
 - 🚫 **2026-12-05** — User rejected `stream_checked`, `stream_new`, `stream_busy`, and `stream_told`. One `StreamState` instead.
 - 🚫 **2026-12-05** — Do not emit `ProjectManager.notification` from the client. That signal is the server broadcast. There is no `event.file.writing`.
-- ℹ️ **2026-12-05** — User asked for the closer first (`!is_start`, then return) and for the coding-standards indent. `case` labels match [`BlockMap.vala`](../../libocmarkdown/BlockMap.vala).
+- ℹ️ **2026-12-05** — User asked for the closer first (`!is_start`, then return) and for the coding-standards indent. `case` labels match [`BlockMap.vala`](../../../libocmarkdown/BlockMap.vala).
 - 🚫 **2026-12-05** — The nine-value `StreamState` was a grid. A switch on that grid is the wrong tool. Two enums instead: `Phase` (`OFF` / `CHECK` / `HOLD` / `LIVE`) and `State` (`OPEN` / `BUSY` / `CLOSED`). Closed and busy are exclusive states, not two flags.
 - ℹ️ **2026-12-05** — Fields are private to `Stream`, so no `stream_` prefix. The new-file field is `new_file` because `file` is already the fence property.
 - 🚫 **2026-12-05** — No single-use temps. `writing`, `loaded`, and `first` were inlined. `snap` and `was_closed` stay: each freezes a value that the write then changes.
@@ -357,3 +357,4 @@ In the `SourceView` constructor, after the `notification` connect. The same obje
 - ℹ️ **2026-12-05** — User asked to make `push_stream` async and fire it from the sync callers, instead of `begin` callbacks inside it.
 - ℹ️ The editor opens from local `file_writing` after the `rpc_write` reply. The server's `event.project.invalidate_cache` still refreshes the review list on its own.
 - ✔️ **2026-12-05** — Applied Phase 1 and Phase 2. `liboctools` does not depend on GtkSource. `rpc_write` gets the snap string. A buffer `text` property is set only when that property exists.
+- ℹ️ Archived at the user’s request to preserve the applied proposal. The [remaining streaming issue](../2026-12-05-ISSUE-write-stream-waits-until-close.md) is open separately; archiving does not verify the streaming behavior.

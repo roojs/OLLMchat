@@ -11,7 +11,26 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.23] - Unreleased
+## [1.4.24] - Unreleased
+
+Work since **1.4.23** (2026-12-04).
+
+### Added
+
+- On Linux, `libocrpc` callers can add custom TXT fields to pairing advertisements without overriding the server's `id`.
+
+### Fixed
+
+- Recognize `<<write>>` blocks when the model uses a single `>` on the opener or emits a malformed closing tag.
+- Rescan the project on startup even when the file server already has that project active.
+- Skip review for deleted files with no usable backup, and don't reopen them as empty editors. When an unreviewed backup is available, show its contents and use it to restore the file on Reject.
+- Show the error domain and code alongside the message for unexpected chat errors.
+
+### Known issues
+
+- A new file may still open in the editor only after the `<<write>>` block closes, instead of appearing as text streams in.
+
+## [1.4.23] - 2026-12-04
 
 Work since **1.4.22** (2026-12-02).
 
@@ -65,7 +84,7 @@ Work since **1.4.19** (2026-11-27).
 
 - Disconnect closes the client and clears pending calls before waking them, so a waiter that disconnects again does not set the same promise twice, and a blocked `call_sync` leaves its loop
 
-## [1.4.19] - Unreleased
+## [1.4.19] - 2026-11-27
 
 Work since **1.4.18** (2026-11-26).
 

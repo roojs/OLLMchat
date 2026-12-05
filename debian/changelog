@@ -1,3 +1,14 @@
+ollmchat (1.4.24-1) unstable; urgency=medium
+
+  * On Linux, `libocrpc` callers can add custom TXT fields to pairing advertisements without overriding the server's `id`.
+  * Recognize `<<write>>` blocks when the model uses a single `>` on the opener or emits a malformed closing tag.
+  * Rescan the project on startup even when the file server already has that project active.
+  * Skip review for deleted files with no usable backup, and don't reopen them as empty editors. When an unreviewed backup is available, show its contents and use it to restore the file on Reject.
+  * Show the error domain and code alongside the message for unexpected chat errors.
+  * A new file may still open in the editor only after the `<<write>>` block closes, instead of appearing as text streams in.
+
+ -- Alan Knowles <alan@roojs.com>  Sat, 05 Dec 2026 00:00:00 +0000
+
 ollmchat (1.4.23-1) unstable; urgency=medium
 
   * A typed route `POST` with `Content-Type: application/octet-stream` reads the body as the standard binary argument list and assigns it to `request.args`
@@ -36,7 +47,7 @@ ollmchat (1.4.19-1) unstable; urgency=medium
   * `ollmchat-cli` `--system-file` and `--user-file` raw prompt mode for one-shot `chat/completions` requests without an agent or tools
   * Removed the `adw-spinner.vapi` shim from the Android POC build
 
- -- Alan Knowles <alan@roojs.com>  Fri, 04 Dec 2026 00:00:00 +0000
+ -- Alan Knowles <alan@roojs.com>  Fri, 27 Nov 2026 00:00:00 +0000
 
 ollmchat (1.4.18-1) unstable; urgency=medium
 

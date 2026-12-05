@@ -267,40 +267,27 @@ namespace Markdown
 			}
 
 			if (matched_block == FormatType.ACTION_BLOCK) {
-				if (line.has_prefix("<<") && !line.has_suffix(">>")) {
-					if (line_end == -1 && !is_end_of_chunks) {
-						return -1;
-					}
+				if (!line.has_prefix("<<")) {
 					return 0;
 				}
-				if (!line.has_prefix("<<") || !line.has_suffix(">>")) {
+				if (line_end == -1 && !is_end_of_chunks) {
+					return -1;
+				}
+				if (!line.has_suffix(">")) {
 					return 0;
 				}
-				var payload = line.substring(2, line.length - 4);
+				var suffix_len = line.has_suffix(">>") ? 2 : 1;
+				var payload = line.substring(2, line.length - 2 - suffix_len);
 				if (payload.length == 0 || payload.has_prefix("/")) {
 					return 0;
 				}
-				if (this.action_block == null) {
-					this.action_block = new ActionBlock(this.parser);
-				}
-				var line_complete = line.has_suffix(">>")
-					&& (line_end != -1 || is_end_of_chunks);
-				var attr_peek = this.action_block.check_attrs(
-					payload, line_complete);
-				if (attr_peek < 0) {
-					if (line_end == -1 && !is_end_of_chunks) {
-						return -1;
-					}
-				}
-				if (attr_peek == 0) {
+				this.action_block = new ActionBlock(this.parser);
+				if (this.action_block.check_attrs(payload, true) != 1) {
 					return 0;
 				}
-				if (attr_peek != 1) {
+				if (suffix_len == 1 &&
+					(this.action_block.tag != "write" || !this.action_block.attrs.has_key("file"))) {
 					return 0;
-				}
-				lang_out = "";
-				if (line_end == -1 && !is_end_of_chunks) {
-					return -1;
 				}
 				if (line_end != -1) {
 					var nl_char = chunk.get_char(line_end);

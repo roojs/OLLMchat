@@ -923,7 +923,9 @@ namespace OLLMcoder
 			 * hunks for that history row. Any other path leaves
 			 * ''parts'' empty.
 			 * {@link ChangeView.proposal} then {@link ChangeView.apply}.
-			 * The review bar is redrawn after apply.
+			 * A deleted file that is not on the review list
+			 * keeps the editor hidden. The review bar is
+			 * redrawn after apply.
 			 *
 			 * @param file open project file; ''buffer'' is the plain text
 			 */
@@ -978,10 +980,16 @@ namespace OLLMcoder
 				var proposal = this.change_view.proposal(file, parts);
 				this.change_view.apply(proposal);
 				(this.source_view.buffer as GtkSource.Buffer).set_modified(false);
-				this.scrolled_window.visible = true;
 				if (!this.manager.review_files.file_map.has_key(file.path)) {
+					if (!this.deleted_banner.visible) {
+						this.scrolled_window.visible = true;
+						return;
+					}
+					this.scrolled_window.visible = false;
+					this.deleted_banner.valign = Gtk.Align.CENTER;
 					return;
 				}
+				this.scrolled_window.visible = true;
 				this.review_bar.update_diff(parts, this.review_bar.file_index);
 				if (!this.deleted_banner.visible) {
 					return;

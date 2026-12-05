@@ -21,10 +21,10 @@ namespace OLLMrpc.Transport
 	/**
 	 * mDNS publish for the pairing window.
 	 *
-	 * {@link start} sends PTR, SRV, one A record per address, and a
-	 * TXT ''id'' for ''_rpc._tcp'' in ''.local''. The id is created
-	 * once and kept in the user data directory. {@link stop}
-	 * withdraws the records.
+	 * {@link start} sends PTR, SRV, one A record per address, and a TXT
+	 * record with ''id'' and any extra {@link txt} pairs for ''_rpc._tcp''
+	 * in ''.local''. The id is created once and kept in the user data
+	 * directory. {@link stop} withdraws the records.
 	 *
 	 * == Example ==
 	 *
@@ -51,6 +51,16 @@ namespace OLLMrpc.Transport
 		 * that intentionally binds a system port may lower this value.
 		 */
 		public uint16 min_port { get; set; default = 1024; }
+
+		/**
+		 * Extra TXT pairs published with this service.
+		 *
+		 * Set DNS-SD key/value pairs before {@link start}. The ''id'' key
+		 * is reserved in every casing and always holds this server's id.
+		 */
+		public Gee.HashMap<string, string> txt {
+			get; set; default = new Gee.HashMap<string, string>();
+		}
 
 		/**
 		 * Avahi failed after {@link start} had already returned.
@@ -166,10 +176,10 @@ namespace OLLMrpc.Transport
 		}
 
 		/**
-		 * Commit PTR, SRV, one A record per address, and TXT ''id''.
+		 * Commit PTR, SRV, one A record per address, and the TXT record.
 		 *
-		 * DNS class and type are both 1 (IN, A). The A record
-		 * holds the address only. The TXT record is the desktop id.
+		 * DNS class and type are both 1 (IN, A). The A record holds the
+		 * address only. The TXT record includes the desktop id.
 		 *
 		 * @return false when Avahi rejects the records
 		 */
@@ -197,6 +207,12 @@ namespace OLLMrpc.Transport
 					Avahi.Protocol.INET, Avahi.PublishFlags.NO_COOKIE,
 					name, "_rpc._tcp", "local", host, this.port);
 				this.record.freeze();
+				foreach (var entry in this.txt.entries) {
+					if (entry.key.ascii_casecmp("id") == 0) {
+						continue;
+					}
+					this.record.set(entry.key, entry.value);
+				}
 				this.record.set("id", this.server_id);
 			} catch (Avahi.Error e) {
 				return false;
