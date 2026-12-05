@@ -66,7 +66,8 @@ replacement lines
 
 - PATH is absolute, or relative to the current working directory.
 - Each hunk is SEARCH, then =======, then REPLACE. Repeat hunks in the same block for several edits.
-- SEARCH must match the file once.
+- SEARCH must match one range of whole lines. Leading spaces and tabs are ignored.
+- If SEARCH matches more than one range, include enough surrounding lines to make it unique.
 - A block with no SEARCH or REPLACE lines replaces the whole file. Use that to create a file.
 - Finish the block with <</write>> on its own line. That closer is exactly two < characters, a slash, the word write, then two > characters. No other closer is accepted.
 - Do not use bash to create or edit file contents.

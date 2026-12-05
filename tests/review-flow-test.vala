@@ -468,11 +468,45 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 						path_case + ": memory edit did not preserve the surrounding lines");
 				}
 
+				var decoys = "\toldish\n\t\tinside\n\tOld\n\t\tinside\n\told \n\t\tinside\n";
+				var source = "    before\r\n    old\r\n        inside\r\n    after\r\n\r\n" +
+					decoys + "\told\n\t\tinside";
+				this.bodies.set(path, source);
+				file.buffer.replace_text(source);
+				tool.capture.parser.start();
+				tool.capture.parser.add("<<write file=\"sample.txt\">>\n" +
+					"<<<<<<< SEARCH\nbefore\n=======\nstaged\n>>>>>>> REPLACE\n" +
+					"<<<<<<< SEARCH\n    old\n        inside\n=======\nnew\n>>>>>>> REPLACE\n" +
+					"<</write>>\n", true);
+				tool.capture.parser.flush();
+				yield this.wait_until(() => tool.capture.changes.size == 2 && tool.capture.applying == 0);
+				this.check(command_line, tool.capture.changes.size == 2 &&
+					tool.capture.changes.get(1).result.contains("SEARCH matched 2 ranges in " + path) &&
+					tool.capture.changes.get(1).result.contains("Add surrounding lines"),
+					path_case + ": an exact-indentation match must not win");
+				this.check(command_line, this.writes == 0 && file.buffer.get_text() == source &&
+					this.bodies.get(path) == source, path_case + ": a failed later hunk published changes");
+
+				tool.capture.parser.start();
+				tool.capture.parser.add("<<write file=\"sample.txt\">>\n" +
+					"<<<<<<< SEARCH\nbefore\nold\ninside\n=======\nbefore\nnew\n\n    nested\n" +
+					">>>>>>> REPLACE\n" +
+					"<<<<<<< SEARCH\nnew\n=======\nupdated  \n>>>>>>> REPLACE\n" +
+					"<<<<<<< SEARCH\nafter\n=======\n>>>>>>> REPLACE\n" +
+					"<<<<<<< SEARCH\nold\ninside\n=======\nlast\n  child\n>>>>>>> REPLACE\n" +
+					"<</write>>\n", true);
+				tool.capture.parser.flush();
+				yield this.wait_until(() => this.writes == 1 && tool.capture.applying == 0);
+				var expected = "    before\r\n    updated  \r\n\r\n        nested\r\n\r\n" +
+					decoys + "\tlast\n\t  child";
+				this.check(command_line, this.writes == 1 && this.bodies.get(path) == expected &&
+					file.buffer.get_text() == expected, path_case + ": wrong contextual replacement");
+
 				tool.capture.parser.start();
 				tool.capture.parser.add("<<write file=\"sample.txt\">>\n    new\n<</write>>\n", true);
 				tool.capture.parser.flush();
-				yield this.wait_until(() => this.writes == 1 && tool.capture.applying == 0);
-				this.check(command_line, this.writes == 1, path_case + ": edit did not save to daemon");
+				yield this.wait_until(() => this.writes == 2 && tool.capture.applying == 0);
+				this.check(command_line, this.writes == 2, path_case + ": edit did not save to daemon");
 				this.check(command_line, this.bodies.get(path) == "    new\n",
 					path_case + ": wrong saved text: " + this.bodies.get(path).escape());
 				this.check(command_line, !GLib.FileUtils.test(path, GLib.FileTest.EXISTS),

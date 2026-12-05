@@ -353,12 +353,40 @@ namespace OLLMfiles
 			this.completed = true;
 		}
 
+		private string hunk_text(GLib.Regex leading_indent, string line)
+		{
+			var text = line.has_suffix("\r") ? line.substring(0, line.length - 1) : line;
+			if (text == "") {
+				return "";
+			}
+			var pieces = leading_indent.split(text);
+			return pieces[pieces.length - 1];
+		}
+
+		private string hunk_indent(GLib.Regex leading_indent, string[] lines)
+		{
+			var min_width = int.MAX;
+			var indent = "";
+			foreach (var line in lines) {
+				var text = this.hunk_text(leading_indent, line);
+				if (text == "") {
+					continue;
+				}
+				var width = line.length - (line.has_suffix("\r") ? 1 : 0) - text.length;
+				if (width < min_width) {
+					min_width = width;
+					indent = line.substring(0, width);
+				}
+			}
+			return indent;
+		}
+
 		/**
-		 * Apply every row in ''parts''.
+		 * Apply every row in ''parts'' to a working copy.
 		 *
 		 * An empty list writes ''replacement'' as the whole file.
-		 * Kind 0 then kind 2 is one hunk. A bad row sets
-		 * ''result'' and ''has_error'' and does not throw.
+		 * Kind 0 then kind 2 is one hunk. A bad row sets ''result''
+		 * and ''has_error'' without publishing edits to the buffer.
 		 */
 		public async void apply_changes()
 		{
@@ -385,6 +413,8 @@ namespace OLLMfiles
 					return;
 				}
 			}
+			var contents = this.file.buffer.get_text();
+			var leading_indent = /^[ \t]+/;
 			var search_body = "";
 			var have_search = false;
 			foreach (var row in this.parts) {
@@ -403,30 +433,86 @@ namespace OLLMfiles
 					return;
 				}
 				have_search = false;
-				var matches = this.file.buffer.locate(search_body, true, true);
-				if (matches.size != 1) {
-					this.result = "SEARCH matched " + matches.size.to_string() + " times.";
+				var wanted = search_body.split("\n");
+				if (search_body.has_suffix("\n")) {
+					wanted = wanted[0:wanted.length - 1];
+				}
+				var nonblank = false;
+				for (var i = 0; i < wanted.length; i++) {
+					wanted[i] = this.hunk_text(leading_indent, wanted[i]);
+					nonblank = nonblank || wanted[i] != "";
+				}
+				if (!nonblank) {
+					this.result = "SEARCH must contain a nonblank line.";
 					this.has_error = true;
 					this.completed = true;
 					return;
 				}
-				var keys_arr = matches.keys.to_array();
-				var match_block = matches.get(keys_arr[0]);
-				var line_parts = match_block.split("\n");
-				this.start = keys_arr[0] + 1;
-				this.end = this.start + line_parts.length;
-				if (line_parts.length > 0 && line_parts[line_parts.length - 1] == "") {
-					this.end = this.end - 1;
+
+				var lines = contents.split("\n");
+				var ends_with_lf = contents.has_suffix("\n");
+				var line_count = lines.length - (ends_with_lf ? 1 : 0);
+				var byte_offset = 0;
+				var match_offset = 0;
+				var match_line = 0;
+				var count = 0;
+				for (var first = 0; first + wanted.length <= line_count; first++) {
+					var same = true;
+					for (var i = 0; i < wanted.length; i++) {
+						if (this.hunk_text(leading_indent, lines[first + i]) != wanted[i]) {
+							same = false;
+							break;
+						}
+					}
+					if (same) {
+						match_offset = byte_offset;
+						match_line = first;
+						count++;
+					}
+					byte_offset += lines[first].length + 1;
 				}
-				this.replacement = row.body;
-				try {
-					yield this.file.buffer.apply_edit(this);
-				} catch (GLib.Error e) {
-					this.result = "Error applying edit: " + e.message;
+				if (count != 1) {
+					this.result = count == 0 ? "SEARCH matched 0 times." :
+						"SEARCH matched " + count.to_string() + " ranges in " + this.file.path +
+						". Add surrounding lines to SEARCH to make it unique.";
 					this.has_error = true;
 					this.completed = true;
 					return;
 				}
+
+				var after = match_line + wanted.length;
+				var matched = lines[match_line:after];
+				var end_offset = match_offset;
+				foreach (var line in matched) {
+					end_offset = int.min(contents.length, end_offset + line.length + 1);
+				}
+				var terminated = after < line_count || ends_with_lf;
+				var crlf = matched[0].has_suffix("\r");
+				if (wanted.length == 1 && !terminated && match_line > 0) {
+					crlf = lines[match_line - 1].has_suffix("\r");
+				}
+				var newline = crlf ? "\r\n" : "\n";
+				var replacement_lines = row.body.split("\n");
+				if (row.body.has_suffix("\n")) {
+					replacement_lines = replacement_lines[0:replacement_lines.length - 1];
+				}
+				var base_indent = this.hunk_indent(leading_indent, matched);
+				var dedent = this.hunk_indent(leading_indent, replacement_lines).length;
+				for (var i = 0; i < replacement_lines.length; i++) {
+					var line = replacement_lines[i];
+					if (this.hunk_text(leading_indent, line) == "") {
+						replacement_lines[i] = "";
+						continue;
+					}
+					var line_length = line.length - (line.has_suffix("\r") ? 1 : 0);
+					replacement_lines[i] = base_indent + line.substring(dedent, line_length - dedent);
+				}
+				this.start = match_line + 1;
+				this.end = after + 1;
+				this.replacement = string.joinv(newline, replacement_lines) +
+					(terminated && replacement_lines.length > 0 ? newline : "");
+				contents = contents.substring(0, match_offset) + this.replacement +
+					contents.substring(end_offset);
 			}
 			if (have_search) {
 				this.result = "SEARCH without REPLACE.";
@@ -434,6 +520,7 @@ namespace OLLMfiles
 				this.completed = true;
 				return;
 			}
+			this.file.buffer.replace_text(contents);
 			this.result = "applied";
 			this.completed = true;
 		}

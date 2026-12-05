@@ -815,7 +815,6 @@ namespace Markdown
 				if (this.blockmap.action_block != null
 						&& this.blockmap.action_block.skip_body_nl) {
 					this.blockmap.action_block.skip_body_nl = false;
-					this.blockmap.action_block.segment_body += "\n";
 				} else {
 					this.renderer.on_action_body("\n");
 					if (this.blockmap.action_block != null) {
