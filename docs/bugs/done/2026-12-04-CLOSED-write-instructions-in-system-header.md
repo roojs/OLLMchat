@@ -1,6 +1,6 @@
 # System header has no `<<write>>` instructions when capture is on
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
@@ -59,14 +59,14 @@ I don't have write access in my available tools here — I can only read, search
 
 ## Codebase observed behavior
 
-- Other tools put their instructions on the class, as [`Bash.Tool.description`](../../liboctools/Bash/Tool.vala) does. That string is the function schema, not a system-message slot.
-- [`BaseTool`](../../libollmchat/Tool/BaseTool.vala) has `description` and `parameter_description`. Nothing on the tool is copied into the system message.
-- [`Factory.configure_tools`](../../libollmchat/Agent/Factory.vala) copies active manager tools onto the chat call, skipping names in the agent’s `forbidden` list.
-- [`Chat.serialize_property`](../../libollmchat/Call/Chat.vala) (`tools`) sends every active tool on the call. Inactive tools are skipped. There is no “system body only” path.
-- [`Chat.send`](../../libollmchat/Call/Chat.vala) and [`ChatCompletions.send`](../../libollmchat/Call/ChatCompletions.vala) transmit the messages they are given. They do not read tools for prompt text.
-- [`Registry.fill_tools`](../../liboctools/Registry.vala) constructs the always-on edit tool and does not `register_tool` it. Android does the same in [`OllmchatWindow`](../../ollmapp/android/OllmchatWindow.vala).
+- Other tools put their instructions on the class, as [`Bash.Tool.description`](../../../liboctools/Bash/Tool.vala) does. That string is the function schema, not a system-message slot.
+- [`BaseTool`](../../../libollmchat/Tool/BaseTool.vala) has `description` and `parameter_description`. Nothing on the tool is copied into the system message.
+- [`Factory.configure_tools`](../../../libollmchat/Agent/Factory.vala) copies active manager tools onto the chat call, skipping names in the agent’s `forbidden` list.
+- [`Chat.serialize_property`](../../../libollmchat/Call/Chat.vala) (`tools`) sends every active tool on the call. Inactive tools are skipped. There is no “system body only” path.
+- [`Chat.send`](../../../libollmchat/Call/Chat.vala) and [`ChatCompletions.send`](../../../libollmchat/Call/ChatCompletions.vala) transmit the messages they are given. They do not read tools for prompt text.
+- [`Registry.fill_tools`](../../../liboctools/Registry.vala) constructs the always-on edit tool and does not `register_tool` it. Android does the same in [`OllmchatWindow`](../../../ollmapp/android/OllmchatWindow.vala).
 - Agent Pi’s forbid list includes `edit_mode`, so registering that name would still drop it from the Agent Pi tools array.
-- [`initial.md`](../../resources/pi-prompts/initial.md) still lists `write` as a tool. [`making_code_changes.md`](../../resources/ollmchat-agents/code-assistant/making_code_changes.md) still says call `edit_mode`. [`tool_calling.md`](../../resources/ollmchat-agents/code-assistant/tool_calling.md) still says call `edit_file`.
+- [`initial.md`](../../../resources/pi-prompts/initial.md) still lists `write` as a tool. [`making_code_changes.md`](../../../resources/ollmchat-agents/code-assistant/making_code_changes.md) still says call `edit_mode`. [`tool_calling.md`](../../../resources/ollmchat-agents/code-assistant/tool_calling.md) still says call `edit_file`.
 
 ## Debugging
 
@@ -97,7 +97,7 @@ None.
 
 **Verify proposed Vala:** `temporary-variables`, `this-prefix`, `reducing-nesting`, `brace-placement`, `line-length-breaking`, `glib-namespace-prefix`, `property-initialization`, `docblocks`, `defensive-code-null-checks`, `method-names-new-methods`.
 
-**Method this proposal names:** `system_message` on [`ChatBase`](../../libollmchat/Call/ChatBase.vala). No other new methods.
+**Method this proposal names:** `system_message` on [`ChatBase`](../../../libollmchat/Call/ChatBase.vala). No other new methods.
 
 The write rules live on the edit tool, as `system_message`. libollmchat appends every active tool’s system body onto the system message inside `send`. Agent prompt files are not the injection site.
 
@@ -216,7 +216,7 @@ protected void system_message(Gee.ArrayList<Message> messages)
 
 #### `libollmchat/Call/Chat.vala` and `libollmchat/Call/ChatCompletions.vala`
 
-**Why:** Both `send` implementations are the request boundary. [`ReplayChat.send`](../../libollmchat/Call/ReplayChat.vala) does not call the model, so it does not inject.
+**Why:** Both `send` implementations are the request boundary. [`ReplayChat.send`](../../../libollmchat/Call/ReplayChat.vala) does not call the model, so it does not inject.
 
 **Add** at the start of each `send`, after the empty-messages check:
 
@@ -314,13 +314,14 @@ Keep the later “code must run” list.
 
 - 🚫 **2026-12-04** — User rejected `resources/pi-prompts/write.md`, a `{write_md}` token, and Agent Pi / code-assistant fill sites. Injection is a tool body plus `ChatBase.system_message`.
 - 🚫 **2026-12-04** — User rejected the name `inject_tool_system`. The `ChatBase` method is `system_message`.
-- 🚫 **2026-12-04** — User rejected `Gee.ArrayList<string>` for the tool bodies. [`ArrayList for Strings`](../coding-standards.md#arraylist-for-strings) says build into an empty string when the list exists only to be joined.
+- 🚫 **2026-12-04** — User rejected `Gee.ArrayList<string>` for the tool bodies. [`ArrayList for Strings`](../../coding-standards.md#arraylist-for-strings) says build into an empty string when the list exists only to be joined.
 - 🚫 **2026-12-04** — User rejected inserting a system message when the outbound list has none. `ChatBase.system_message` returns.
-- ℹ️ Related apply path: [`docs/bugs/2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](2026-12-04-FEATURE-always-on-write-stream-to-tool.md). That bug does not change prompts.
+- ℹ️ Related apply path: [`docs/bugs/2026-12-04-CLOSED-always-on-write-stream-to-tool.md`](2026-12-04-CLOSED-always-on-write-stream-to-tool.md). That bug does not change prompts.
 - ℹ️ Sessions: `~/.local/share/ollmchat/history/2026/12/04/09-50-34.json` and `09-53-36.json`. Model `ornith-1.5:35b`.
 - 🚫 **2026-12-04** — User rejected a `callable` flag. Empty `description` is the not-callable indicator. `parameter_description` is not part of that check.
 - ℹ️ `write_file` stays registered. Its description is non-empty, so it stays callable. Task skills still call it. The edit tool body does not forbid `write_file`.
 - ℹ️ Agent Pi’s forbid list still contains `edit_mode`. The empty-content check skips it as well.
 - ℹ️ The listener still runs when `active` is false. Only the system body follows `active`. No settings toggle in this bug.
-- ℹ️ [`resources/pi-prompts/NOTICE`](../../resources/pi-prompts/NOTICE) still says `write` is EditMode-based. It is not sent to the model. Left as-is.
+- ℹ️ [`resources/pi-prompts/NOTICE`](../../../resources/pi-prompts/NOTICE) still says `write` is EditMode-based. It is not sent to the model. Left as-is.
 - ✔️ **2026-12-04** — Applied all three phases. `ninja -C build` exited 0. Not user-confirmed.
+- ✅ **2026-12-05** — User confirmed the write path works. Archived.

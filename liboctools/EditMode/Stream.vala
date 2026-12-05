@@ -19,6 +19,26 @@ namespace OLLMtools.EditMode
 		// Parent Request reference (for UI messages)
 		private OLLMtools.EditMode.Request request;
 		private bool watch_actions = false;
+
+		private enum Phase {
+			OFF,
+			CHECK,
+			HOLD,
+			LIVE
+		}
+
+		private enum State {
+			OPEN,
+			BUSY,
+			CLOSED
+		}
+
+		private Phase phase = Phase.OFF;
+		private State state = State.OPEN;
+		private string path = "";
+		private string held = "";
+		private OLLMfiles.File? new_file = null;
+
 		private Tool apply_tool;
 		public int applying { get; set; default = 0; }
 		public bool turn_done { get; set; default = false; }
@@ -71,22 +91,154 @@ namespace OLLMtools.EditMode
 		}
 
 		/**
-		 * Closed action block from the always-on parser.
+		 * Action block from the always-on parser.
+		 * The opener arms a new file. The closer applies an
+		 * existing file, or finishes the new-file stream.
 		 *
-		 * @param is_start True on the opener
-		 * @param block Live block, including ''changes'' on close
+		 * @param is_start true on the opener
+		 * @param block live block, including ''changes'' on close
 		 */
 		public override void on_action(bool is_start, Markdown.ActionBlock block)
 		{
-			if (!this.watch_actions || is_start) {
+			if (!this.watch_actions) {
 				return;
 			}
-			if (block.has_error) {
-				this.changes.add(new OLLMfiles.FileChange.with_error(
-					null, "<<" + block.tag + ">> ended without <</" + block.tag + ">>."));
+			if (!is_start) {
+				if (this.phase != Phase.OFF) {
+					if (this.state == State.BUSY || this.phase == Phase.CHECK) {
+						this.state = State.CLOSED;
+						return;
+					}
+					this.state = State.CLOSED;
+					if (this.phase == Phase.HOLD && this.held.length > 0) {
+						this.push_stream.begin();
+					}
+					return;
+				}
+				if (block.has_error) {
+					this.changes.add(new OLLMfiles.FileChange.with_error(
+						null, "<<" + block.tag + ">> ended without <</" + block.tag + ">>."));
+					return;
+				}
+				this.apply_tool.apply_action.begin(block, this);
 				return;
 			}
-			this.apply_tool.apply_action.begin(block, this);
+			this.phase = Phase.OFF;
+			this.state = State.OPEN;
+			this.path = "";
+			this.held = "";
+			this.new_file = null;
+			if (block.tag != "write" || !block.attrs.has_key("file")) {
+				return;
+			}
+			if (this.apply_tool.project_manager == null ||
+				this.apply_tool.project_manager.active_project == null) {
+				return;
+			}
+			var path = block.attrs.get("file");
+			if (!GLib.Path.is_absolute(path)) {
+				path = GLib.Path.build_filename(
+					this.apply_tool.project_manager.active_project.path, path);
+			}
+			var dir_path = GLib.Path.get_dirname(path);
+			if (dir_path != this.apply_tool.project_manager.active_project.path &&
+				!dir_path.has_prefix(
+					this.apply_tool.project_manager.active_project.path + "/")) {
+				return;
+			}
+			this.path = path;
+			this.phase = Phase.CHECK;
+			this.apply_tool.project_manager.active_project.fetch_file.begin(path, (obj, res) => {
+				if (this.path != path) {
+					return;
+				}
+				if (this.apply_tool.project_manager.active_project.fetch_file.end(res) != null) {
+					this.phase = Phase.OFF;
+					this.path = "";
+					if (this.state == State.CLOSED) {
+						this.apply_tool.apply_action.begin(block, this);
+					}
+					return;
+				}
+				this.new_file = new OLLMfiles.File.new_fake(
+					this.apply_tool.project_manager, path);
+				this.apply_tool.project_manager.buffer_provider.create_buffer(this.new_file);
+				this.phase = Phase.HOLD;
+				if (this.held.length > 0) {
+					this.push_stream.begin();
+				}
+			});
+		}
+
+		/**
+		 * Body text of the open action block.
+		 * A new file appends it and fires ''push_stream''.
+		 *
+		 * @param text chunk of body text
+		 */
+		public override void on_action_body(string text)
+		{
+			if (text.length == 0) {
+				return;
+			}
+			if (this.phase == Phase.OFF || this.state == State.CLOSED) {
+				return;
+			}
+			this.held += text;
+			if (this.phase == Phase.CHECK || this.state == State.BUSY) {
+				return;
+			}
+			this.push_stream.begin();
+		}
+
+		/**
+		 * Write the held text of a new file.
+		 * Callers fire ''begin'' and do not wait.
+		 * The first caught-up write emits ''file_writing''.
+		 */
+		private async void push_stream()
+		{
+			if (this.phase != Phase.HOLD && this.phase != Phase.LIVE) {
+				return;
+			}
+			if (this.state == State.BUSY || this.new_file == null) {
+				return;
+			}
+			if (this.new_file.buffer == null) {
+				return;
+			}
+			var snap = this.held;
+			var was_closed = this.state == State.CLOSED;
+			this.state = State.BUSY;
+			this.new_file.buffer.is_loaded = true;
+			if (this.new_file.buffer.get_class().find_property("text") != null) {
+				this.new_file.buffer.set("text", snap);
+			}
+			try {
+				yield this.new_file.rpc_write(snap);
+			} catch (GLib.Error e) {
+				if (this.state == State.BUSY) {
+					this.state = was_closed ? State.CLOSED : State.OPEN;
+				}
+				return;
+			}
+			if (this.state == State.BUSY) {
+				this.state = was_closed ? State.CLOSED : State.OPEN;
+			}
+			if (this.held != snap) {
+				yield this.push_stream();
+				return;
+			}
+			if (this.phase != Phase.HOLD) {
+				return;
+			}
+			this.phase = Phase.LIVE;
+			try {
+				yield this.new_file.to_real();
+			} catch (GLib.Error e) {
+				return;
+			}
+			this.apply_tool.project_manager.file_writing(this.new_file);
 		}
 
 		

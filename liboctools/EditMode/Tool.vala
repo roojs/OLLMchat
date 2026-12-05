@@ -46,7 +46,15 @@ namespace OLLMtools.EditMode
 				return """
 ## Writing files
 
-File creates and edits are not a tool call. Put each one in the assistant message as a whole-line block:
+File creates and edits are not a tool call. Put each one in the assistant message as a whole-line block.
+
+To create a file, or replace the whole file, output only the file contents:
+
+<<write file="PATH">>
+entire file contents
+<</write>>
+
+To edit part of an existing file, output SEARCH, then =======, then REPLACE:
 
 <<write file="PATH">>
 <<<<<<< SEARCH
@@ -60,7 +68,7 @@ replacement lines
 - Each hunk is SEARCH, then =======, then REPLACE. Repeat hunks in the same block for several edits.
 - SEARCH must match the file once.
 - A block with no SEARCH or REPLACE lines replaces the whole file. Use that to create a file.
-- Close the block with <</write>> on its own line.
+- Finish the block with <</write>> on its own line. That closer is exactly two < characters, a slash, the word write, then two > characters. No other closer is accepted.
 - Do not use bash to create or edit file contents.
 - Do not call write, edit_mode, or edit_file.
 """;

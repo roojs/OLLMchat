@@ -1,0 +1,43 @@
+=== PARSING MARKDOWN FILE: markdown/repro-action-write-slash-closer.md ===
+=== FILE CONTENT (first 200 chars) ===
+<<write file="a.txt">>
+one
+</</write>>
+<<write file="b.txt">>
+two
+</</write>
+<<write file="d.txt">>
+four
+<</write>
+<<write file="c.txt">>
+three
+</write>
+...
+
+=== CALLBACK TRACE ===
+START ACTION tag=write attrs=1 keys file=a.txt
+  ACTION BODY text="one"
+  ACTION BODY text="
+"
+  END ACTION tag=write attrs=0 keys
+START ACTION tag=write attrs=1 keys file=b.txt
+  ACTION BODY text="two"
+  ACTION BODY text="
+"
+  END ACTION tag=write attrs=0 keys
+START ACTION tag=write attrs=1 keys file=d.txt
+  ACTION BODY text="four"
+  ACTION BODY text="
+"
+  END ACTION tag=write attrs=0 keys
+START ACTION tag=write attrs=1 keys file=c.txt
+  ACTION BODY text="three"
+  ACTION BODY text="
+"
+  ACTION BODY text="</write>"
+  ACTION BODY text="
+"
+  TEXT: ""
+  TEXT: ""
+  END ACTION tag=write attrs=0 keys error=1
+=== END TRACE ===

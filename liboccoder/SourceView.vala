@@ -194,6 +194,13 @@ namespace OLLMcoder
 						});
 					});
 				});
+
+				this.manager.file_writing.connect((file) => {
+					if (this.current_file == file) {
+						return;
+					}
+					this.open_file.begin(file);
+				});
 			
 				this.save_button = new Gtk.Button.from_icon_name("media-floppy") {
 					tooltip_text = "Save file",

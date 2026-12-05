@@ -369,7 +369,7 @@ Same insert, then paint that range when `preview_kind` is SEARCH or REPLACE.
 
 ## Continued in
 
-- [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md) — feed completed `<<write>>` blocks to the edit tool. Preview stays ignorant of `EditMode`.
+- [`2026-12-04-CLOSED-always-on-write-stream-to-tool.md`](2026-12-04-CLOSED-always-on-write-stream-to-tool.md) — feed completed `<<write>>` blocks to the edit tool. Preview stays ignorant of `EditMode`.
 
 ## LLM
 
@@ -392,4 +392,4 @@ Same insert, then paint that range when `preview_kind` is SEARCH or REPLACE.
 - ✔️ **2026-12-03** — Phase 2 GTK preview landed in [`Render.vala`](../../libocmarkdowngtk/Render.vala) and [`RenderSourceView.vala`](../../libocmarkdowngtk/RenderSourceView.vala). `Render.add()` / `clear()` treat `action_view` like `childview`. Built `oc-test-gtkmd` OK.
 - ✔️ **2026-12-03** — `oc-test-gtkmd --stream 0` assert: **reverted** `text_start_pos = chunk_pos` / `chunk_pos = chunk.length` workaround. **Root fix** — mid-line action chunks used [`check_action_newline`](../../libocmarkdown/BlockMap.vala) (plain body) instead of [`ActionBlock.check_line`](../../libocmarkdown/ActionBlock.vala) (HOLD/marker FSM); [`Parser.add`](../../libocmarkdown/Parser.vala) now calls `check_line` when `blockmap.action_block != null` and `!at_line_start`.
 - ℹ️ User verify: `build/examples/oc-test-gtkmd --stream 0 tests/markdown/repro-action-write-context.md`.
-- ✅ **2026-12-04** — User confirmed the diff preview. Capture and apply left this report for [`2026-12-04-FEATURE-always-on-write-stream-to-tool.md`](../2026-12-04-FEATURE-always-on-write-stream-to-tool.md).
+- ✅ **2026-12-04** — User confirmed the diff preview. Capture and apply left this report for [`2026-12-04-CLOSED-always-on-write-stream-to-tool.md`](2026-12-04-CLOSED-always-on-write-stream-to-tool.md).

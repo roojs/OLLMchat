@@ -79,6 +79,14 @@ namespace OLLMfiles
 		public signal void file_metadata_changed(File file);
 
 		/**
+		 * Edit stream wrote a new file. The buffer already holds
+		 * the text. Local only. Not an RPC notification.
+		 *
+		 * @param file file to open
+		 */
+		public signal void file_writing(File file);
+
+		/**
 		 * Server notification from the current {@link rpc}, re-emitted
 		 * here so listeners survive {@link replace_rpc}. Connect to this,
 		 * not to ''rpc.notification''.

@@ -103,7 +103,7 @@ namespace OLLMrpcTests
 			var loop = new GLib.MainLoop();
 			client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					response = client.call.end(res);
 				} catch (GLib.Error e) {

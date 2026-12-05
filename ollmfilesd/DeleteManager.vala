@@ -107,6 +107,51 @@ namespace OLLMfilesd
 			);
 			
 			yield history.commit();
+			var backup_has_data = false;
+			if (history.backup_path != "" &&
+				GLib.FileUtils.test(history.backup_path, GLib.FileTest.EXISTS)) {
+				var info = GLib.File.new_for_path(history.backup_path).query_info(
+					GLib.FileAttribute.STANDARD_SIZE, GLib.FileQueryInfoFlags.NONE, null);
+				backup_has_data = info.get_size() > 0;
+			}
+			if (filebase is File && backup_has_data) {
+				filebase.is_need_approval = true;
+				filebase.last_change_type = "deleted";
+			}
+			if (filebase is File && !backup_has_data) {
+				var prior = new Gee.ArrayList<FileHistory>();
+				FileHistory.query(this.manager.db).select(
+					"WHERE filebase_id = %lld AND id < %lld ORDER BY id DESC".printf(
+						filebase.id, history.id),
+					prior);
+				var pending_data = false;
+				foreach (var old in prior) {
+					if (old.reviewed != 0) {
+						break;
+					}
+					if (old.backup_path == "" ||
+						!GLib.FileUtils.test(old.backup_path, GLib.FileTest.EXISTS)) {
+						continue;
+					}
+					var old_info = GLib.File.new_for_path(old.backup_path).query_info(
+						GLib.FileAttribute.STANDARD_SIZE, GLib.FileQueryInfoFlags.NONE, null);
+					if (old_info.get_size() < 1) {
+						continue;
+					}
+					pending_data = true;
+					break;
+				}
+				var max_ids = FileHistory.query(this.manager.db).fetchAllInt64(
+					FileHistory.query(this.manager.db).selectPrepare(
+						"SELECT MAX(id) FROM file_history"));
+				history.reviewed = 1;
+				history.since_id = (max_ids.size > 0 ? max_ids.get(0) : (int64) 0) + 1;
+				FileHistory.query(this.manager.db).updateById(history);
+				if (!pending_data) {
+					filebase.is_need_approval = false;
+					filebase.last_change_type = "";
+				}
+			}
 			
 			// 2. Delete from filesystem (actual file/symlink removal)
 			var gfile = GLib.File.new_for_path(filebase.path);

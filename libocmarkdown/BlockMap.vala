@@ -590,10 +590,15 @@ namespace Markdown
 		}
 
 		/**
-		 * Checks if the current line is a whole-line `<</action>>` closer for the open tag.
+		 * Checks if the current line closes the open action tag.
+		 *
+		 * Accepted prefixes are << and </<. Accepted suffixes are >> and >.
+		 * The text between them must be / plus the open tag.
+		 * A prefix with no suffix yet waits when the line is not finished.
+		 *
 		 * @param chunk The text chunk
 		 * @param chunk_pos Start of the line to check
-		 * @param expected_action Tag name from the opener (e.g. `write`)
+		 * @param expected_action Tag name from the opener (e.g. write)
 		 * @param is_end_of_chunks If true, end of stream indicator
 		 * @return -1 need more data, 0 not a closer, >0 bytes consumed through newline if match
 		 */
@@ -611,16 +616,24 @@ namespace Markdown
 				? (int) chunk.length - chunk_pos
 				: line_end - chunk_pos;
 			var line = chunk.substring(chunk_pos, line_len);
-			if (line.has_prefix("<<") && !line.has_suffix(">>")) {
+			var prefix_len = line.has_prefix("<<") ? 2 : 0;
+			if (prefix_len == 0 && line.has_prefix("</<")) {
+				prefix_len = 3;
+			}
+			var suffix_len = line.has_suffix(">>") ? 2 : 0;
+			if (suffix_len == 0 && line.has_suffix(">")) {
+				suffix_len = 1;
+			}
+			if (prefix_len > 0 && suffix_len == 0) {
 				if (line_end == -1 && !is_end_of_chunks) {
 					return -1;
 				}
 				return 0;
 			}
-			if (!line.has_prefix("<<") || !line.has_suffix(">>")) {
+			if (prefix_len == 0 || suffix_len == 0) {
 				return 0;
 			}
-			var payload = line.substring(2, line.length - 4);
+			var payload = line.substring(prefix_len, line.length - prefix_len - suffix_len);
 			if (!payload.has_prefix("/")) {
 				return 0;
 			}

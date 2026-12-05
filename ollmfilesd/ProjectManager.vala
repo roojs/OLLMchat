@@ -257,6 +257,10 @@ namespace OLLMfilesd
 		 * which project a window shows. Sets {@link active_project}
 		 * for scan / index coordination only.
 		 *
+		 * A project that is already {@link active_project} still runs
+		 * ''read_dir'' and the vector queue. ''skip_fs_scan'' is the
+		 * only way that second open skips the filesystem walk.
+		 *
 		 * @param request RPC request to reply
 		 * @param project Project folder, or null to clear
 		 * @param skip_fs_scan When true, skip {@link Folder.read_dir}
@@ -267,8 +271,7 @@ namespace OLLMfilesd
 			bool skip_fs_scan = false
 		)
 		{
-			// Skip if this project is already active (avoid redundant scans)
-			if (this.active_project == project && project != null) {
+			if (this.active_project == project && project != null && skip_fs_scan) {
 				GLib.debug ("opening project skipped already active path=%s", project.path);
 				request.reply(new OLLMrpc.Response() {
 					msg = "ok"
@@ -276,17 +279,20 @@ namespace OLLMfilesd
 				return;
 			}
 
-			// Activate new project
-			this.active_project = project;
-			if (project != null && project.is_project) {
-				GLib.debug ("opening project path=%s", project.path);
-				if (this.db != null && project.children.items.size == 0) {
-					yield project.load_files_from_db();
-					project.project_files.update_from(project);
-				}
+			if (this.active_project == project && project != null) {
+				GLib.debug ("opening project rescan already active path=%s", project.path);
 			}
-			
-			this.active_project_changed(project);
+			if (this.active_project != project || project == null) {
+				this.active_project = project;
+				if (project != null && project.is_project) {
+					GLib.debug ("opening project path=%s", project.path);
+					if (this.db != null && project.children.items.size == 0) {
+						yield project.load_files_from_db();
+						project.project_files.update_from(project);
+					}
+				}
+				this.active_project_changed(project);
+			}
 
 			request.reply(new OLLMrpc.Response() {
 				msg = "ok"

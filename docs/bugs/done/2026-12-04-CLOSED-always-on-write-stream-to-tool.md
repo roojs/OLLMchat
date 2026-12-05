@@ -1,6 +1,6 @@
 # Always-on `<<write>>` — stream completed blocks to the edit tool
 
-**Status:** ⏳
+**Status:** ✅
 
 ## User decisions required
 
@@ -12,10 +12,10 @@ None.
 - 🔷 Edit capture should be **always on**. Today the edit stream bails unless `write` / `edit_mode` is active.
 - 🔷 **Store** completed blocks. **Apply on close** when allowed. **Hold** when permission or project state blocks apply.
 - 🔷 Preview and the edit tool are two consumers of the same parser stream. They are not wired to each other.
-- 🔷 The tool reads [`ActionBlock.changes`](../../libocmarkdown/ActionBlock.vala) on **`on_action(false, block)`** only.
+- 🔷 The tool reads [`ActionBlock.changes`](../../../libocmarkdown/ActionBlock.vala) on **`on_action(false, block)`** only.
 - 🔷 Permission runs as soon as a permission-required entry is detected. It does not wait until the assistant message is completed.
 - 🔷 `on_message_completed` is the wrong place for that prompt.
-- 🔷 No new capture class. Extend [`Stream`](../../liboctools/EditMode/Stream.vala), [`Request`](../../liboctools/EditMode/Request.vala), and [`Tool`](../../liboctools/EditMode/Tool.vala).
+- 🔷 No new capture class. Extend [`Stream`](../../../liboctools/EditMode/Stream.vala), [`Request`](../../../liboctools/EditMode/Request.vala), and [`Tool`](../../../liboctools/EditMode/Tool.vala).
 - 🔷 The missing piece is permissions. Apply timing is already the close signal.
 - 🔷 When the write block is found, that signal fires and the stream applies. Do not hold the write for a later answer.
 - 🔷 Remove the `edit_mode` schema. It does not work.
@@ -61,11 +61,11 @@ None.
 
 ## Codebase observed behavior
 
-- [`MarkdownGtk.Render`](../../libocmarkdowngtk/Render.vala) overrides `on_action`, `on_action_marker`, and `on_action_body` for display only.
-- [`ChatView`](../../libollmchatgtk/ChatView.vala) feeds assistant text with `renderer.add`. That parser is not the edit tool’s parser.
-- [`Parser.do_block`](../../libocmarkdown/Parser.vala) calls `on_action(is_start, action_block)` for `ACTION_BLOCK`. Nothing in `liboctools` overrides that callback.
-- [`ActionBlock.changes`](../../libocmarkdown/ActionBlock.vala) is a list of [`Change`](../../libocmarkdown/Change.vala) (`kind` + `body`), filled on marker ends.
-- [`EditMode.Stream.process_chunk`](../../liboctools/EditMode/Stream.vala) returns immediately when `request.tool.active` is false, then line-scans fences:
+- [`MarkdownGtk.Render`](../../../libocmarkdowngtk/Render.vala) overrides `on_action`, `on_action_marker`, and `on_action_body` for display only.
+- [`ChatView`](../../../libollmchatgtk/ChatView.vala) feeds assistant text with `renderer.add`. That parser is not the edit tool’s parser.
+- [`Parser.do_block`](../../../libocmarkdown/Parser.vala) calls `on_action(is_start, action_block)` for `ACTION_BLOCK`. Nothing in `liboctools` overrides that callback.
+- [`ActionBlock.changes`](../../../libocmarkdown/ActionBlock.vala) is a list of [`Change`](../../../libocmarkdown/Change.vala) (`kind` + `body`), filled on marker ends.
+- [`EditMode.Stream.process_chunk`](../../../liboctools/EditMode/Stream.vala) returns immediately when `request.tool.active` is false, then line-scans fences:
 
 ```vala
 if (!this.request.tool.active) {
@@ -73,18 +73,18 @@ if (!this.request.tool.active) {
 }
 ```
 
-- [`EditMode.Request.on_stream_chunk`](../../liboctools/EditMode/Request.vala) forwards raw assistant chunks to `process_chunk`. The monitor is registered from `activate_request` after the tool runs.
-- [`EditMode.Request.on_message_completed`](../../liboctools/EditMode/Request.vala) removes the monitor and finalizes the fence queue.
-- [`Request.reply_with_errors`](../../liboctools/EditMode/Request.vala) sends the stored summary back to the model via `chat.send_append` after the turn’s `response.done`.
-- Fence failures are already `FileChange.with_error` rows on [`Stream.changes`](../../liboctools/EditMode/Stream.vala). [`send_response`](../../liboctools/EditMode/Stream.vala) turns those rows into the text `reply_with_errors` sends.
-- [`ActionBlock.has_error`](../../libocmarkdown/ActionBlock.vala) is set when the block ends without `<</tag>>`. Nothing reads it today.
-- [`EditMode.Tool`](../../liboctools/EditMode/Tool.vala) name is `edit_mode`. [`Write`](../../liboctools/EditMode/Write.vala) name is `write`. Neither reads `ActionBlock`.
-- [`Render.action_block` close](../../libocmarkdowngtk/Render.vala) calls `action_view.end_code_block()`.
-- [`RenderSourceView.end_code_block`](../../libocmarkdowngtk/RenderSourceView.vala) emits `code_block_ended(content, language)`.
+- [`EditMode.Request.on_stream_chunk`](../../../liboctools/EditMode/Request.vala) forwards raw assistant chunks to `process_chunk`. The monitor is registered from `activate_request` after the tool runs.
+- [`EditMode.Request.on_message_completed`](../../../liboctools/EditMode/Request.vala) removes the monitor and finalizes the fence queue.
+- [`Request.reply_with_errors`](../../../liboctools/EditMode/Request.vala) sends the stored summary back to the model via `chat.send_append` after the turn’s `response.done`.
+- Fence failures are already `FileChange.with_error` rows on [`Stream.changes`](../../../liboctools/EditMode/Stream.vala). [`send_response`](../../../liboctools/EditMode/Stream.vala) turns those rows into the text `reply_with_errors` sends.
+- [`ActionBlock.has_error`](../../../libocmarkdown/ActionBlock.vala) is set when the block ends without `<</tag>>`. Nothing reads it today.
+- [`EditMode.Tool`](../../../liboctools/EditMode/Tool.vala) name is `edit_mode`. [`Write`](../../../liboctools/EditMode/Write.vala) name is `write`. Neither reads `ActionBlock`.
+- [`Render.action_block` close](../../../libocmarkdowngtk/Render.vala) calls `action_view.end_code_block()`.
+- [`RenderSourceView.end_code_block`](../../../libocmarkdowngtk/RenderSourceView.vala) emits `code_block_ended(content, language)`.
 - Nothing connects to `code_block_ended`.
 - That signal’s arguments are the buffer text and a language string (`vala src/Foo.vala`). They are not `ActionBlock.changes`.
-- [`Registry.fill_tools`](../../liboctools/Registry.vala) registers both `edit_mode` and `write`. [`Chat.serialize_property`](../../libollmchat/Call/Chat.vala) skips a tool when `active` is false.
-- A SEARCH row currently includes the lines before `<<<<<<< SEARCH`, because [`ActionBlock.check_line`](../../libocmarkdown/ActionBlock.vala) does not clear `segment_body` when that marker starts.
+- [`Registry.fill_tools`](../../../liboctools/Registry.vala) registers both `edit_mode` and `write`. [`Chat.serialize_property`](../../../libollmchat/Call/Chat.vala) skips a tool when `active` is false.
+- A SEARCH row currently includes the lines before `<<<<<<< SEARCH`, because [`ActionBlock.check_line`](../../../libocmarkdown/ActionBlock.vala) does not clear `segment_body` when that marker starts.
 
 ## Debugging
 
@@ -100,17 +100,17 @@ None.
 
 **Verify proposed Vala:** `temporary-variables`, `this-prefix`, `reducing-nesting`, `switch-case`, `brace-placement`, `line-length-breaking`, `glib-namespace-prefix`, `gee-hashmap-access`, `method-names-new-methods`, `signal-handlers-construct`, `docblocks`, `defensive-code-null-checks`.
 
-**Method names (this proposal names them):** `apply_changes` on [`FileChange`](../../libocfiles/FileChange.vala). `apply_action` on [`EditMode.Tool`](../../liboctools/EditMode/Tool.vala). `Stream.with_tool` constructs the always-on parser. No other new methods. No new GTK signal.
+**Method names (this proposal names them):** `apply_changes` on [`FileChange`](../../../libocfiles/FileChange.vala). `apply_action` on [`EditMode.Tool`](../../../liboctools/EditMode/Tool.vala). `Stream.with_tool` constructs the always-on parser. No other new methods. No new GTK signal.
 
-- Close is the existing [`on_action(false, block)`](../../libocmarkdown/RenderBase.vala).
-- Chunks are the existing [`History.Manager.stream_chunk`](../../libollmchat/History/Manager.vala).
-- The model hears the result from the existing [`reply_with_errors`](../../liboctools/EditMode/Request.vala), when `response.done` arrives on that same chunk signal.
-- A failure appends [`FileChange.with_error`](../../libocfiles/FileChange.vala) to [`Stream.changes`](../../liboctools/EditMode/Stream.vala). It does not return with no row.
+- Close is the existing [`on_action(false, block)`](../../../libocmarkdown/RenderBase.vala).
+- Chunks are the existing [`History.Manager.stream_chunk`](../../../libollmchat/History/Manager.vala).
+- The model hears the result from the existing [`reply_with_errors`](../../../liboctools/EditMode/Request.vala), when `response.done` arrives on that same chunk signal.
+- A failure appends [`FileChange.with_error`](../../../libocfiles/FileChange.vala) to [`Stream.changes`](../../../liboctools/EditMode/Stream.vala). It does not return with no row.
 - Outside the project: one error row, no write. The WRITE prompt replaces that row later.
-- [`Render`](../../libocmarkdowngtk/Render.vala) does not mention `EditMode`.
+- [`Render`](../../../libocmarkdowngtk/Render.vala) does not mention `EditMode`.
 - `edit_mode` stays registered so the app has a `project_manager`, with `active` forced false after config load.
-- `write` ([`EditMode.Write`](../../liboctools/EditMode/Write.vala)) is not registered.
-- [`write_file`](../../liboctools/WriteFile/Tool.vala) stays. Task skills still call it.
+- `write` ([`EditMode.Write`](../../../liboctools/EditMode/Write.vala)) is not registered.
+- [`write_file`](../../../liboctools/WriteFile/Tool.vala) stays. Task skills still call it.
 - Fence `process_chunk` stays in the file. The always-on parser does not call it.
 
 ### Phase 1 — existing callbacks, in-project apply, errors at turn end
@@ -469,11 +469,11 @@ On `Tool`, field next to `active_requests`:
 
 #### 7. Remove the old `edit_mode` and `write` tools
 
-**Why:** Fence edit mode is not an edit path. The always-on `<<write>>` block is the editor. The `EditMode.Tool` object stays only so `apply_action` has a `project_manager`. It is not registered, so the model is not offered that schema and config cannot turn it back on. [`EditMode.Write`](../../liboctools/EditMode/Write.vala) is deleted.
+**Why:** Fence edit mode is not an edit path. The always-on `<<write>>` block is the editor. The `EditMode.Tool` object stays only so `apply_action` has a `project_manager`. It is not registered, so the model is not offered that schema and config cannot turn it back on. [`EditMode.Write`](../../../liboctools/EditMode/Write.vala) is deleted.
 
 ##### Remove
 
-[`liboctools/Registry.vala`](../../liboctools/Registry.vala) `fill_tools` registration of `EditMode.Tool` and `EditMode.Write`. Config registration for `EditMode.Tool` goes with them.
+[`liboctools/Registry.vala`](../../../liboctools/Registry.vala) `fill_tools` registration of `EditMode.Tool` and `EditMode.Write`. Config registration for `EditMode.Tool` goes with them.
 
 ##### Replace with
 
@@ -484,7 +484,7 @@ On `Tool`, field next to `active_requests`:
 
 ##### Remove
 
-[`ollmapp/android/OllmchatWindow.vala`](../../ollmapp/android/OllmchatWindow.vala), the block that registers `EditMode.Write` or an inactive `edit_mode` tool.
+[`ollmapp/android/OllmchatWindow.vala`](../../../ollmapp/android/OllmchatWindow.vala), the block that registers `EditMode.Write` or an inactive `edit_mode` tool.
 
 ##### Add
 
@@ -505,14 +505,15 @@ Not this phase. No fences.
 
 ## LLM
 
-- ℹ️ **2026-12-04** — Split from the closed preview [`done/2026-11-30-CLOSED-always-on-write-gtk-preview.md`](done/2026-11-30-CLOSED-always-on-write-gtk-preview.md). User confirmed the diff frame and asked for this bug.
-- ℹ️ Parser contract: [`done/2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md`](done/2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md), [`done/2026-12-01-CLOSED-action-block-key-value-attributes.md`](done/2026-12-01-CLOSED-action-block-key-value-attributes.md).
+- ℹ️ **2026-12-04** — Split from the closed preview [`done/2026-11-30-CLOSED-always-on-write-gtk-preview.md`](2026-11-30-CLOSED-always-on-write-gtk-preview.md). User confirmed the diff frame and asked for this bug.
+- ℹ️ Parser contract: [`done/2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md`](2026-11-30-CLOSED-always-on-write-stream-phase1-parser.md), [`done/2026-12-01-CLOSED-action-block-key-value-attributes.md`](2026-12-01-CLOSED-action-block-key-value-attributes.md).
 - ℹ️ **2026-11-30** — User: no new capture class.
 - 🚫 GTK `Render` calling `Request` / `Tool`. Preview and the tool stay separate.
 - 🚫 Permission prompt waiting on `on_message_completed`. The prompt is later. The error text still goes out at turn end.
 - 🚫 **2026-12-04** — New GTK signal `action_block_ended`. Close is `on_action(false)`. Chunks are `stream_chunk`.
-- ℹ️ Harness shape: [`tests/data/always-on-edit-brace-poc/runs/`](../../tests/data/always-on-edit-brace-poc/runs/).
+- ℹ️ Harness shape: [`tests/data/always-on-edit-brace-poc/runs/`](../../../tests/data/always-on-edit-brace-poc/runs/).
 - ℹ️ **2026-12-04** — User: apply on close. Outside the project, reject for now. `edit_mode` off the model. Tool-call `write` deprecated. `write_file` stays for skills.
 - ℹ️ **2026-12-04** — User: do not ignore a bad action block. Store the error and send it with `reply_with_errors` when `response.done`.
 - ℹ️ **2026-12-04** — User: one `FileChange` is constructed with `ActionBlock.changes`. `FileChange.apply_changes` walks that array. The tool does not.
 - ℹ️ **2026-12-04** — User: no `switch` in that walk. Skip non SEARCH/REPLACE, handle SEARCH and continue, REPLACE stays at the loop body’s top level.
+- ✅ **2026-12-05** — User confirmed the write path works. Archived.

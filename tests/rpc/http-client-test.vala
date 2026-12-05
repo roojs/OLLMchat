@@ -58,7 +58,7 @@ namespace OLLMrpcTests
 			var loop = new GLib.MainLoop();
 			json_client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					response = json_client.call.end(res);
 				} catch (GLib.Error e) {
@@ -90,7 +90,7 @@ namespace OLLMrpcTests
 			loop = new GLib.MainLoop();
 			json_client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					response = json_client.call.end(res);
 				} catch (GLib.Error e) {
@@ -114,7 +114,7 @@ namespace OLLMrpcTests
 			loop = new GLib.MainLoop();
 			bin_client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					response = bin_client.call.end(res);
 				} catch (GLib.Error e) {
@@ -147,7 +147,7 @@ namespace OLLMrpcTests
 			loop = new GLib.MainLoop();
 			bin_client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					response = bin_client.call.end(res);
 				} catch (GLib.Error e) {
@@ -169,7 +169,7 @@ namespace OLLMrpcTests
 			loop = new GLib.MainLoop();
 			bin_client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					response = bin_client.call.end(res);
 				} catch (GLib.Error e) {
@@ -197,7 +197,7 @@ namespace OLLMrpcTests
 			loop = new GLib.MainLoop();
 			bin_client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					response = bin_client.call.end(res);
 				} catch (GLib.Error e) {

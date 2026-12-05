@@ -122,7 +122,7 @@ namespace OLLMrpcTests
 			var loop = new GLib.MainLoop();
 			unauth_client.call.begin(new OLLMrpc.Request() {
 				method = "Hello.world"
-			}, (obj, res) => {
+			}, "", (obj, res) => {
 				try {
 					unauth_client.call.end(res);
 				} catch (GLib.Error e) {
@@ -165,7 +165,7 @@ namespace OLLMrpcTests
 				if (received.size == 1) {
 					rpc_client.call.begin(new OLLMrpc.Request() {
 						method = "Hello.world"
-					}, (o, r) => {
+					}, "", (o, r) => {
 						try {
 							var resp = rpc_client.call.end(r);
 							rpc_msg = resp.msg;

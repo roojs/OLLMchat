@@ -659,8 +659,11 @@ namespace OLLMfilesd
 		 * {@link OLLMfiles.Diff.Differ}. When the oldest pending
 		 * row for ''path'' is ''added'' with an empty
 		 * ''backup_path'', the backup side is empty (stacked
-		 * edits on a new file). No stored rows: insert
-		 * one part per patch. Stored rows are indexed by
+		 * edits on a new file) while that file is still on disk.
+		 * A missing file uses the newest backup that has data
+		 * and is still unreviewed. An already-approved row stops
+		 * that walk. No stored rows: insert one part per patch.
+		 * Stored rows are indexed by
 		 * ''old_line_start'' and checked with
 		 * {@link FileDiffPart.compare}. ''3'' keeps the row.
 		 * ''1'' replaces the hunk text and clears the decision.
@@ -692,9 +695,41 @@ namespace OLLMfilesd
 			var stack_added = oldest.size > 0
 				&& oldest.get(0).change_type == "added"
 				&& oldest.get(0).backup_path == "";
-			if (!stack_added && history.backup_path != "") {
-				var backup_bytes = GLib.File.new_for_path(
-					history.backup_path).load_bytes(null);
+			var on_disk = GLib.FileUtils.test(history.path, GLib.FileTest.EXISTS);
+			var backup_path = "";
+			if (history.backup_path != "" && (!stack_added || !on_disk) &&
+				GLib.FileUtils.test(history.backup_path, GLib.FileTest.EXISTS)) {
+				var info = GLib.File.new_for_path(history.backup_path).query_info(
+					GLib.FileAttribute.STANDARD_SIZE, GLib.FileQueryInfoFlags.NONE, null);
+				if (info.get_size() > 0) {
+					backup_path = history.backup_path;
+				}
+			}
+			if (backup_path == "" && !on_disk) {
+				var earlier = new Gee.ArrayList<FileHistory>();
+				FileHistory.query(this.rpc_manager.db).select(
+					"WHERE path = '" + history.path.replace("'", "''") +
+						"' AND id < " + history.id.to_string() +
+						" AND backup_path != '' ORDER BY id DESC",
+					earlier);
+				foreach (var old in earlier) {
+					if (old.reviewed != 0) {
+						break;
+					}
+					if (!GLib.FileUtils.test(old.backup_path, GLib.FileTest.EXISTS)) {
+						continue;
+					}
+					var old_info = GLib.File.new_for_path(old.backup_path).query_info(
+						GLib.FileAttribute.STANDARD_SIZE, GLib.FileQueryInfoFlags.NONE, null);
+					if (old_info.get_size() < 1) {
+						continue;
+					}
+					backup_path = old.backup_path;
+					break;
+				}
+			}
+			if (backup_path != "") {
+				var backup_bytes = GLib.File.new_for_path(backup_path).load_bytes(null);
 				var backup_text = (string) backup_bytes.get_data();
 				if (!backup_text.validate()) {
 					backup_text = backup_text.make_valid();
@@ -1000,11 +1035,50 @@ namespace OLLMfilesd
 				});
 				return;
 			}
-			if (this.backup_path == ""
-				|| !GLib.FileUtils.test(
-					this.backup_path,
-					GLib.FileTest.EXISTS
-				)) {
+			var restore_path = this.backup_path;
+			if (restore_path != "" &&
+				GLib.FileUtils.test(restore_path, GLib.FileTest.EXISTS)) {
+				try {
+					var info = GLib.File.new_for_path(restore_path).query_info(
+						GLib.FileAttribute.STANDARD_SIZE, GLib.FileQueryInfoFlags.NONE, null);
+					if (info.get_size() < 1) {
+						restore_path = "";
+					}
+				} catch (GLib.Error e) {
+					restore_path = "";
+				}
+			}
+			if (restore_path == "" ||
+				!GLib.FileUtils.test(restore_path, GLib.FileTest.EXISTS)) {
+				restore_path = "";
+				var earlier = new Gee.ArrayList<FileHistory>();
+				FileHistory.query(manager.db).select(
+					"WHERE path = '" + this.path.replace("'", "''") +
+						"' AND id < " + this.id.to_string() +
+						" AND backup_path != '' ORDER BY id DESC",
+					earlier);
+				foreach (var old in earlier) {
+					if (old.reviewed != 0) {
+						break;
+					}
+					if (!GLib.FileUtils.test(old.backup_path, GLib.FileTest.EXISTS)) {
+						continue;
+					}
+					try {
+						var old_info = GLib.File.new_for_path(old.backup_path).query_info(
+							GLib.FileAttribute.STANDARD_SIZE,
+							GLib.FileQueryInfoFlags.NONE, null);
+						if (old_info.get_size() < 1) {
+							continue;
+						}
+					} catch (GLib.Error e) {
+						continue;
+					}
+					restore_path = old.backup_path;
+					break;
+				}
+			}
+			if (restore_path == "") {
 				request.reply(new OLLMrpc.Response() {
 					id = request.id,
 					error = new OLLMrpc.Error.INTERNAL_ERROR("backup file does not exist")
@@ -1028,7 +1102,7 @@ namespace OLLMfilesd
 				});
 				return;
 			}
-			var backup_file = GLib.File.new_for_path(this.backup_path);
+			var backup_file = GLib.File.new_for_path(restore_path);
 			var target_file = GLib.File.new_for_path(this.path);
 			var parent_dir = target_file.get_parent();
 			try {
@@ -1048,7 +1122,16 @@ namespace OLLMfilesd
 				});
 				return;
 			}
+			file.delete_id = 0;
 			file.last_modified = now.to_unix();
+			var parent_folder = manager.get_folder_at_path(
+				GLib.Path.get_dirname(file.path));
+			if (parent_folder != null) {
+				file.parent = parent_folder;
+				file.parent_id = parent_folder.id;
+				parent_folder.children.append(file);
+			}
+			manager.file_cache.set(file.path, file);
 			file.saveToDB(manager.db, null, false);
 			this.reviewed = 1;
 			var max_stmt = FileHistory.query(manager.db).selectPrepare(

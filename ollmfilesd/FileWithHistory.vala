@@ -78,6 +78,54 @@ namespace OLLMfilesd
 			if (path_conds.length == 0) {
 				return list;
 			}
+			var empties = new Gee.ArrayList<FileHistory>();
+			FileHistory.query(manager.db).select(
+				"WHERE change_type = 'deleted' AND backup_path = '' AND reviewed = 0" +
+					root_scope,
+				empties);
+			foreach (var empty in empties) {
+				var prior = new Gee.ArrayList<FileHistory>();
+				FileHistory.query(manager.db).select(
+					"WHERE filebase_id = %lld AND id < %lld ORDER BY id DESC".printf(
+						empty.filebase_id, empty.id),
+					prior);
+				var pending_data = false;
+				foreach (var old in prior) {
+					if (old.reviewed != 0) {
+						break;
+					}
+					if (old.backup_path == "" ||
+						!GLib.FileUtils.test(old.backup_path, GLib.FileTest.EXISTS)) {
+						continue;
+					}
+					var old_info = GLib.File.new_for_path(old.backup_path).query_info(
+						GLib.FileAttribute.STANDARD_SIZE, GLib.FileQueryInfoFlags.NONE, null);
+					if (old_info.get_size() < 1) {
+						continue;
+					}
+					pending_data = true;
+					break;
+				}
+				var max_ids = FileHistory.query(manager.db).fetchAllInt64(
+					FileHistory.query(manager.db).selectPrepare(
+						"SELECT MAX(id) FROM file_history"));
+				empty.reviewed = 1;
+				empty.since_id = (max_ids.size > 0 ? max_ids.get(0) : (int64) 0) + 1;
+				FileHistory.query(manager.db).updateById(empty);
+				if (pending_data) {
+					continue;
+				}
+				var bases = new Gee.ArrayList<FileBase>();
+				FileBase.query(manager.db, manager).select(
+					"WHERE id = %lld".printf(empty.filebase_id),
+					bases);
+				if (bases.size < 1) {
+					continue;
+				}
+				bases.get(0).is_need_approval = false;
+				bases.get(0).last_change_type = "";
+				bases.get(0).saveToDB(manager.db, null, false);
+			}
 			var q = """
 SELECT
 	file_history.filebase_id AS id,
