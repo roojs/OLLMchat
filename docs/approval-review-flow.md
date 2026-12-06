@@ -14,8 +14,7 @@ This covers project-file changes from the first reviewable change through the us
 
 - ℹ️ **At application startup:** Restore the saved project and file for this window. With no saved project, there is no project to fetch approvals for.
 - ℹ️ **When the user selects a project:** Load that project's own queue.
-- 🔷 **When leaving a file:** Do not carry its completed-review marker to the next file or project.
-- 💩 **Selection on project switch:** Clear the previous project's selected hunk.
+- 🔷 **When switching projects:** Close the previous project's open file. Its review state follows **4.2**, just like when leaving any file.
 
 **1.2 Activate the project and request a scan**
 
@@ -174,6 +173,7 @@ No file to reopen or review; no folder chosen  → show the top-level folder's c
   - `EditMode.Stream` writes the buffer text through `File.rpc_write`. After the first write and file registration, it emits `ProjectManager.file_writing(file)`.
   - `SourceView` listens to `file_writing`. Its open path can display the already-loaded buffer without reading the file from the server.
   - The closing marker does not write already saved text again.
+- ✔️ The [streaming regression tests](bugs/done/2026-12-05-FIXED-write-stream-waits-until-close.md) verify that fresh and previously deleted paths write and open before the closer, show later text in the same buffer, and do not write again on close.
 
 ```text
 First chunk: "one\n"
@@ -199,7 +199,7 @@ Next chunk: "two\n"
 - 💩 **Proposed staging:** Use one working copy of the actual file text per path. Apply hunks in the order emitted, then save the final text for each successful file once. Do not match or save the red review-only lines.
 - 💩 **Unsaved editor text:** Do not silently include it in a model save or overwrite it. If the editor has unsaved changes or the source changes while staged, report a conflict for that file.
 - ℹ️ **Write outside the stream:** For example, when a command writes a file, the daemon detects the disk change independently of the chat preview.
-- ℹ️ **Tracking:** [Existing-file search and replace](bugs/2026-12-05-ISSUE-write-search-replace-matching.md). New-file streaming remains as described in **2.2**.
+- ℹ️ **Tracking:** [SEARCH/REPLACE matching is fixed](bugs/done/2026-12-05-FIXED-write-search-replace-matching.md); [saving at the response boundary is open](bugs/2026-12-06-FEATURE-write-save-at-response-boundary.md). New-file streaming remains as described in **2.2**.
 
 **2.4 The daemon records the change and the client refreshes the review queue**
 
@@ -431,6 +431,7 @@ Expected while still viewing a.vala:
 
 **4.2 Leave the file**
 
+- 🔷 Only the currently open file can have a selected hunk. Closing or switching away from it clears that selection.
 - 🔷 Clear the completion marker when the user leaves the file. Do not load it at startup or show it on the next file.
 - ℹ️ Leaving a file with undecided hunks does not accept or reject them.
 
@@ -477,7 +478,7 @@ Expected: b.vala stays open with its own buffer, controls, and map
 
 - For example: “**1.4** fails: opened `README.md` with an empty queue, but the diff bar was visible.” Put new policy decisions here before using a fix to settle them.
 - Earlier decisions and conflicts:
-  - [Rescan when restoring a project at startup](bugs/2026-12-05-ISSUE-startup-project-rescan-skipped.md) and [open a new file during a live write](bugs/2026-12-05-ISSUE-write-stream-waits-until-close.md).
+  - [Rescan when restoring a project at startup](bugs/2026-12-05-ISSUE-startup-project-rescan-skipped.md).
   - [File selection and refresh](bugs/done/2026-11-16-FIXED-diff-preview-open-and-map.md) and [advance after a deletion approval](bugs/done/2026-11-14-FIXED-approve-deleted-advance.md).
   - [Stacked approval and repaint](bugs/2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
   - [Choosing a snapshot for a missing file](bugs/done/2026-12-05-CLOSED-deleted-file-approval-without-content.md).

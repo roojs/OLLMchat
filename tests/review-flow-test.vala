@@ -468,8 +468,9 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 						path_case + ": memory edit did not preserve the surrounding lines");
 				}
 
+				var prefix = "π\rseparate\u2029paragraph\n";
 				var decoys = "\toldish\n\t\tinside\n\tOld\n\t\tinside\n\told \n\t\tinside\n";
-				var source = "    before\r\n    old\r\n        inside\r\n    after\r\n\r\n" +
+				var source = prefix + "    before\r\n    old\r\n        inside\r\n    after\r\n\r\n" +
 					decoys + "\told\n\t\tinside";
 				this.bodies.set(path, source);
 				file.buffer.replace_text(source);
@@ -487,6 +488,15 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 				this.check(command_line, this.writes == 0 && file.buffer.get_text() == source &&
 					this.bodies.get(path) == source, path_case + ": a failed later hunk published changes");
 
+				if (path_case == "remote") {
+					var buffer = (GtkSource.Buffer) file.buffer;
+					var start = Gtk.TextIter();
+					buffer.get_iter_at_offset(out start, source.char_count(source.index_of("oldish")));
+					var end = start;
+					end.forward_chars("oldish".length);
+					buffer.select_range(start, end);
+					buffer.create_mark("untouched", start, true);
+				}
 				tool.capture.parser.start();
 				tool.capture.parser.add("<<write file=\"sample.txt\">>\n" +
 					"<<<<<<< SEARCH\nbefore\nold\ninside\n=======\nbefore\nnew\n\n    nested\n" +
@@ -497,10 +507,20 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 					"<</write>>\n", true);
 				tool.capture.parser.flush();
 				yield this.wait_until(() => this.writes == 1 && tool.capture.applying == 0);
-				var expected = "    before\r\n    updated  \r\n\r\n        nested\r\n\r\n" +
+				var expected = prefix + "    before\r\n    updated  \r\n\r\n        nested\r\n\r\n" +
 					decoys + "\tlast\n\t  child";
 				this.check(command_line, this.writes == 1 && this.bodies.get(path) == expected &&
 					file.buffer.get_text() == expected, path_case + ": wrong contextual replacement");
+				if (path_case == "remote") {
+					var buffer = (GtkSource.Buffer) file.buffer;
+					var start = Gtk.TextIter();
+					var end = Gtk.TextIter();
+					this.check(command_line, buffer.get_selection_bounds(out start, out end) &&
+						buffer.get_text(start, end, true) == "oldish", "Hunks cleared an unrelated selection");
+					buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+					this.check(command_line, start.get_offset() == expected.char_count(expected.index_of("oldish")),
+						"Hunks moved an unrelated mark off its text");
+				}
 
 				tool.capture.parser.start();
 				tool.capture.parser.add("<<write file=\"sample.txt\">>\n    new\n<</write>>\n", true);

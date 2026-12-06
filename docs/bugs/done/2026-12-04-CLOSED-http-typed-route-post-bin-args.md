@@ -1,6 +1,6 @@
 # POST route: URL picks the handler, body is the standard arguments
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
@@ -33,9 +33,9 @@ None.
 
 ## Codebase observed behavior
 
-- [`libocrpc/Transport/HttpServer.vala`](../../libocrpc/Transport/HttpServer.vala) `on_route` matches the URL, then builds arguments only as a path id, a JSON object, or both.
-- [`libocrpc/Request.vala`](../../libocrpc/Request.vala) already knows how to read and write the standard binary argument list.
-- [`libocrpc/Transport/HttpClient.vala`](../../libocrpc/Transport/HttpClient.vala) `call` always POSTs a whole `Request` to `rpc_path` (`/rpc`) and sends the session headers. It has no call that takes a route path and an argument list.
+- [`libocrpc/Transport/HttpServer.vala`](../../../libocrpc/Transport/HttpServer.vala) `on_route` matches the URL, then builds arguments only as a path id, a JSON object, or both.
+- [`libocrpc/Request.vala`](../../../libocrpc/Request.vala) already knows how to read and write the standard binary argument list.
+- [`libocrpc/Transport/HttpClient.vala`](../../../libocrpc/Transport/HttpClient.vala) `call` always POSTs a whole `Request` to `rpc_path` (`/rpc`) and sends the session headers. It has no call that takes a route path and an argument list.
 
 ## Debugging
 
@@ -49,13 +49,13 @@ None.
 
 ## Proposed fix
 
-Two edits. The URL match in `on_route` stays. A `POST` whose `Content-Type` is `application/octet-stream` fills `request.args` from the body. The body bytes are the same bytes [`Request.bin_write_prop`](../../libocrpc/Request.vala) writes for `args` after the property name: array type byte, count, then each value. The read is the same steps as the `args` case in [`Request.bin_read_prop`](../../libocrpc/Request.vala): count, then [`StreamValue.read`](../../libocrpc/Bin/StreamValue.vala) for each value, appended to `request.args`. The path id is not added to that list. A JSON body still uses the path it uses today.
+Two edits. The URL match in `on_route` stays. A `POST` whose `Content-Type` is `application/octet-stream` fills `request.args` from the body. The body bytes are the same bytes [`Request.bin_write_prop`](../../../libocrpc/Request.vala) writes for `args` after the property name: array type byte, count, then each value. The read is the same steps as the `args` case in [`Request.bin_read_prop`](../../../libocrpc/Request.vala): count, then [`StreamValue.read`](../../../libocrpc/Bin/StreamValue.vala) for each value, appended to `request.args`. The path id is not added to that list. A JSON body still uses the path it uses today.
 
 ### ✔️ Phase 1 — Read the POST body as standard arguments
 
 **Why:** The handler is already chosen by the URL. The body is not yet the argument list.
 
-**Where:** [`libocrpc/Transport/HttpServer.vala`](../../libocrpc/Transport/HttpServer.vala) `on_route`, from `var have_body` through the `s` / `o` / `so` assignment.
+**Where:** [`libocrpc/Transport/HttpServer.vala`](../../../libocrpc/Transport/HttpServer.vala) `on_route`, from `var have_body` through the `s` / `o` / `so` assignment.
 
 #### Remove
 
@@ -250,11 +250,11 @@ Two edits. The URL match in `on_route` stays. A `POST` whose `Content-Type` is `
 
 ### ✔️ Phase 2 — Test
 
-The route, the handler, and a Soup POST are in [`tests/rpc/http-routes-test.vala`](../../tests/rpc/http-routes-test.vala). Phase 3 replaces that Soup POST with `HttpClient.call`.
+The route, the handler, and a Soup POST are in [`tests/rpc/http-routes-test.vala`](../../../tests/rpc/http-routes-test.vala). Phase 3 replaces that Soup POST with `HttpClient.call`.
 
 **Why:** One POST must show the handler received the arguments from the body.
 
-**Where:** [`tests/rpc/http-routes-test.vala`](../../tests/rpc/http-routes-test.vala)
+**Where:** [`tests/rpc/http-routes-test.vala`](../../../tests/rpc/http-routes-test.vala)
 
 #### Add
 
@@ -325,7 +325,7 @@ In `run_rpc_test`, after the get-after-delete check and before `http.stop()`. Th
 
 **Why:** Arguments already travel on a `Request` via `OLLMrpc.args`. `call` should send that `Request`. A path says the URL is a typed route and the body is `request.args` only.
 
-**Where:** [`libocrpc/Transport/HttpClient.vala`](../../libocrpc/Transport/HttpClient.vala) `call`.
+**Where:** [`libocrpc/Transport/HttpClient.vala`](../../../libocrpc/Transport/HttpClient.vala) `call`.
 
 Same method. `path` defaults to `""`, so every existing `call(request)` stays a `POST` to `/rpc`.
 
@@ -389,7 +389,7 @@ Session headers stay on the `/rpc` call only.
 
 #### Add
 
-Before `if (this.bin_body)`, when `path` is set: write `request.args` the same way [`Request.bin_write_prop`](../../libocrpc/Request.vala) writes `args` after the property name, send `application/octet-stream`, and skip the full-request body below.
+Before `if (this.bin_body)`, when `path` is set: write `request.args` the same way [`Request.bin_write_prop`](../../../libocrpc/Request.vala) writes `args` after the property name, send `application/octet-stream`, and skip the full-request body below.
 
 ```vala
 			if (path != "") {
@@ -428,7 +428,7 @@ Response decode. A route reply is JSON. `/rpc` still follows `bin_body`.
 
 #### Remove
 
-In [`tests/rpc/http-routes-test.vala`](../../tests/rpc/http-routes-test.vala) `run_rpc_test`, the hand-built page POST.
+In [`tests/rpc/http-routes-test.vala`](../../../tests/rpc/http-routes-test.vala) `run_rpc_test`, the hand-built page POST.
 
 ```vala
 			var mem = new GLib.MemoryOutputStream.resizable();
@@ -502,8 +502,9 @@ Same place. `call` takes the `Request`. The path is the route.
 
 ## LLM
 
+- ✅ Closed at the user's request. The HTTP routes regression still passes.
 - ✔️ Phase 3 is in `HttpClient.call` and the routes test calls it with `OLLMrpc.args("ii", 3, 10)`.
 - ✔️ `./build/tests/test-rpc-http-routes` exited 0 after the permission fix.
 
 - ℹ️ Earlier drafts of this file added a path-plus-tail codec, signature splitting, and open questions. That is not the request.
-- ℹ️ Finch plan that assumed the old shape: [`finchsync/docs/plans/7.4-http-post-bin-args.md`](../../../finchsync/docs/plans/7.4-http-post-bin-args.md).
+- ℹ️ Finch plan that assumed the old shape: [`finchsync/docs/plans/7.4-http-post-bin-args.md`](../../../../finchsync/docs/plans/7.4-http-post-bin-args.md).

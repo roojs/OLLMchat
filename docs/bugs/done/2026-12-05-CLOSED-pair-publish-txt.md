@@ -1,6 +1,6 @@
 # Pair publish cannot add TXT fields besides id
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -31,7 +31,7 @@ None.
 
 ### Codebase observed behavior
 
-- [`libocrpc/Transport/PairPublish.vala`](../../libocrpc/Transport/PairPublish.vala) `commit` freezes the service and sets one key.
+- [`libocrpc/Transport/PairPublish.vala`](../../../libocrpc/Transport/PairPublish.vala) `commit` freezes the service and sets one key.
 
 ```vala
 this.record.freeze();
@@ -39,8 +39,8 @@ this.record.set("id", this.server_id);
 ```
 
 - `record` is private. A caller cannot call `set` itself.
-- [`libocrpc/android/PairPublish.vala`](../../libocrpc/android/PairPublish.vala) matches the desktop properties that exist today. `start` returns false.
-- [`libocrpc/meson.build`](../../libocrpc/meson.build) builds that stub on both Android and Windows.
+- [`libocrpc/android/PairPublish.vala`](../../../libocrpc/android/PairPublish.vala) matches the desktop properties that exist today. `start` returns false.
+- [`libocrpc/meson.build`](../../../libocrpc/meson.build) builds that stub on both Android and Windows.
 
 ### Debugging
 
@@ -58,7 +58,7 @@ None.
 - `commit` skips all casings of the reserved `id` key before writing the server id.
 - An empty map leaves the record as it is today.
 
-#### Add — [`libocrpc/Transport/PairPublish.vala`](../../libocrpc/Transport/PairPublish.vala), directly after `min_port`
+#### Add — [`libocrpc/Transport/PairPublish.vala`](../../../libocrpc/Transport/PairPublish.vala), directly after `min_port`
 
 ```vala
 		/**
@@ -92,7 +92,7 @@ None.
 				this.record.set("id", this.server_id);
 ```
 
-#### Add — [`libocrpc/android/PairPublish.vala`](../../libocrpc/android/PairPublish.vala), directly after `min_port`
+#### Add — [`libocrpc/android/PairPublish.vala`](../../../libocrpc/android/PairPublish.vala), directly after `min_port`
 
 ```vala
 		/**
@@ -105,6 +105,7 @@ None.
 
 ### LLM
 
+- ✅ Closed at the user's request. The pairing-flow regression still passes.
 - ℹ️ Argus registration wants a TXT key `is-bulk` whose value is `1` or `0`. That key stays in the Argus report. This report does not name it on `PairPublish`.
 - ℹ️ Argus report: `argusrm` `docs/bugs/2026-12-05-ISSUE-registration-protocol.md` phase 2. After this map exists, that phase calls `txt.set` before `start`.
 - ℹ️ Linux is the publisher. Windows uses the same non-publishing stub as Android.

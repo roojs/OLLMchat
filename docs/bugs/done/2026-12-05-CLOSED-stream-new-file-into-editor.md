@@ -357,4 +357,4 @@ In the `SourceView` constructor, after the `notification` connect. The same obje
 - ℹ️ **2026-12-05** — User asked to make `push_stream` async and fire it from the sync callers, instead of `begin` callbacks inside it.
 - ℹ️ The editor opens from local `file_writing` after the `rpc_write` reply. The server's `event.project.invalidate_cache` still refreshes the review list on its own.
 - ✔️ **2026-12-05** — Applied Phase 1 and Phase 2. `liboctools` does not depend on GtkSource. `rpc_write` gets the snap string. A buffer `text` property is set only when that property exists.
-- ℹ️ Archived at the user’s request to preserve the applied proposal. The [remaining streaming issue](../2026-12-05-ISSUE-write-stream-waits-until-close.md) is open separately; archiving does not verify the streaming behavior.
+- ℹ️ Archived at the user’s request to preserve the applied proposal. The [streaming follow-up](2026-12-05-FIXED-write-stream-waits-until-close.md) records the verified fix for late writes and editor opens.

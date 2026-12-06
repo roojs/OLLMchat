@@ -24,8 +24,8 @@ None.
 
 - Binary: `build/examples/oc-markdown-test` ([`DummyRenderer`](../../libocmarkdown/DummyRenderer.vala) trace).
 - **2026-12-01:** `printf '…' | build/examples/oc-markdown-test /dev/stdin` (same as `add` + `flush` on full buffer).
-- **Regression (automated):** `meson test -C build test-markdown-parser` — **test 9** only ([`repro-action-write-block.md`](../../tests/markdown/repro-action-write-block.md)).
-- **Test 10** (`<<<` false hold) — **not** in the suite yet.
+- **Regression (automated):** `meson test -C build test-markdown-parser` covers the valid block, randomized chunking, and slipped closer and opener forms.
+- **False-marker coverage:** Current test 10 checks that randomized chunking does not abort. It is not a trace assertion that `<<<` stays action body text.
 
 ## Current behavior — probe results
 
@@ -288,6 +288,8 @@ END: <p>
 - **Opener / closer** — [`BlockMap.peek`](../../libocmarkdown/BlockMap.vala) and [`peek_action_end`](../../libocmarkdown/BlockMap.vala): whole-line `<<…>>` checked on the **raw** `line` slice (`has_prefix("<<")` / `has_suffix(">>")`); no `line.strip()` or payload `.strip()`. Leading space on the line → not an action tag line (eat may still see `<<` after indent, then validation returns 0).
 - **EOS close** — [`Parser.add`](../../libocmarkdown/Parser.vala) `is_end_of_chunks` + open `ACTION_BLOCK`: set **`has_error`**, `do_block(false)`, clear parser/blockmap fields (same steps as [`handle_action_result`](../../libocmarkdown/BlockMap.vala) on a matching closer).
 - **Valid closer** — `handle_action_result` when `peek_action_end` matches; `has_error` stays false; no `error=` on end trace.
+- **Existing-file edits** — [`Stream.on_action`](../../liboctools/EditMode/Stream.vala) rejects `has_error` after the existence check resolves. If the parser reaches EOS while the check is still pending, it marks the stream closed before reaching that guard.
+  - When the pending check then finds an existing file, its callback calls [`Tool.apply_action`](../../liboctools/EditMode/Tool.vala) without rechecking `has_error`.
 
 ## Debugging
 
@@ -303,11 +305,15 @@ None.
 
 **Done (2026-12-01)** — EOS tidy + `has_error` on [`ActionBlock`](../../libocmarkdown/ActionBlock.vala); wrong-tag lines stay body (C/C′).
 
-**Still open** — fixtures in `tests/markdown/` + **test 10**; downstream (Stream/GTK) deciding whether to reject on `block.has_error`.
+**Still open**
+
+- Assert the remaining invalid-case traces in the automated suite, including false markers.
+- Verify the existing-file reject path both before and after the daemon's existence reply. An EOS error must not be treated as a valid close just because the reply was still pending.
 
 ## LLM
 
 - ℹ️ **2026-12-01** — Split from [`done/2026-12-01-CLOSED-action-block-key-value-attributes.md`](done/2026-12-01-CLOSED-action-block-key-value-attributes.md).
 - 🔷 **2026-12-01** — User asked per-scenario samples + DummyRenderer traces; replaced summary table.
 - ✔️ **2026-12-01** — **B′/C′:** assert kept; `check_line` partial-line return matches fenced/`check_action_newline` (emit tail, do not advance `chunk_pos`); EOS `has_error`.
-- 🔷 Capture may read `ActionBlock.has_error` on `on_action(false)`; not wired in product yet.
+- ✔️ **2026-12-06** — Markdown suite passed. Direct trace probes confirmed that a mismatched closer stays body text and ends with `error=1`, and that `<<<` stays body text.
+- ℹ️ **2026-12-06** — The pending existence-check gap is from code inspection. It has not been reproduced end to end.

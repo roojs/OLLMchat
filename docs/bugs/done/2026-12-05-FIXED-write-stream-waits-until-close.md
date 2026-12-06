@@ -1,6 +1,6 @@
 # `<<write>>` writes the file only after streaming ends
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -28,14 +28,14 @@ None.
   - The client made one write request after the assistant stream had ended.
   - The editor opened the completed file. It showed no intermediate text.
 
-### Codebase observed behavior
+### Codebase observed behavior before the fix
 
-- [`Stream.on_action`](../../liboctools/EditMode/Stream.vala) checks `fetch_file` at the opener. Any returned file puts the block on the close-time `apply_action` path.
-- [`Folder.fetch_file`](../../libocfiles/Folder.vala) checks the client cache and daemon index, not disk existence.
-  - Daemon [`File.fetch`](../../ollmfilesd/File.vala) can return a pending-approval row even when the path is no longer in the project tree.
-  - Client [`File.exists`](../../libocfiles/File.vala) is the separate daemon disk probe.
-- [`Stream.push_stream`](../../liboctools/EditMode/Stream.vala) only registers the file and emits `file_writing` once the writer has caught up with `held`. An uninterrupted body can delay the signal even when a write has already succeeded.
-- [`SourceView`](../../liboccoder/SourceView.vala) can open a newly pending file after a review-list refresh. Opening after the write does not establish that it received `file_writing`.
+- [`Stream.on_action`](../../../liboctools/EditMode/Stream.vala) checks `fetch_file` at the opener. Any returned file puts the block on the close-time `apply_action` path.
+- [`Folder.fetch_file`](../../../libocfiles/Folder.vala) checks the client cache and daemon index, not disk existence.
+  - Daemon [`File.fetch`](../../../ollmfilesd/File.vala) can return a pending-approval row even when the path is no longer in the project tree.
+  - Client [`File.exists`](../../../libocfiles/File.vala) is the separate daemon disk probe.
+- [`Stream.push_stream`](../../../liboctools/EditMode/Stream.vala) only registers the file and emits `file_writing` once the writer has caught up with `held`. An uninterrupted body can delay the signal even when a write has already succeeded.
+- [`SourceView`](../../../liboccoder/SourceView.vala) can open a newly pending file after a review-list refresh. Opening after the write does not establish that it received `file_writing`.
 
 ### Debugging
 
@@ -60,10 +60,10 @@ None.
 
 ### ✔️ Phase 1 — Replay a write stream in the existing editor test
 
-- Extend [`test-review-flow`](../../tests/review-flow-test.vala) with a separate `write_stream` scenario. Keep the existing diff and review checks.
+- Extend [`test-review-flow`](../../../tests/review-flow-test.vala) with a separate `write_stream` scenario. Keep the existing diff and review checks.
   - Use `wait_until` for bounded waits on RPC and editor events. Register each path case separately so the first failure does not hide the others.
   - It already runs a real `SourceView` and a stub file server over a private socket. That lets the test assert both the RPC order and what the user sees, which a dummy buffer alone cannot do.
-  - Link the existing test target against `octools_vapi_dep` in [`tests/meson.build`](../../tests/meson.build).
+  - Link the existing test target against `octools_vapi_dep` in [`tests/meson.build`](../../../tests/meson.build).
   - Construct the real `EditMode.Stream.with_tool` and feed its parser separate `add` calls for the opener, first body chunk, later body chunk, and closer. Do not call `on_action` or `on_action_body` directly.
   - Use a temporary project directory and have the stub persist the exact `File.rpc_write` payload there before acknowledging. Stub `File.fetch` and `File.exists` independently, and let `File.register` return the file row after the first write. No model or live daemon is needed.
 - Script the ordering with RPC checkpoints:
@@ -89,7 +89,7 @@ None.
 #### `Stream.on_action` — Check disk existence at the opener
 
 - Why: an absent file can still have an index row. Only a path reported missing by the daemon enters the live-write branch.
-- Where: remove the private `path` field and its reset in [`Stream.vala`](../../liboctools/EditMode/Stream.vala). The per-block `File` now identifies the pending probe, even if a later block uses the same path.
+- Where: remove the private `path` field and its reset in [`Stream.vala`](../../../liboctools/EditMode/Stream.vala). The per-block `File` now identifies the pending probe, even if a later block uses the same path.
 
 ##### Remove
 
@@ -287,10 +287,12 @@ meson test -C build/write-stream-probe/build --no-rebuild --repeat 3 \
 
 ### LLM
 
-- ℹ️ The [original feature and applied proposal](done/2026-12-05-CLOSED-stream-new-file-into-editor.md) are archived separately.
+- ✅ The user confirmed this report could move to done once the fix was verified.
+- ✔️ All five current write-stream regression cases passed, including fresh and previously deleted paths that write and open before the closer, and an existing path that still writes once on close.
+- ℹ️ The [original feature and applied proposal](2026-12-05-CLOSED-stream-new-file-into-editor.md) are archived separately.
 - ℹ️ The late write and `All changes were applied.` reply identify the close-time `apply_action` path in the reported run. The separate `file_writing` delay does not explain the lack of earlier writes in that run.
-- ℹ️ `sample.txt` is the path from the [earlier deletion report](done/2026-12-05-CLOSED-deleted-file-shown-empty.md). Its disk state at the opener is unverified.
-- ℹ️ The [single-`>` opener fix](done/2026-12-05-CLOSED-write-opener-single-angle.md) passed parser regression tests. Those tests do not check when disk writes or editor opens happen.
+- ℹ️ `sample.txt` is the path from the [earlier deletion report](2026-12-05-CLOSED-deleted-file-shown-empty.md). Its disk state at the opener is unverified.
+- ℹ️ The [single-`>` opener fix](2026-12-05-CLOSED-write-opener-single-angle.md) passed parser regression tests. Those tests do not check when disk writes or editor opens happen.
 - ℹ️ The 13:42 retry ended with `Unexpected error: Exception has been thrown` before saving any assistant output. It did not exercise this path.
 - ✔️ The simulated fresh-path stream wrote before the closer, but the editor opened after the second write.
 - ✔️ The simulated deleted path returned an index row and made no write before the closer.

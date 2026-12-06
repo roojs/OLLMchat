@@ -85,6 +85,17 @@ namespace OLLMfiles
 		 * @param contents exact text to place in the buffer
 		 */
 		public abstract void replace_text(string contents);
+
+		/**
+		 * Apply validated ranges to a buffer containing plain source text.
+		 *
+		 * Each range uses 1-based, end-exclusive LF line numbers in
+		 * the source after the preceding edits.
+		 *
+		 * @param edits replacements in application order
+		 * @param contents validated final text for the headless buffer
+		 */
+		public abstract void apply_ranges(Gee.List<FileChange> edits, string contents);
 		
 		/**
 		 * Get text from buffer, optionally limited to a line range.

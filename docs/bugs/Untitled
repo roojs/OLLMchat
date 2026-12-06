@@ -1,0 +1,2 @@
+  - Use the shared `MonitorAsset` row directly. Its `use_default` and `edit_visible` properties are for the dialog only.
+  - `MonitorAsset.bin_write_prop` leaves those two properties out of the RPC payload.

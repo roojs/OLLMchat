@@ -114,6 +114,40 @@ namespace OLLMcoder
 			this.detection_done = false;
 			this.detect_indentation();
 		}
+
+		/**
+		 * Apply the exact range edits as one GTK user action.
+		 *
+		 * @param edits replacements in application order
+		 * @param contents validated final text used by headless buffers
+		 */
+		public void apply_ranges(Gee.List<OLLMfiles.FileChange> edits, string contents)
+		{
+			if (edits.size == 0) {
+				return;
+			}
+			this.begin_user_action();
+			foreach (var edit in edits) {
+				var end = Gtk.TextIter();
+				this.get_start_iter(out end);
+				var start = end;
+				var lf = Gtk.TextIter();
+				var after_lf = Gtk.TextIter();
+				for (var line = 1; line < edit.end; line++) {
+					if (line == edit.start) {
+						start = end;
+					}
+					if (!end.forward_search("\n", Gtk.TextSearchFlags.TEXT_ONLY, out lf, out after_lf, null)) {
+						this.get_end_iter(out end);
+						break;
+					}
+					end = after_lf;
+				}
+				this.delete(ref start, ref end);
+				this.insert(ref start, edit.replacement, -1);
+			}
+			this.end_user_action();
+		}
 		
 		/**
 		 * Get text from buffer, optionally limited to a line range.

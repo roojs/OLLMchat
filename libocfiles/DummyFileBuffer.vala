@@ -72,6 +72,17 @@ namespace OLLMfiles
 			this.lines = contents.split("\n");
 			this.is_loaded = true;
 		}
+
+		/**
+		 * Publish the validated result to the headless buffer.
+		 *
+		 * @param edits replacements already applied to the working copy
+		 * @param contents validated final text
+		 */
+		public void apply_ranges(Gee.List<FileChange> edits, string contents)
+		{
+			this.replace_text(contents);
+		}
 		
 		/**
 		 * Get text from buffer, optionally limited to a line range.

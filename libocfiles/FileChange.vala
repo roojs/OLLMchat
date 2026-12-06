@@ -353,22 +353,12 @@ namespace OLLMfiles
 			this.completed = true;
 		}
 
-		private string hunk_text(GLib.Regex leading_indent, string line)
-		{
-			var text = line.has_suffix("\r") ? line.substring(0, line.length - 1) : line;
-			if (text == "") {
-				return "";
-			}
-			var pieces = leading_indent.split(text);
-			return pieces[pieces.length - 1];
-		}
-
-		private string hunk_indent(GLib.Regex leading_indent, string[] lines)
+		private string hunk_indent(GLib.Regex hunk_trim, string[] lines)
 		{
 			var min_width = int.MAX;
 			var indent = "";
 			foreach (var line in lines) {
-				var text = this.hunk_text(leading_indent, line);
+				var text = string.joinv("", hunk_trim.split(line));
 				if (text == "") {
 					continue;
 				}
@@ -414,7 +404,8 @@ namespace OLLMfiles
 				}
 			}
 			var contents = this.file.buffer.get_text();
-			var leading_indent = /^[ \t]+/;
+			var edits = new Gee.ArrayList<FileChange>();
+			var hunk_trim = /^[ \t]+|\r\z/;
 			var search_body = "";
 			var have_search = false;
 			foreach (var row in this.parts) {
@@ -439,7 +430,7 @@ namespace OLLMfiles
 				}
 				var nonblank = false;
 				for (var i = 0; i < wanted.length; i++) {
-					wanted[i] = this.hunk_text(leading_indent, wanted[i]);
+					wanted[i] = string.joinv("", hunk_trim.split(wanted[i]));
 					nonblank = nonblank || wanted[i] != "";
 				}
 				if (!nonblank) {
@@ -459,7 +450,7 @@ namespace OLLMfiles
 				for (var first = 0; first + wanted.length <= line_count; first++) {
 					var same = true;
 					for (var i = 0; i < wanted.length; i++) {
-						if (this.hunk_text(leading_indent, lines[first + i]) != wanted[i]) {
+						if (string.joinv("", hunk_trim.split(lines[first + i])) != wanted[i]) {
 							same = false;
 							break;
 						}
@@ -496,11 +487,11 @@ namespace OLLMfiles
 				if (row.body.has_suffix("\n")) {
 					replacement_lines = replacement_lines[0:replacement_lines.length - 1];
 				}
-				var base_indent = this.hunk_indent(leading_indent, matched);
-				var dedent = this.hunk_indent(leading_indent, replacement_lines).length;
+				var base_indent = this.hunk_indent(hunk_trim, matched);
+				var dedent = this.hunk_indent(hunk_trim, replacement_lines).length;
 				for (var i = 0; i < replacement_lines.length; i++) {
 					var line = replacement_lines[i];
-					if (this.hunk_text(leading_indent, line) == "") {
+					if (string.joinv("", hunk_trim.split(line)) == "") {
 						replacement_lines[i] = "";
 						continue;
 					}
@@ -511,6 +502,13 @@ namespace OLLMfiles
 				this.end = after + 1;
 				this.replacement = string.joinv(newline, replacement_lines) +
 					(terminated && replacement_lines.length > 0 ? newline : "");
+				if (contents.substring(match_offset, end_offset - match_offset) != this.replacement) {
+					edits.add(new FileChange(this.file) {
+						start = this.start,
+						end = this.end,
+						replacement = this.replacement
+					});
+				}
 				contents = contents.substring(0, match_offset) + this.replacement +
 					contents.substring(end_offset);
 			}
@@ -520,7 +518,7 @@ namespace OLLMfiles
 				this.completed = true;
 				return;
 			}
-			this.file.buffer.replace_text(contents);
+			this.file.buffer.apply_ranges(edits, contents);
 			this.result = "applied";
 			this.completed = true;
 		}

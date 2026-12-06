@@ -1,5 +1,5 @@
 # Chat hides the original request error
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -23,8 +23,8 @@ None.
 
 ### Codebase observed behavior
 
-- [`liboccoder/AgentPi/Agent.vala`](../../liboccoder/AgentPi/Agent.vala) and [`libollmchat/Chatter/Agent.vala`](../../libollmchat/Chatter/Agent.vala) store the original error with `set_exception(e)` and then expose Gee's generic `FutureError.EXCEPTION` to the caller.
-- [`libollmchatgtk/ChatWidget.vala`](../../libollmchatgtk/ChatWidget.vala) already has separate handling for timeout, connection failures, cancellation, and request errors.
+- [`liboccoder/AgentPi/Agent.vala`](../../../liboccoder/AgentPi/Agent.vala) and [`libollmchat/Chatter/Agent.vala`](../../../libollmchat/Chatter/Agent.vala) store the original error with `set_exception(e)` and then expose Gee's generic `FutureError.EXCEPTION` to the caller.
+- [`libollmchatgtk/ChatWidget.vala`](../../../libollmchatgtk/ChatWidget.vala) already has separate handling for timeout, connection failures, cancellation, and request errors.
 
 ### Debugging
 
@@ -67,6 +67,7 @@ None.
 
 ### LLM
 
+- ✅ Closed at the user's request. The applied fix formats the error received by the chat UI; it does not change propagation through the queue.
 - ℹ️ The saved session shows the generic error. Independent authenticated requests to the same model reproduced the remote stall.
 - ℹ️ The remote stall and timeout duration are outside the scope of this error-reporting change.
 - ℹ️ The earlier error propagation and retry text changes are superseded by a generic formatting change.
