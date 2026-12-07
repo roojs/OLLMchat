@@ -211,7 +211,7 @@ After `replace_text`, add the headless implementation of the same interface.
 
 ### LLM
 
-- ℹ️ Related: [approval/review flow §2.3–2.4](../approval-review-flow.md#2-agent-editing-flow) and [incremental review repaint constraints](2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
+- ℹ️ Related: [approval/review flow §2.3–2.4](../specifications/file-02-agent-editing-flow.md#23-existing-files-and-edits-outside-the-stream) and [incremental review repaint constraints](2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
 - ℹ️ The previous [matching fix](done/2026-12-05-FIXED-write-search-replace-matching.md) moved validation to a working copy to prevent partial edits. This report keeps that guarantee and addresses the way successful edits reach the editor.
 - ✔️ Phase 1 applied as approved. No changes were made to the review repaint, save timing, or notification flow.
 - ℹ️ The new GTK regression reproduced the selection loss before the fix. It covers the Write tool and a GtkSource file buffer, not the open `SourceView` review repaint.

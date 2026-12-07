@@ -2,30 +2,7 @@
 
 Canonical Vala style and patterns for this project and related codebases. Written for **AI agents** — **mandatory** for agents implementing or changing Vala code. Human contributors may treat this as a helpful guide. Also see **`docs/build-rules.md`** and **`docs/code-documentation.md`**.
 
----
-
-## FORBIDDEN without explicit user or plan approval
-
-**AI agents:** The items below are **not** “nice to have” rules — they are **hard stops**. Users have had to repeat these many times. **Do not add them** because the change “seems cleaner”, “might be reused”, or “matches a pattern you know”.
-
-| Forbidden without approval | Instead |
-|----------------------------|---------|
-| **New methods** — `private`, `protected`, `internal`, or `public`; including `ensure_*`, `handle_*`, `build_*`, `merge_*`, wrappers, and “helpers” | Inline a few lines in the **existing** method the task already touches |
-| **New named constants** — `private const`, `public const`, `#define`-style magic names | Use the literal at the use site, or an existing constant already in the file |
-| **New fields** whose only job is to support a helper, throttle debug, or hold one-off refactor state | Use locals already in scope; extend an existing field only if the user or plan asks |
-| **Step-by-step JSON** — `Json.Parser`, `get_object()`, `get_array_member()`, `get_string_member()`, `get_object_element()`, or the same walk on `Json.Object` / `Json.Array` | `Json.Serializable` via `Json.gobject_from_data` or `Json.gobject_deserialize`. See `json-member-walking` |
-
-**Approval means:** the **user said so in chat**, or a **written plan** names the method/constant/field. Inferring approval from the task shape (“this needs waiting logic”) is **not** approval to extract a helper.
-
-**Self-check before every commit:** `git diff` — did you add any `^\s+(private\|public\|protected\|internal).*\(` **new** method, or `const` line, that the user/plan did not name? If yes, **inline or revert** unless you already got explicit approval.
-
----
-
-**AI agents:** Do **not** read this whole file blindly. Use
-**`.cursor/rules/vala-coding-standards-router.mdc`** (and
-**`docs/coding-standards-router.md`**) — answer the scenario checklist,
-then read **every section it maps you to** (grep `section: <slug>` in this
-file and read each block in full). Partial compliance is a violation.
+**AI agents:** Do **not** read this whole file blindly. Use **`.cursor/rules/vala-coding-standards-router.mdc`** (and **`docs/coding-standards-router.md`**) — answer the scenario checklist, then read **every section it maps you to** (grep `section: <slug>` in this file and read each block in full). Partial compliance is a violation.
 
 **Plans:** This file is **code standards only**. Plan structure, code-proposal fences, implementation workflow, and the **checklist for verifying plans** are in **`docs/guide-to-writing-plans.md`**.
 
@@ -102,17 +79,11 @@ Reserve single-line `/** ... */` only for trivial, self-explanatory cases where 
 
 ## String Interpolation <!-- section: string-interpolation -->
 
-**IMPORTANT:** Do NOT use `@"` string interpolation for ordinary one-line messages
-unless explicitly asked. Use normal string concatenation with `+` instead.
+**IMPORTANT:** Do NOT use `@"` string interpolation for ordinary one-line messages unless explicitly asked. Use normal string concatenation with `+` instead.
 
-**CRITICAL — multi-line prose / prompts / help:** Do **not** assemble a
-multi-line block by chaining `"…\n" + "…\n" + …` literal fragments. That pattern
-is forbidden for usage text, system-prompt sections, error blurbs, and similar
-prose. Use `@"""` … `"""` (triple-quoted interpolation) instead; embed dynamics
-with `$(…)`.
+**CRITICAL — multi-line prose / prompts / help:** Do **not** assemble a multi-line block by chaining `"…\n" + "…\n" + …` literal fragments. That pattern is forbidden for usage text, system-prompt sections, error blurbs, and similar prose. Use `@"""` … `"""` (triple-quoted interpolation) instead; embed dynamics with `$(…)`.
 
-**Exception (when `@"""` is required, not optional):** Multi-line strings for
-usage/help text, system or tool prompt sections, error messages, or documentation.
+**Exception (when `@"""` is required, not optional):** Multi-line strings for usage/help text, system or tool prompt sections, error messages, or documentation.
 
 **Bad (one-line `@"`):**
 ```vala
@@ -149,8 +120,9 @@ $(string.joinv("\n", blocks))
 
 ## Null coalescing (`??`) <!-- section: null-coalescing -->
 
-**IMPORTANT:** Do **not** use Vala's `??` null-coalescing operator. Use a
-ternary for simple default assignments.
+**IMPORTANT:** Do **not** use Vala's `??` null-coalescing operator. Use a ternary for simple default assignments.
+
+Null handling is a common source of bugs: `??` is easy to miss, while an explicit null check lets reviewers see the fallback and decide whether it is appropriate.
 
 **Bad:**
 ```vala
@@ -178,38 +150,33 @@ response_text = response != null
 
 ## Temporary Variables <!-- section: temporary-variables -->
 
-**CRITICAL — `var` on locals:** Always use **`var`** for local variables and
-`for` / `foreach` loop variables. **Never** write an explicit primitive or
-reference type on a local declaration.
+**`var` is mandatory** for ordinary local declarations and `for` / `foreach` loop variables, except as noted below.
 
-**Forbidden on locals (non-exhaustive):** `string name = …`, `int count = …`,
-`bool active = …`, `uint n = …`, `int64 x = …`, and the same for any other
-built-in type used as a local initializer or declaration without assignment.
+- **Required type:** If the initializer would otherwise need a cast just to make `var` infer the required type, declare the type directly: `int64 offset = 0;`, not `var offset = (int64) 0;`.
+- **`out` locals:** Declare a local that receives an `out` value with the type required by the callee. Leave it uninitialized if the call supplies its first value.
+- **Growable string arrays:** Use `string[] name = {}` (see ArrayList for Strings). Do **not** extend this exception to other array types without user approval.
 
-**Allowed explicit types:** method parameters, class/struct fields, properties,
-`out` parameters in method signatures, and the **one** exception below.
+**Related declarations:** Group short, related locals of the same type with commas. Use `var` when the initializers infer the desired type, or a shared explicit type when an exception applies.
 
-**Exception — growable string arrays only:** `string[] name = {}` (see
-ArrayList for Strings). Do **not** extend this exception to other array types
-without user approval.
+**Self-check before finishing Vala edits:** Search changed files for `^\s+(string|int|bool|uint|int64|float|double)\s+\w+\s*[=;,]` and review explicit local types against the exceptions above. Parameters and fields are excluded.
 
-**Self-check before finishing Vala edits:** search changed files for
-`^\s+(string|int|bool|uint|int64|float|double)\s+\w+\s*[=;]` inside method
-bodies. Every match on a **local** must be fixed or justified in the diff
-comment; parameters and fields are excluded.
-
-**Bad (explicit type on local — forbidden):**
+**Bad (unnecessary explicit types and a cast just to use `var`):**
 ```vala
 string elevation_password = "";
 int exit_status = 0;
 bool need_perm = this.build_perm_question();
+var offset = (int64) 0;
 ```
 
-**Good (`var` on locals; `string[]` exception only):**
+**Good:**
 ```vala
 var elevation_password = "";
 var exit_status = 0;
 var need_perm = this.build_perm_question();
+var old_i = 1, new_i = 1;
+int64 offset = 0;
+int width, height;
+this.measure(out width, out height);
 string[] lines = {};
 ```
 
@@ -358,13 +325,7 @@ namespace MyNamespace
 }
 ```
 
-**CRITICAL — method and constructor definitions:** When the **parameter
-list is genuinely long** (rough guide: past ~100 characters, same as
-code wrapping), put **each parameter on its own line**. Keep `(` on the
-name line. After the last parameter, put `)` and `{` together on their
-**own line**. A **short** signature stays on **one line** with `{` on the
-following line — two or three short parameters is not a reason to wrap.
-This is **not** the same as wrapping a **call**.
+**CRITICAL — method and constructor definitions:** When the **parameter list is genuinely long** (rough guide: past ~100 characters, same as code wrapping), put **each parameter on its own line**. Keep `(` on the name line. After the last parameter, put `)` and `{` together on their **own line**. A **short** signature stays on **one line** with `{` on the following line — two or three short parameters is not a reason to wrap. This is **not** the same as wrapping a **call**.
 
 **Bad (wrapping a short constructor):**
 ```vala
@@ -411,16 +372,16 @@ private void traverse_ast(
 
 **Bad:**
 ```vala
-private Gee.HashMap<string, Skill> _by_path = new Gee.HashMap<string, Skill>();
-private Gee.HashMap<string, Skill> _by_name = new Gee.HashMap<string, Skill>();
+private Gee.HashMap<string, Skill> _by_path { get; set; default = new Gee.HashMap<string, Skill>(); }
+private Gee.HashMap<string, Skill> _by_name { get; set; default = new Gee.HashMap<string, Skill>(); }
 private string _cached_system_message = "";
 this._by_path.clear();
 ```
 
 **Good:**
 ```vala
-private Gee.HashMap<string, Skill> by_path = new Gee.HashMap<string, Skill>();
-private Gee.HashMap<string, Skill> by_name = new Gee.HashMap<string, Skill>();
+private Gee.HashMap<string, Skill> by_path { get; set; default = new Gee.HashMap<string, Skill>(); }
+private Gee.HashMap<string, Skill> by_name { get; set; default = new Gee.HashMap<string, Skill>(); }
 private string cached_system_message = "";
 this.by_path.clear();
 ```
@@ -1113,12 +1074,7 @@ while (this.folders.segments.has_key(tip.path) &&
 	tip.file_count == 0) {
 ```
 
-**CRITICAL — format-string calls (`throw`, error ctors, `GLib.debug` /
-`warning` / `critical`):** Keep the **format string (or literal message) on
-the same line as the call**. Do **not** break after `(` so the string sits
-alone on the next line. If the whole call is too long, put **remaining
-arguments on the following line(s)** — group them; **do not** put one
-argument per line.
+**CRITICAL — format-string calls (`throw`, error ctors, `GLib.debug` / `warning` / `critical`):** Keep the **format string (or literal message) on the same line as the call**. Do **not** break after `(` so the string sits alone on the next line. If the whole call is too long, put **remaining arguments on the following line(s)** — group them; **do not** put one argument per line.
 
 **Bad (string alone after `(` + one arg per line — forbidden):**
 ```vala
@@ -1161,19 +1117,9 @@ if (project_file.file.is_ignored
 if (project_file.file.is_ignored || !project_file.file.is_text) {
 ```
 
-**CRITICAL — method definitions vs calls:** The grouped-argument rule below
-applies to **calls and invocations only**. A **long** method or constructor
-**definition** uses **one parameter per line** — see `brace-placement`. A
-**short** definition stays on one line. Do **not** apply this call-wrapping
-rule to a long definition.
+**CRITICAL — method definitions vs calls:** The grouped-argument rule below applies to **calls and invocations only**. A **long** method or constructor **definition** uses **one parameter per line** — see `brace-placement`. A **short** definition stays on one line. Do **not** apply this call-wrapping rule to a long definition.
 
-**CRITICAL — one argument per line needs justification (calls only):** Default
-to **keeping arguments grouped** on as few lines as practical. Do **not** put
-one argument per line just because a call wrapped. One-arg-per-line is allowed
-only when each argument is itself a large expression (nested array/object
-literal, multi-line closure, long conditional) and grouping would hurt
-readability — say why in a short comment if it is not obvious. Short scalars,
-booleans, and simple variables almost never justify one-per-line.
+**CRITICAL — one argument per line needs justification (calls only):** Default to **keeping arguments grouped** on as few lines as practical. Do **not** put one argument per line just because a call wrapped. One-arg-per-line is allowed only when each argument is itself a large expression (nested array/object literal, multi-line closure, long conditional) and grouping would hurt readability — say why in a short comment if it is not obvious. Short scalars, booleans, and simple variables almost never justify one-per-line.
 
 **Bad (gratuitous one-arg-per-line — forbidden):**
 ```vala
@@ -1243,13 +1189,7 @@ this.some_method(
 
 **IMPORTANT:** When adding debug output using `GLib.debug()`, do NOT prefix the message with function names, class names, or location information. The debug output system already includes the filename and line number automatically, making such prefixes redundant.
 
-**IMPORTANT:** Do NOT add timestamps or elapsed-time fields to
-`GLib.debug()` or `GLib.warning()` messages (e.g.
-`GLib.get_monotonic_time()`, wall-clock values, or `monotonic_us=…` /
-`t=%lld` placeholders used only to correlate order). Log output
-already includes a time prefix from the logging pipeline or
-application; repeating time in the message is redundant and clutters
-logs.
+**IMPORTANT:** Do NOT add timestamps or elapsed-time fields to `GLib.debug()` or `GLib.warning()` messages (e.g. `GLib.get_monotonic_time()`, wall-clock values, or `monotonic_us=…` / `t=%lld` placeholders used only to correlate order). Log output already includes a time prefix from the logging pipeline or application; repeating time in the message is redundant and clutters logs.
 
 **IMPORTANT:** **Debugging is output, not new program structure.** Strongly avoid adding instance fields, static counters, extra parameters, flags, or branches whose **only** purpose is to support, sample, gate, or **reduce the volume of** debug output. Prefer placing `GLib.debug()` at **important existing points** in the real control flow (after a substantive call, before return, at a real phase boundary) and logging values already in scope. Do **not** add logic solely to make logs “sparse” or quieter—use logging controls instead. When you must choose between **more `GLib.debug()` lines** and **extra code** whose only job is to conditionalize or throttle those lines, add the lines unconditionally.
 
@@ -1257,10 +1197,7 @@ logs.
 
 **IMPORTANT:** When adding debugging, pick **meaningful** places (substantive calls, phase boundaries, returns)—preferably a **small number of high-value** `GLib.debug()` lines in one change, not noise on every line. That is **not** permission to throttle: do **not** gate or sample to stay under a numeric cap. If many lines are genuinely needed, add them unconditionally and rely on log controls to turn output off later.
 
-**IMPORTANT:** For CLI/example apps, route debug output through the
-standard `--debug` option handled by the app/test base classes. Do
-not require `G_MESSAGES_DEBUG`, and do not add ad-hoc stdout/stderr
-debug output when `GLib.debug()` is sufficient.
+**IMPORTANT:** For CLI/example apps, route debug output through the standard `--debug` option handled by the app/test base classes. Do not require `G_MESSAGES_DEBUG`, and do not add ad-hoc stdout/stderr debug output when `GLib.debug()` is sufficient.
 
 **Also Bad (redundant time in the message):**
 ```vala
@@ -1582,8 +1519,7 @@ var result = lines.str;
 var result = "Hello" + " " + "World";
 ```
 
-**Also Good (multi-line prose / prompts — use `@"""`, not a `+` chain of `"…\n"`):**
-see **String Interpolation**.
+**Also Good (multi-line prose / prompts — use `@"""`, not a `+` chain of `"…\n"`):** see **String Interpolation**.
 
 **Also Good (reading stdin with plain string concatenation - don't build array just to join):**
 ```vala
@@ -1782,31 +1718,6 @@ public class MyClass
 
 ## Method names and new methods <!-- section: method-names-new-methods -->
 
-### No new methods without approval (hard rule)
-
-**FORBIDDEN without explicit user or written-plan approval:**
-
-- Any **new** method — `private`, `protected`, `internal`, or `public`
-- “Helper”, “wrapper”, `ensure_*`, `wait_for_*`, `handle_*`, `build_*`, `merge_*`, or splitting logic “for clarity”
-- Extracting 3–10 lines into a new function because it **feels** tidier
-
-**Default:** put the logic **inline** in the existing entry point (`activate_project`, `open_vector_db`, `get_request_body`, the signal handler lambda, etc.). The **user** decides if extraction is appropriate — not the agent.
-
-**Approval is not implied** by bug-fix/debug tasks (“add wait with timeout”) — that describes **behaviour**, not permission to add `ensure_foo()`.
-
-**Bad (new helper without approval):**
-```vala
-public async void ensure_vector_db_ready () { … }
-
-// in caller:
-yield this.vector_scan.ensure_vector_db_ready ();
-```
-
-**Good (same behaviour, no new method):**
-```vala
-// inside activate_project(), before queue_project — inline wait/timeout/fatal exit
-```
-
 **IMPORTANT:** Prefer **short, concise** method and **property** names. Avoid long, narrative names that restate what the file or type already implies. Rule of thumb: **one word ideal, two okay, three risky, four you messed up** — context in the class name should carry the rest.
 
 **Bad (four words; type already says “model usage” and “factory”):**
@@ -1819,7 +1730,7 @@ public int max_name_width_chars { get; construct; default = -1; }
 public int max_chars { get; construct; default = -1; }
 ```
 
-**IMPORTANT:** **Do not add new methods** unless the **user** or the **written plan** explicitly asks for one. Default to putting logic in an **existing** method or location the task already touches. Do **not** introduce a “helper” or `merge_*` / `build_*` method because it seems tidy — the **user** decides if extraction is appropriate. See **No new methods without approval** above.
+**IMPORTANT:** **Do not add new methods** unless the **user** or the **written plan** explicitly asks for one. Default to putting logic in an **existing** method or location the task already touches. Do **not** introduce a “helper” or `merge_*` / `build_*` method because it seems tidy — the **user** decides if extraction is appropriate.
 
 **IMPORTANT:** If a change can be done by a few lines inside **`get_request_body()`**, **`serialize_property()`**, or another existing entry point, do that first. Only when the user approves a new method should you add one, and then keep the name **short**.
 
@@ -1842,9 +1753,7 @@ obj.set_string_member("reasoning_effort",
 
 ## C extern names <!-- section: c-extern-names -->
 
-**IMPORTANT:** A Vala `extern` uses the C function's full name. Do not
-shorten it with `[CCode (cname = ...)]`. The name at the call site is
-the name in the header, so the C function is obvious.
+**IMPORTANT:** A Vala `extern` uses the C function's full name. Do not shorten it with `[CCode (cname = ...)]`. The name at the call site is the name in the header, so the C function is obvious.
 
 **Bad (Vala name drops the library prefix):**
 ```vala
@@ -1862,31 +1771,24 @@ extern bool ollmapp_configure_android_gio_tls_modules();
 
 ## Agent compliance gate (mandatory before finishing Vala work) <!-- section: agent-compliance-gate -->
 
-**AI agents:** Partial compliance is a violation. Use
-**`docs/coding-standards-router.md`** to pick sections; read only those blocks
-here (grep `section: <slug>`). Universal slugs plus scenario matches apply to
-every task; see router.
+**AI agents:** Partial compliance is a violation. Use **`docs/coding-standards-router.md`** to pick sections; read only those blocks here (grep `section: <slug>`). Universal slugs plus scenario matches apply to every task; see router.
 
 ### Before the first edit
 
-1. Complete **`docs/coding-standards-router.md`** — universal table (question
-   per row: locals, `this.`, `else`, enums, guards, new methods) plus scenario
-   rows that apply.
+1. Complete **`docs/coding-standards-router.md`** — universal table (question per row: locals, `this.`, `else`, enums, guards, new methods) plus scenario rows that apply.
 2. Read every section slug in your set (grep `section: <slug>`; full block).
 3. List the slugs you read before implementing.
 
 ### Before marking the task done
 
-Re-scan your diff against the universal **“STOP if you…”** column (especially:
-explicit type on locals, new private methods, gratuitous `else`). Then:
+Re-scan your diff against the universal **“STOP if you…”** column (especially: unnecessary explicit types on locals, new private methods, gratuitous `else`). Then:
 
 Run these checks on **every file you changed**. Fix violations; do not hand-wave.
 
 | Check | How |
 |-------|-----|
-| **No new methods (any visibility)** | Diff adds no new `private`/`protected`/`internal`/`public` method unless **user or plan named it** — includes helpers, `ensure_*`, `handle_*`; inline instead |
-| **No new constants without approval** | Diff adds no new `const` / `private const` unless user or plan named it — use literal at use site |
-| **`var` on locals** | Search: `^\s+(string\|int\|bool\|uint\|int64)\s+\w+\s*[=;]` — no local matches except `string[] … = {}` |
+| **`var` on locals** | Review explicit local types against the exceptions in [Temporary Variables](#temporary-variables). |
+| **No new private methods** | Diff adds no `private`/`protected` method unless user or plan asked |
 | **No `handle_*` for signals** | Button/signal handlers inline in lambda, not new `handle_*` methods |
 | **No gratuitous `else`** | New `else` / `else if` chains restructure to early return/`continue` |
 | **No gratuitous line breaks** | Short `if`, `\|\|`, `&&`, **calls**, and **short** method signatures stay on one line; wrap only when genuinely long (past ~100). When a condition wraps, `&&` and `\|\|` **end** the line; they do not start the next line. **format-string calls (`throw` / error ctor / `GLib.debug`/`warning`/`critical`): message on the call line**; if a **call** wraps, group remaining args (not one-per-line). **Long definitions**: one parameter per line, then `) {` on its own line. Comment/docblock lines may reach **72** characters — do not wrap them early. |
@@ -1897,11 +1799,9 @@ Run these checks on **every file you changed**. Fix violations; do not hand-wave
 | **No `??`** | Search changed `.vala` files for `??` — use ternary or `if (x == null)` default instead |
 | **C extern keeps the C name** | New `extern` uses the full C name. No `[CCode (cname = ...)]` that renames it |
 
-If you skipped any row because you "already knew" the rule, **stop and run it
-anyway**. Agents repeatedly miss rules they did not verify in the diff.
+If you skipped any row because you "already knew" the rule, **stop and run it anyway**. Agents repeatedly miss rules they did not verify in the diff.
 
 ### Why agents fail this document
 
-Reading once without **verification** is the same as skimming. The gate above
-is part of the standard — not optional process advice.
+Reading once without **verification** is the same as skimming. The gate above is part of the standard — not optional process advice.
 

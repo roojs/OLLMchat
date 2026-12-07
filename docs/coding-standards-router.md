@@ -33,7 +33,7 @@ say the task is done.
 
 | Did your change (or will it)…? | Read section | Before done — STOP if you… |
 |--------------------------------|--------------|----------------------------|
-| Declare a **local** or **loop** variable (`for` / `foreach`)? | `temporary-variables` | Used `string x =`, `int n =`, `bool b =`, etc. on a local (only `string[] = {}` allowed) |
+| Declare a **local** or **loop** variable (`for` / `foreach`)? | `temporary-variables` | Used an explicit type where none of the documented exceptions applies |
 | Access an instance field, property, or method? | `this-prefix` | Left off `this.` on instance members inside methods |
 | Add or change **`if`** / **`else`** / nested branches? | `reducing-nesting` | Added gratuitous `else` instead of early return or separate `if (!cond)` |
 | Compare **enum** or **permission response** values (`if (x == A \|\| x == B)`)? | `switch-case` | Used `\|\|` / `else if` chains instead of `switch` for discrete values |
@@ -150,7 +150,7 @@ is authoritative. Hints below are for humans only.
 3. For `var` on locals:
 
 ```bash
-rg '^\s+(string|int|bool|uint|int64|float|double)\s+\w+\s*[=;]' --glob '*.vala' <your-changed-files>
+rg '^\s+(string|int|bool|uint|int64|float|double)\s+\w+\s*[=;,]' --glob '*.vala' <your-changed-files>
 ```
 
-Fix every **local** match (not parameters, not fields). Exception: `string[] … = {}`.
+Review local matches against `temporary-variables` (not parameters or fields).

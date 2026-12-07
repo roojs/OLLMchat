@@ -31,7 +31,7 @@ one-per-line) (`line-length-breaking`). Task wording is not approval for helpers
 
 | Did your change (or will it)…? | Section slug |
 |--------------------------------|--------------|
-| Declare a **local** or **loop** variable? | `temporary-variables` — **`var` only**; not `string x =` |
+| Declare a **local** or **loop** variable? | `temporary-variables` — **`var`** unless a documented exception applies |
 | Access instance fields/properties/methods? | `this-prefix` |
 | Add/change `if` / `else` / nested branches? | `reducing-nesting` |
 | Compare enums with `if (a \|\| b)`? | `switch-case` |
@@ -40,7 +40,7 @@ one-per-line) (`line-length-breaking`). Task wording is not approval for helpers
 | Tempted to add a **helper method**? | `method-names-new-methods` — **inline** unless user/plan named it |
 | Add new `const` / named constant? | `method-names-new-methods` — use literal at use site |
 
-**STOP before done if:** explicit type on a local, missing `this.`, **added a helper**, **new const**, **chopped a short line**, gratuitous `else`, enum `||` chain, or skipped `agent-compliance-gate`.
+**STOP before done if:** unnecessary explicit type on a local, missing `this.`, **added a helper**, **new const**, **chopped a short line**, gratuitous `else`, enum `||` chain, or skipped `agent-compliance-gate`.
 
 ### Scenario checklist (yes → add slug(s))
 
@@ -53,7 +53,9 @@ See **`docs/coding-standards-router.md`** — every row in the scenario table.
 3. Search changed files:
 
 ```bash
-rg '^\s+(string|int|bool|uint|int64|float|double)\s+\w+\s*[=;]' --glob '*.vala' <files>
+rg '^\s+(string|int|bool|uint|int64|float|double)\s+\w+\s*[=;,]' --glob '*.vala' <files>
 ```
+
+Review local matches against `temporary-variables`.
 
 Partial compliance is a violation.
