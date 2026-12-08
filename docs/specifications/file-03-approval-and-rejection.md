@@ -55,6 +55,7 @@ deleted note.txt, no backup no decision offered   no decision offered
 - 🔷 Keep the proposed text already on disk. Record the decision and remove that chunk's pending highlights.
 - 🔷 Update the changed span and map without rereading and replacing the entire buffer just to remove highlights.
 - ℹ️ Accept selects the next pending hunk if one remains. For the last hunk, see [**4.1**](file-04-finishing-and-leaving-review.md#41-finish-the-visible-review).
+- ℹ️ **While a chat response is still staging into this open file:** Accept and Reject stay local until that response finishes and the staged write is saved. See [**2.3**](file-02-agent-editing-flow.md#23-existing-files-and-edits-outside-the-stream).
 
 ```text
 Disk before:  one / after / three

@@ -19,7 +19,7 @@ None.
 
 ### Current behavior
 
-- Existing-file blocks save individually as they close.
+- 🚫 Existing-file blocks still save individually as they close. That timing is invalid for this feature.
 - New-file streaming is outside this report's scope.
 
 ### Codebase observed behavior
@@ -50,10 +50,9 @@ None.
   - Load unopened files through the daemon when needed.
   - Apply hunks and repeated blocks for the same path in response order.
   - Keep staging separate from the live editor so a failed hunk cannot publish a partial edit or trigger the editor's save path.
-- **Handle unsaved or stale files**
-  - Report a conflict for a dirty editor buffer instead of silently saving or discarding the user's edits.
-  - Make the save conditional on the daemon's source version still matching the staged base.
-  - The current write RPC does not provide that check.
+- **Include unsaved editor text in the same end-of-response save**
+  - If the open file already had unsaved edits, save them together with the staged model changes for that path.
+  - Do not ask the user to resolve a conflict for dirty editor text.
 - **Finish the response once**
   - Wait for all closed blocks to finish staging, then save each successful file's final text once through the daemon.
   - Keep review history on the daemon.
@@ -65,5 +64,5 @@ None.
 
 - ℹ️ Split from the completed [SEARCH/REPLACE matching fix](done/2026-12-05-FIXED-write-search-replace-matching.md).
 - ℹ️ The response staging and save path still need a concrete implementation proposal.
-- 💩 Verify red review-only lines, unsaved or stale sources, and repeated blocks for one path.
+- 💩 Verify red review-only lines, unsaved editor text included in the same end save, and repeated blocks for one path.
 - 💩 Verify delayed and failed writes for several paths, with a tool call and a queued next model turn that must both wait for the results.

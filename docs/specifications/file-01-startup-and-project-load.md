@@ -24,22 +24,18 @@ Client → loads /work/demo's pending approvals (1.3)
 
 ### 1.3.1 Ask the file server what needs review
 
-- ℹ️ **Client request**
-  - Ask for the active project's pending approvals.
-  - Send marker `0` on the first load. On refresh, send the last marker returned by the server.
+- ℹ️ **First load:** Ask the file server for the full list of files that need review in this project.
+- ℹ️ **Refresh:** Keep the list already shown and ask what has changed since the last reply. The editor uses the reply to add or update entries and remove files that no longer need review. Files not mentioned in the reply stay on the list.
 - 🔷 **Server check:** Review the active project's pending file history before replying (**1.3.2**).
-- ℹ️ **Server reply:** Return queue updates and the next marker. The marker selects which updates to send, not which files are pending.
-- ℹ️ **Client display**
-  - Keep one entry per file path, even if the file has several history rows.
-- 💩 **Queue loading and errors:** What should the editor show while the request is in flight or if the request fails?
+- ℹ️ **Client display:** Keep one entry per file path, even if the file has several history rows.
 
 ```text
-Client → Folder.fetch_pending_approvals(project_path, since_id)
-Daemon reconciles the active project's pending history
-Daemon → queue deltas and next marker
-         reviewed = 0: add or update the path's review entry
-         reviewed ≠ 0: remove the path from the pending queue
+First load:  a.vala and b.vala need review.
+Refresh:     a.vala no longer needs review; c.vala now needs review.
+Editor:      remove a.vala, keep b.vala, and add c.vala.
 ```
+
+ℹ️ **How the server knows where to start:** Each file history entry has a numeric ID. With each reply the server sends the highest file history ID in its database, even if that entry belongs to another project. The editor sends that number back as `since_id` on the next request. On first load it sends `0`, meaning “start from the beginning.” On refresh the server can send both new entries and updates to older entries in this project, such as a file that has since been reviewed. The number says how far the editor got last time; it does not say which files need review.
 
 ### 1.3.2 Reconcile deletions in the pending history
 
@@ -108,16 +104,23 @@ Added, then vanished without a saved snapshot      No review
 - 🔷 **Client**
   - Request a refresh by RPC when it needs the current queue, including after this notification.
   - Use the refreshed queue to show a deletion review or remove the entry. Do not keep showing the old modification review.
-- ℹ️ **Refresh RPC:** `Folder.fetch_pending_approvals(project_path, since_id)` (**1.3.1**). The server applies the same backup rules (**1.3.3–1.3.4**).
+- ℹ️ **Refresh:** The client uses the same `Folder.fetch_pending_approvals` request as in **1.3.1**. The server applies the same backup rules (**1.3.3–1.3.4**).
 
 ```text
 Client → file operation for note.txt
 Server → file operation reply: note.txt is deleted
 Server → notification: this project's review queue is out of date
-Client → Folder.fetch_pending_approvals(project_path, since_id)
+Client → asks what changed in the project's review queue
 Server → queue update: keep a deletion review if there is a backup;
                        remove the entry if there is nothing to restore.
 ```
+
+### 1.3.6 Show queue loading and errors
+
+- 🔷 **Use a toast for a queue request failure**, not a header banner. For example: “Could not load the review queue” or “Could not refresh the review queue.”
+- 🔷 **Reserve header banners for actions the user can take**, such as pausing a running scan if that control is available. Do not use the header just to announce that the queue is loading or that a request failed.
+- 💩 **Proposed loading behavior:** Keep routine refreshes quiet and leave the current list visible. If the first load is slow enough to need feedback, show “Loading review queue…” where the list will appear.
+- 💩 **Proposed behavior after a failure:** Keep the last successfully loaded list for this project. If there is no previous list, do not show the failure as an empty queue.
 
 ## 1.4 Choose what to show when the project opens
 

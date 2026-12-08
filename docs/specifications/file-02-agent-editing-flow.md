@@ -40,18 +40,47 @@ Next chunk: "two\n"
 
 - 🔷 **Match `SEARCH` without regard to indentation.** An exact-indentation match has no priority over any other match in the same file.
 - 🔷 **If more than one place matches:** Do not change the file. Tell the model to include surrounding lines that make `SEARCH` unique.
-- 🔷 **Stage edits in client buffers.** Save the changed set when the model finishes its response, before asking it for another response.
 - 🔷 **Load project-file text through the file daemon.** The client may reuse an already-loaded buffer but must not fall back to reading the path on its own filesystem.
-- ℹ️ **Current buffer access:** The write handler can use the project file's client-side buffer without opening a tab. For an open file, it can get the same buffer used by the editor. In review mode that buffer can include red lines that are not part of the file.
-- ℹ️ **Current save timing:** Existing-file blocks are saved one at a time as they close. The file server receives the resulting text, not the `SEARCH`/`REPLACE` hunks.
-- 💩 **Proposed staging:** Use one working copy of the actual file text per path. Apply hunks in the order emitted, then save the final text for each successful file once. Do not match or save the red review-only lines.
-- 💩 **Unsaved editor text:** Do not silently include it in a model save or overwrite it. If the editor has unsaved changes or the source changes while staged, report a conflict for that file.
+- 🚫 **Do not save an existing file when each write block closes.** Saving one closed block at a time is invalid. It creates a separate server history entry for every block instead of one change for the whole chat response.
+- 🔷 **Keep two client maps for one chat response**
+  - **New files:** follow **2.2**. Stream the text to the client buffer and to the file server as the write arrives.
+  - **Existing files:** keep one working copy of the real file text per path. Apply each successful `SEARCH`/`REPLACE` to that working copy in the order the model emits it. Do not match or save the red review-only lines.
+- 🔷 **Open editor while staging**
+  - If the path is the currently open file, apply each successful closed block to the open buffer as that block finishes, so the user can see the edit while the response continues.
+  - That visible update is still a local buffer change. It is not yet a file-server save or a review-history entry.
+  - Mark the open file as pending an update for this chat response. The editor can show add and remove blocks from the staged text even though the server does not have that history yet.
+- 🔷 **Review decisions while the file is pending an update**
+  - The user may Accept or Reject the visible blocks locally while the response is still running.
+  - Do not send those decisions to the file server yet. Keep them as local decisions against the staged blocks.
+  - After the chat response finishes and the staged write has been saved, send the deferred Accept and Reject decisions for that file. Until then, treat Accept and Reject as local-only for this pending update.
+- 🔷 **Save when the chat response finishes**
+  - After the model's output for this turn ends, send each successful existing file's final staged text to the file server once.
+  - The server records that write as one history change for the path, even when several write blocks touched it during the response.
+  - Finish those saves before tool calls that may read the changed files, and before asking the model for another response.
+  - After the save for a pending-update file succeeds, send any Accept or Reject decisions the user already made locally for that file, then clear the pending-update flag.
+- 🔷 **Unsaved editor text:** If the open file already had unsaved edits, include them in the same end-of-response save as the staged model changes. Do not ask the user to resolve a conflict.
 - ℹ️ **Write outside the stream:** For example, when a command writes a file, the daemon detects the disk change independently of the chat preview.
 - ℹ️ **Tracking:** [SEARCH/REPLACE matching is fixed](../bugs/done/2026-12-05-FIXED-write-search-replace-matching.md); [saving at the response boundary is open](../bugs/2026-12-06-FEATURE-write-save-at-response-boundary.md). New-file streaming remains as described in **2.2**.
 
+```text
+During the response:
+  write block for a.vala closes     → update a.vala's working copy only
+  write block for open b.vala closes → update b.vala's working copy and open editor;
+                                       mark b.vala pending update; show staged add/remove
+  user Accepts one staged block on b.vala → keep that decision locally; no server call yet
+  next write block for a.vala closes → update the same a.vala working copy again
+  no File.rpc_write for a.vala or b.vala yet
+
+When the chat response ends:
+  save a.vala once → one file-server write, one history change
+  save b.vala once → one file-server write, one history change
+  then send the deferred Accept on b.vala → clear pending update
+  then allow tool reads / the next model turn
+```
+
 ## 2.4 The daemon records the change and the client refreshes the review queue
 
-- ℹ️ The daemon records the change and owns its review history.
+- ℹ️ The daemon records the change and owns its review history. For existing files staged in **2.3**, that history entry is created by the single save at the end of the chat response, not by each closed write block.
 - 🔷 **During a live write:** A server notification can refresh the review queue. It must not replace the live buffer with a copy of the streamed text read back from disk.
 - 🔷 **Follow a new change notification**
   - Refresh the active project's queue on `event.project.invalidate_cache`.
