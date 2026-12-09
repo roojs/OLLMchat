@@ -20,7 +20,7 @@ Editor → a.vala, those three hunks, one row in the review queue
 - 🔷 **Pending:** Removals are red and additions are green.
 - 🔷 **Decided:** The map shows accepted hunks in blue and rejected hunks in gray during review. Decided lines display as ordinary source text.
 - 🔷 **Selecting a band:** Scroll to that hunk's first line, including any removed lines shown in the preview.
-- 💩 **Refreshing the same review:** Preserve the active hunk and scroll position if the hunk still exists.
+- 🔷 **Refreshing the same review:** Preserve the active hunk and scroll position if the hunk still exists.
 
 ```diff
  one
@@ -71,13 +71,20 @@ Map:          301 blue; next pending hunk selected, if any
 
 - ℹ️ Accept File targets the file's review, not the selected hunk. A valid review may have no text hunks.
 - 🔷 For an entirely undecided file, keep the proposed content and finish the review. Accepting an addition keeps the file. Accepting a deletion leaves it absent.
-- 💩 **Open decision:** If some chunks were already rejected, does Accept File preserve those rejections or override them?
+- 🔷 **If some chunks were already rejected:** Accept File only accepts the remaining open chunks. Already rejected chunks stay rejected. It does not undo those rejections or restore their proposed text.
+- 🔷 **After Accept File:** Turn every chunk that was not rejected into a blue accepted marker. Rejected chunks stay gray. Keep those markers while the file stays open. Do not recalculate the review. Clear them when the user closes the file or moves on ([**4.2**](file-04-finishing-and-leaving-review.md#42-leave-the-file)).
+- 🔷 **Undo after Accept File:** Unapprove undoes that one blue marker only (**3.7**). It does not recalculate the other markers or reopen a full-file acceptance as a batch.
 
 ```text
 a.vala has three undecided hunks; hunk 302 is selected
 Client → FileHistory.decide(43, 1)
 Disk:  a.vala keeps all three proposed changes
 Queue: a.vala resolved; b.vala unchanged
+
+a.vala: hunk 301 rejected, hunks 302 and 303 still open
+Accept File → 302 and 303 blue; 301 stays gray
+Unapprove 302 → 302 pending again; 303 stays blue; 301 stays gray
+Leave a.vala → clear the markers
 ```
 
 ## 3.4 User rejects a file
@@ -85,15 +92,20 @@ Queue: a.vala resolved; b.vala unchanged
 **Reject the file's review, regardless of the selected chunk**
 
 - 🔷 Rejecting an addition removes the file, even if it is empty. Rejecting a deletion restores the snapshot in **3.1**.
-- 💩 **Open decisions for a modified file**
-  - For stacked edits, which baseline should Reject File restore?
-  - If some chunks were already accepted, does Reject File preserve or override those decisions?
+- 🔷 **If some chunks were already accepted:** Reject File only rejects the remaining open chunks. Already accepted chunks stay accepted. It does not undo those acceptances.
+- 🔷 **Stacked edits:** Reject File only rejects the currently visible open chunks. It does not restore older stacked rounds or otherwise act on hidden stacked history.
 
 ```text
 note.txt is pending as a new file, with zero text hunks
 Client → FileHistory.decide(note.txt's approve_id, -1)
 Disk:  note.txt is absent, not a zero-byte file
 Queue: note.txt resolved; no new pending deletion
+
+a.vala: hunk 301 accepted, hunks 302 and 303 still open
+Reject File → 302 and 303 rejected; 301 stays accepted
+
+a.vala shows the newest stacked round only
+Reject File → reject those visible open chunks; leave older stacked rounds untouched
 ```
 
 ## 3.5 User rejects a chunk
@@ -134,12 +146,15 @@ Accept:     FileDiffPart.apply(301, 1)  → disk still has “after”; 301 is b
 
 - 🔷 Unapprove returns a decided chunk in the current review to pending and restores its red/green preview. Undoing Accept does not rewrite the file or use the editor's undo stack.
 - ℹ️ To restore the old text, **Reject** the pending chunk (**3.5**).
-- 💩 **Open decision:** After the last Accept resolves the file, should the blue marker also let the user unapprove individual chunks?
+- 🔷 **After Accept File or the last Accept:** Blue markers stay available for individual Unapprove until the user closes the file or moves on. Unapprove undoes that one chunk only. It does not recalculate the remaining markers.
 
 ```text
 Accepted:   disk has “after”; hunk 301 is blue
 Unapprove:  FileDiffPart.apply(301, 0)  → disk still has “after”; 301 is pending
 Reject:     FileDiffPart.apply(301, -1) → disk has “before”; 301 is rejected
+
+After Accept File: 302 and 303 are blue
+Unapprove 302 → 302 pending; 303 stays blue
 ```
 
 ## 3.8 User undoes a full-file acceptance

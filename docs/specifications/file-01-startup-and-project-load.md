@@ -119,8 +119,8 @@ Server → queue update: keep a deletion review if there is a backup;
 
 - 🔷 **Use a toast for a queue request failure**, not a header banner. For example: “Could not load the review queue” or “Could not refresh the review queue.”
 - 🔷 **Reserve header banners for actions the user can take**, such as pausing a running scan if that control is available. Do not use the header just to announce that the queue is loading or that a request failed.
-- 💩 **Proposed loading behavior:** Keep routine refreshes quiet and leave the current list visible. If the first load is slow enough to need feedback, show “Loading review queue…” where the list will appear.
-- 💩 **Proposed behavior after a failure:** Keep the last successfully loaded list for this project. If there is no previous list, do not show the failure as an empty queue.
+- 🔷 **While a queue request is in flight:** Keep the current list visible. Do not show a loading message for the queue.
+- 🔷 **After a failure:** Keep the previous list for this project. Toast the failure; do not clear the list.
 
 ## 1.4 Choose what to show when the project opens
 
