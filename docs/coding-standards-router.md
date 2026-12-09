@@ -62,6 +62,8 @@ Answer each question for your task. **Yes** → add the section slug(s).
 | Use `??` or default a nullable expression? | `null-coalescing` |
 | Add new classes, methods, or namespaces? | `brace-placement` |
 | Add or rename fields, properties, or constructor defaults? | `underscore-prefix`, `property-initialization`, `gobject-construct-blocks` |
+| Declare or lock a `GLib.Mutex`? | `glib-mutex`, `known-vala-issues` |
+| Write a ternary, or keep an `int[]` (or other primitive array) across `yield`? | `known-vala-issues` |
 | Use `GLib.Path`, `GLib.File`, `GLib.Environment`, or other GLib types? | `glib-namespace-prefix` |
 | Call `query_info`, `query_exists`, or other file metadata? | `file-info-try-catch` |
 | Add or change `try` / `catch` blocks? | `try-catch-scope` |
@@ -109,6 +111,7 @@ is authoritative. Hints below are for humans only.
 | `using-statements` | 571 |
 | `switch-case` | 602 |
 | `property-initialization` | 643 |
+| `glib-mutex` | 854 |
 | `gobject-construct-blocks` | 703 |
 | `serializable-classes` | 730 |
 | `json-member-walking` | 956 |
@@ -128,6 +131,7 @@ is authoritative. Hints below are for humans only.
 | `property-getters-vs-get-methods` | 1355 |
 | `method-names-new-methods` | 1535 |
 | `c-extern-names` | 1817 |
+| `known-vala-issues` | 1772 |
 | `agent-compliance-gate` | 1451 |
 
 ---

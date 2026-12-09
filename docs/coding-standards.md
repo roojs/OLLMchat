@@ -851,6 +851,35 @@ public class ChildFactory : Factory {
 }
 ```
 
+**Exception — `GLib.Mutex`:** Do not use `get; set; default` for a mutex. See [GLib.Mutex](#glib-mutex).
+
+## GLib.Mutex <!-- section: glib-mutex -->
+
+**IMPORTANT:** `GLib.Mutex` is a C struct. A property getter returns a copy, and `lock()` locks that copy. The field on the object stays unlocked.
+
+Declare the mutex as a field with no initializer. Create it in the constructor. A static mutex is created once in that constructor, before anything it protects is used.
+
+**Bad:**
+```vala
+private GLib.Mutex guard { get; set; default = GLib.Mutex(); }
+```
+
+**Also bad (initializer on the field):**
+```vala
+private GLib.Mutex guard = GLib.Mutex();
+```
+
+**Good:**
+```vala
+private GLib.Mutex guard;
+
+public Connection(string path)
+{
+    Object(path: path);
+    this.guard = GLib.Mutex();
+}
+```
+
 ## GObject construct blocks <!-- section: gobject-construct-blocks -->
 
 **IMPORTANT:** Do **not** add a separate Vala `construct { }` block for ordinary instance setup. Put that code in the **public constructor body** after `Object (...)` (or after the chained `base (...)` call).
@@ -1768,6 +1797,51 @@ extern bool ollmapp_configure_android_gio_tls_modules();
 ```
 
 `cname` is only for a C name that is not a legal Vala identifier.
+
+## Known Vala issues <!-- section: known-vala-issues -->
+
+**`GLib.Mutex` as a property.** `lock()` locks a copy. Use a field created in the constructor. See [GLib.Mutex](#glib-mutex).
+
+**`int[]` across `yield`.** An `int[]` parameter does not stay alive across `yield`. After the yield the array is freed. Copy with an array range before the yield, and use that copy afterwards. Do not loop to copy elements. The same applies to other primitive arrays (`int64[]`, `uint[]`).
+
+**Bad:**
+```vala
+public async void check(int[] ids)
+{
+    yield this.send(ids);
+    foreach (var id in ids) {
+        this.pending.add(id);
+    }
+}
+```
+
+**Good:**
+```vala
+public async void check(int[] ids)
+{
+    var kept = ids[0:ids.length];
+    yield this.send(kept);
+    foreach (var id in kept) {
+        this.pending.add(id);
+    }
+}
+```
+
+**Ternary string freed too early.** A call on a ternary arm (`to_string()`, a nested ternary) is freed before the result is copied. Put the call in a local, then use the local. A ternary of two existing locals is fine.
+
+**Bad:**
+```vala
+var w = c.isalpha() ? "?" : (c.isdigit() ? "1" : c.to_string());
+```
+
+**Good:**
+```vala
+var digit = c.to_string();
+var w = "?";
+if (!c.isalpha()) {
+    w = c.isdigit() ? "1" : digit;
+}
+```
 
 ## Agent compliance gate (mandatory before finishing Vala work) <!-- section: agent-compliance-gate -->
 
