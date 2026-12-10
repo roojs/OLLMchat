@@ -84,7 +84,7 @@ When the chat response ends:
 - 🔷 **During a live write:** A server notification can refresh the review queue. It must not replace the live buffer with a copy of the streamed text read back from disk.
 - 🔷 **Follow a new change notification**
   - Refresh the active project's queue on `event.project.invalidate_cache`.
-  - Outside the live-write flow, follow a newly pending path. If the file is already open, refresh it in place.
+  - Outside the live-write flow, follow a newly pending path unless the user is reviewing or viewing a just-reviewed file ([**4.1**](file-04-finishing-and-leaving-review.md#41-finish-the-visible-review) — stay on the open file and toast instead). If the changed file is already open, refresh it in place.
   - An ordinary refresh must not choose another file.
 - 🔷 **Several saves before review:** Finishing the visible hunks must not expose a second round of older changes for the same file.
 

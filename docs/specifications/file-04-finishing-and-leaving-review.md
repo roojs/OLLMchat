@@ -8,17 +8,20 @@ What stays visible after a decision, what clears when you leave the file, and wh
 
 - ℹ️ The daemon reports when the file leaves the queue. New edits can put it back in the queue.
 - 🔷 Accepting the last visible chunk must not expose another set of old hunks.
+- 🔷 **Never advance automatically:** Always stay on the reviewed file, even when more files are pending, so the user has a chance to reconsider before manually selecting the next file.
 - 🔷 If the reviewed file is still on screen after acceptance, show its blue accepted squares. Do not show a “Changes accepted” button.
-- 💩 **Open decisions**
-  - With more files pending, advance automatically or stay on the reviewed file?
-  - Outside the rejected-new-file case in [**3.6**](file-03-approval-and-rejection.md#36-user-undoes-a-chunk-rejection-or-changes-it-to-accept), what stays visible after an all-rejected review or when the open path is removed?
-- ℹ️ An earlier fix specified advance after accepting a deletion. A later stacked-review report asked to keep the reviewed file open.
+- 🔷 **After an all-rejected review:** Stay on the file with its decided markers visible until the user closes it or moves on ([**3.4**](file-03-approval-and-rejection.md#34-user-rejects-a-file), [**3.9**](file-03-approval-and-rejection.md#39-user-undoes-a-full-file-rejection)).
+- 🔷 **New LLM edit arrives while reviewing or viewing a just-reviewed file:** Do not switch away from the open file automatically. Keep the current file open until the user leaves it manually, update the queue, and show a toast that a new incoming change has arrived.
 
 ```text
-Viewing a.vala; accepted its last hunk; daemon returns no more pending files
+Viewing a.vala; accepted its last hunk; b.vala is still pending
 Expected while still viewing a.vala:
-  no pending row, no pending source highlights
-  blue accepted marker, no “Changes accepted” button
+  stay on a.vala (do not auto-advance to b.vala)
+  no pending row for a.vala, no pending source highlights
+  blue accepted markers, no “Changes accepted” button
+
+While still on a.vala, an LLM edit arrives for c.vala:
+  stay on a.vala; add c.vala to the queue; toast that a new change arrived
 ```
 
 ## 4.2 Leave the file
@@ -35,25 +38,26 @@ Leave a.vala with one hunk pending               → a.vala stays in the queue
 
 ## 4.3 A decision fails or its reply is lost
 
-- 💩 **Open decisions**
-  - What should the editor show if a decision is refused?
-  - If the reply is lost, how should the client check what happened before offering a retry?
-
-💩 **Possible lost-reply flow**
+- 🔷 **First failure or lost reply:** Retry automatically once and show a toast that the decision is being retried.
+- 🔷 **Second failure:** Show a dialog reporting that the connection has been lost, offering **Retry** or **Close application**.
+  - ℹ️ Saving local state to reconcile later is deferred for a future version.
 
 ```text
-Reject clicked → connection drops before reply → outcome unknown
-Reconnect → refresh the queue and file → show the recorded result
+Decision fails / reply lost → toast “Retrying…” → automatic retry once
+Second failure              → dialog: connection lost (Retry / Close application)
 ```
 
-## 4.4 A response returns after the editor has moved
+## 4.4 While a decision is in flight or a late response arrives
 
-- 💩 **Proposed handling:** Update the queue, but do not paint another file's response into the open editor or overwrite unsaved text.
-- 💩 **Open decision:** If a newer edit arrives for the same path while a decision is in progress, what should the editor display and what should that decision cover?
-
-💩 **Example of the proposed handling**
+- 🔷 **Lock the editor while waiting:** While a decision is in flight, visually lock the editor so it cannot be edited.
+- 🔷 **Queue concurrent activity:** Additional Accept/Reject actions may be queued, and incoming LLM changes are queued until the in-flight decision finishes.
+- 🔷 **Late response for another file:** If a reply arrives for a file that is no longer open, update the queue only — do not paint another file's response into the open editor.
 
 ```text
-Request hunks for a.vala → user opens b.vala → a.vala reply arrives
-Expected: b.vala stays open with its own buffer, controls, and map
+Decision in flight for a.vala:
+  editor visually locked (no manual edits)
+  incoming LLM change for a.vala → queued until the decision finishes
+
+Request hunks for a.vala → user opens b.vala → a.vala reply arrives:
+  update queue only; b.vala stays open with its own buffer, controls, and map
 ```

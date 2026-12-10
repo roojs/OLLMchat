@@ -510,7 +510,18 @@ namespace OLLMcoder.File
 				this.face_stack.visible_child_name = "entry";
 				if (reason == OpenReason.BUTTON ||
 					!this.folder_tree.folders.loaded.contains(this.project.path)) {
-					this.folder_tree.folders.load.begin(this.project);
+					this.folder_tree.folders.load.begin(this.project, (obj, res) => {
+						this.folder_tree.folders.load.end(res);
+						if (this.folder_tree.tree_selection.selected == Gtk.INVALID_LIST_POSITION &&
+							this.folder_tree.tree_selection.n_items > 0) {
+							this.folder_tree.tree_selection.selected = 0;
+						}
+					});
+				}
+				if (this.folder_tree.folders.loaded.contains(this.project.path) &&
+					this.folder_tree.tree_selection.selected == Gtk.INVALID_LIST_POSITION &&
+					this.folder_tree.tree_selection.n_items > 0) {
+					this.folder_tree.tree_selection.selected = 0;
 				}
 				this.entry.text = "";
 				this.history_epoch++;

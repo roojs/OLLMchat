@@ -47,6 +47,7 @@ namespace OLLMapp
 		private Gtk.Button settings_button;
 		private Gtk.Spinner settings_spinner;
 		private Gtk.Image settings_icon;
+		private Adw.ToastOverlay toast_overlay;
 		private Adw.Banner tool_error_banner;
 		private Gee.ArrayList<string> banner_queue {
 			get; private set;
@@ -243,6 +244,10 @@ namespace OLLMapp
 						this.tool_error_banner.revealed = true;
 						return;
 
+					case "Toast.show":
+						this.toast_overlay.add_toast(new Adw.Toast(notif.message));
+						return;
+
 					case "Alert.show":
 						var alert = new Adw.AlertDialog("Alert", notif.message);
 						alert.add_response("ok", "OK");
@@ -352,7 +357,10 @@ namespace OLLMapp
 			toolbar_view.content = this.split_view;
 			
 			// Set toolbar view as window content
-			this.set_content(toolbar_view);
+			this.toast_overlay = new Adw.ToastOverlay() {
+				child = toolbar_view
+			};
+			this.set_content(this.toast_overlay);
 
 			// Defer resuming interrupted model pulls by 1 minute so startup (network, UI) settles first
 			(this as Gtk.Widget).realize.connect(() => {

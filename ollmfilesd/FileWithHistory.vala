@@ -78,47 +78,102 @@ namespace OLLMfilesd
 			if (path_conds.length == 0) {
 				return list;
 			}
-			var empties = new Gee.ArrayList<FileHistory>();
+			var pending_rows = new Gee.ArrayList<FileHistory>();
 			FileHistory.query(manager.db).select(
-				"WHERE change_type = 'deleted' AND backup_path = '' AND reviewed = 0" +
-					root_scope,
-				empties);
-			foreach (var empty in empties) {
-				var prior = new Gee.ArrayList<FileHistory>();
+				"WHERE reviewed = 0" + root_scope + " ORDER BY id DESC",
+				pending_rows);
+			var checked_ids = new Gee.HashSet<int64?>();
+			foreach (var head in pending_rows) {
+				if (checked_ids.contains(head.filebase_id)) {
+					continue;
+				}
+				checked_ids.add(head.filebase_id);
+				var missing = head.change_type == "deleted";
+				if (!missing) {
+					try {
+						var disk_info = GLib.File.new_for_path(head.path).query_info(
+							GLib.FileAttribute.STANDARD_TYPE,
+							GLib.FileQueryInfoFlags.NONE, null);
+						missing = disk_info.get_file_type() != GLib.FileType.REGULAR;
+					} catch (GLib.Error e) {
+						missing = true;
+					}
+				}
+				if (!missing) {
+					continue;
+				}
+				var chain = new Gee.ArrayList<FileHistory>();
 				FileHistory.query(manager.db).select(
-					"WHERE filebase_id = %lld AND id < %lld ORDER BY id DESC".printf(
-						empty.filebase_id, empty.id),
-					prior);
-				var pending_data = false;
-				foreach (var old in prior) {
-					if (old.reviewed != 0) {
+					"WHERE filebase_id = %lld ORDER BY id DESC".printf(head.filebase_id),
+					chain);
+				var usable_backup = "";
+				foreach (var row in chain) {
+					if (row.reviewed != 0) {
 						break;
 					}
-					if (old.backup_path == "" ||
-						!GLib.FileUtils.test(old.backup_path, GLib.FileTest.EXISTS)) {
+					if (row.backup_path == "" ||
+						!GLib.FileUtils.test(row.backup_path, GLib.FileTest.EXISTS)) {
 						continue;
 					}
-					var old_info = GLib.File.new_for_path(old.backup_path).query_info(
-						GLib.FileAttribute.STANDARD_SIZE, GLib.FileQueryInfoFlags.NONE, null);
-					if (old_info.get_size() < 1) {
+					try {
+						var info = GLib.File.new_for_path(row.backup_path).query_info(
+							GLib.FileAttribute.STANDARD_SIZE,
+							GLib.FileQueryInfoFlags.NONE, null);
+						if (info.get_size() < 1) {
+							continue;
+						}
+						var stream = GLib.File.new_for_path(row.backup_path).read(null);
+						stream.close(null);
+					} catch (GLib.Error e) {
 						continue;
 					}
-					pending_data = true;
+					usable_backup = row.backup_path;
 					break;
 				}
 				var max_ids = FileHistory.query(manager.db).fetchAllInt64(
 					FileHistory.query(manager.db).selectPrepare(
 						"SELECT MAX(id) FROM file_history"));
-				empty.reviewed = 1;
-				empty.since_id = (max_ids.size > 0 ? max_ids.get(0) : (int64) 0) + 1;
-				FileHistory.query(manager.db).updateById(empty);
-				if (pending_data) {
+				var poke = (max_ids.size > 0 ? max_ids.get(0) : (int64) 0) + 1;
+				if (usable_backup != "") {
+					var changed = head.change_type != "deleted" ||
+						head.backup_path != usable_backup;
+					head.change_type = "deleted";
+					head.backup_path = usable_backup;
+					if (changed) {
+						head.since_id = poke;
+						FileHistory.query(manager.db).updateById(head);
+					}
+					foreach (var row in chain) {
+						if (row.id == head.id || row.reviewed != 0) {
+							continue;
+						}
+						if (row.change_type == "deleted" && row.backup_path == "") {
+							row.reviewed = 1;
+							row.since_id = poke;
+							FileHistory.query(manager.db).updateById(row);
+						}
+					}
+					var bases = new Gee.ArrayList<FileBase>();
+					FileBase.query(manager.db, manager).select(
+						"WHERE id = %lld".printf(head.filebase_id), bases);
+					if (bases.size > 0 && bases.get(0).last_change_type != "deleted") {
+						bases.get(0).is_need_approval = true;
+						bases.get(0).last_change_type = "deleted";
+						bases.get(0).saveToDB(manager.db, null, false);
+					}
 					continue;
+				}
+				foreach (var row in chain) {
+					if (row.reviewed != 0) {
+						break;
+					}
+					row.reviewed = 1;
+					row.since_id = poke;
+					FileHistory.query(manager.db).updateById(row);
 				}
 				var bases = new Gee.ArrayList<FileBase>();
 				FileBase.query(manager.db, manager).select(
-					"WHERE id = %lld".printf(empty.filebase_id),
-					bases);
+					"WHERE id = %lld".printf(head.filebase_id), bases);
 				if (bases.size < 1) {
 					continue;
 				}

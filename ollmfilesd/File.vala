@@ -81,6 +81,24 @@ namespace OLLMfilesd
 					id = request.id,
 					error = new OLLMrpc.Error.INTERNAL_ERROR(e.message)
 				});
+				if (GLib.FileUtils.test(path, GLib.FileTest.EXISTS) ||
+					this.manager.active_project == null ||
+					this.manager.db == null) {
+					return;
+				}
+				var stale = new Gee.ArrayList<FileHistory>();
+				FileHistory.query(this.manager.db).select(
+					"WHERE path = '" + path.replace("'", "''") +
+						"' AND reviewed = 0 LIMIT 1",
+					stale);
+				if (stale.size == 0) {
+					return;
+				}
+				this.manager.notification(new OLLMrpc.Notification() {
+					method = "event.project.invalidate_cache",
+					object_type = "Project",
+					message = this.manager.active_project.path
+				});
 				return;
 			}
 			var row = new File(this.manager);

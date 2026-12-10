@@ -94,6 +94,7 @@ Leave a.vala → clear the markers
 - 🔷 Rejecting an addition removes the file, even if it is empty. Rejecting a deletion restores the snapshot in **3.1**.
 - 🔷 **If some chunks were already accepted:** Reject File only rejects the remaining open chunks. Already accepted chunks stay accepted. It does not undo those acceptances.
 - 🔷 **Stacked edits:** Reject File only rejects the currently visible open chunks. It does not restore older stacked rounds or otherwise act on hidden stacked history.
+- 🔷 **After Reject File:** The file reverts to its previous text and is recorded as rejected, but stays open in front of the user with its decided markers visible until the user closes the file or moves on ([**4.2**](file-04-finishing-and-leaving-review.md#42-leave-the-file)).
 
 ```text
 note.txt is pending as a new file, with zero text hunks
@@ -159,51 +160,58 @@ Unapprove 302 → 302 pending; 303 stays blue
 
 ## 3.8 User undoes a full-file acceptance
 
-**Distinguish resetting a pending file from reopening a completed review**
+**Roll back the open file to its latest review checkpoint**
 
 - ℹ️ The existing **Reset** action targets a file still in the queue (`FileHistory.decide(history_id, 0)`). It does not expose a completed file's review after that file leaves the queue.
-- 💩 **Proposed meaning:** Undo Full-File Accept reopens the same review without reverting the accepted text.
-- 💩 **Open decisions**
-  - Where does the action live once the queue entry is gone? Does it only apply while that file is still open?
-  - If some chunks had already been decided individually, which decisions should undo restore?
-  - What happens on disk when undoing an accepted deletion?
-
-💩 **Example of the proposal**
+- 🔷 **Record two review-state checkpoints for the open file:**
+  1. When the user opens the file for review.
+  2. When the agent applies new changes to that file.
+- 🔷 **Undo Full-File Accept:** Applies on the open file and rolls its review state back to whichever of those two checkpoints is the latest.
+  - ℹ️ Individual blue markers can still be unapproved one at a time (**3.7**).
 
 ```text
-Accept File:           a.vala leaves the queue; accepted text stays on disk
-Undo Full-File Accept: proposed → a.vala returns to review; disk is unchanged
-Next decision:         the user may accept or reject again; undo alone did neither
+Open a.vala for review         → checkpoint 1 (initial review state)
+User decides chunks / Accept File
+Undo Full-File Accept          → rolls back to checkpoint 1
+
+Open a.vala for review         → checkpoint 1
+Agent applies new changes      → checkpoint 2 (post-agent state)
+User clicks Accept File
+Undo Full-File Accept          → rolls back to checkpoint 2 (the latest)
 ```
 
-## 3.9 User wants to undo a full-file rejection
+## 3.9 User undoes a full-file rejection
 
-**Separate this from undoing one chunk**
+**Roll back the open file to its latest review checkpoint**
 
-- 💩 **Open decision:** Should the app reopen a review after Reject File? If so, which saved version goes back on disk?
-- ℹ️ The rejected-new-file chunk flow in **3.6** does not specify general whole-file undo.
+- 🔷 **While the file is still open after Reject File:** Undo rolls back to the same latest review checkpoint as **3.8** (either when the user opened the file for review, or when the agent applied new changes).
+- 🔷 **Restore and reopen:** Restore the proposed text from that checkpoint, save it, and record it as a change. The user sees the open changes as pending again.
+- ℹ️ Individual rejected chunks can also be unapproved one at a time (**3.6**).
 
 ```text
-Before review:  a.vala contained the agent's proposed text
-Reject File:    a.vala contains the restored text; its review is resolved
-Undo request:   how to restore the reviewed proposal and reopen it is not yet specified
+Before Reject File:    a.vala has open changes (latest checkpoint)
+Reject File:           a.vala reverts to previous text and is recorded as rejected;
+                       stays open with decided markers visible
+Undo Full-File Reject: restores the checkpoint's proposed text, saves it,
+                       and shows the open changes as pending again
 ```
 
 ## 3.10 User accepts or rejects all pending files
 
-**Scope of “all files”**
+**Require a long press and close the change bar**
 
 - ℹ️ The existing bulk actions send one decision per entry in the project's pending queue.
-- 💩 **Proposed selection:** Use the set pending when the user clicks. Exclude reviews that arrive while the action is running.
-- 💩 **Open decisions**
-  - How should the editor show a batch where only some decisions succeeded?
-  - Which file, if any, should the editor show afterward?
-
-💩 **Example of the proposed selection**
+- 🔷 **Require a long press (hold)** to trigger **Accept All** or **Reject All**. Because bulk decisions are not revertible, a normal click must not trigger them accidentally.
+- 🔷 **Accept All:** Accepts every pending file in the queue, including the file currently open, and closes the change bar.
+- 🔷 **Reject All:** Rejects and reverts every pending file in the queue, including the file currently open, and closes the change bar.
+- 🔷 **Selection and incoming updates:** Use the set pending when the user triggers the action. Block incoming queue updates while the bulk flow is running, and apply them only after it finishes.
+- 🔷 **Partial failure:** Toast the failed paths and leave them in the queue.
 
 ```text
-Pending when clicked:   [a.vala, b.vala]
-Accept all:             a.vala succeeds; b.vala fails
-New arrival:            c.vala
-Pending after refresh:  [b.vala, c.vala]
+Pending when held:      [a.vala (open), b.vala]
+Long press Accept All → accepts a.vala and b.vala; closes the change bar
+Long press Reject All → reverts and rejects a.vala and b.vala; closes the change bar
+
+Partial failure:        a.vala succeeds; b.vala fails; c.vala arrives
+Pending after refresh → [b.vala, c.vala]
 ```

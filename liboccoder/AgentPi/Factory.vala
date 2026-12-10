@@ -243,9 +243,31 @@ namespace OLLMcoder.AgentPi
 							this.project_manager.active_project.path;
 						this.widget.files.project = this.project_manager.active_project;
 					}
-					if (this.project_manager.review_files.get_n_items() < 1 &&
-						this.project_manager.active_file != null) {
+					if (this.project_manager.active_file != null) {
 						yield this.widget.editor.open_file(this.project_manager.active_file);
+					}
+					if (this.project_manager.active_file == null &&
+						this.project_manager.active_project != null &&
+						this.project_manager.review_files.get_n_items() > 0) {
+						OLLMfiles.FileWithHistory? oldest = null;
+						foreach (var row in this.project_manager.review_files.file_map.values) {
+							if (oldest == null || row.approve_id < oldest.approve_id) {
+								oldest = row;
+							}
+						}
+						if (oldest != null) {
+							var pending_file = yield this.project_manager.active_project.fetch_file(
+								oldest.path);
+							if (pending_file != null) {
+								yield this.widget.editor.open_file(pending_file);
+							}
+						}
+					}
+					if (this.widget.editor.current_file == null &&
+						this.project_manager.active_project != null &&
+						this.widget.files is OLLMcoder.File.Overlay) {
+						((OLLMcoder.File.Overlay) this.widget.files).activate(
+							OLLMcoder.File.Overlay.OpenReason.PROJECT);
 					}
 			} catch (GLib.Error e) {
 				GLib.critical ("initialize Agent Pi widget: %s", e.message);

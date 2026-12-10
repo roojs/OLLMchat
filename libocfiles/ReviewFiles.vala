@@ -130,8 +130,8 @@ namespace OLLMfiles
 						break;
 					}
 					this.manager.rpc.notification (new OLLMrpc.Notification () {
-						method = "Banner.show",
-						message = "Could not refresh pending files: " + e.message
+						method = "Toast.show",
+						message = "Could not refresh the review queue: " + e.message
 					});
 					break;
 				}

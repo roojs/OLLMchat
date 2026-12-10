@@ -175,6 +175,7 @@ namespace OLLMcoder
 				var same = this.files.project.is_project &&
 					this.files.project.path == folder.path;
 				if (!same) {
+					this.editor.close_file();
 					this.files.project = folder;
 				}
 				if (this.files is File.Overlay) {

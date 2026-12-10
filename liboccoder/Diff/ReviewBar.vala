@@ -1785,14 +1785,11 @@ namespace OLLMcoder.Diff
 			this.queue = rows;
 			this.file_count = this.queue.size;
 			this.file_bulk = new HunkDecision[int.max(1, this.file_count)];
-			this.visible = this.file_count > 0 || current_file != null;
-			GLib.debug("review queue files=%d visible=%s",
-				this.file_count, this.visible.to_string());
-			this.file_nav.visible = this.file_count > 0 || current_file != null;
 			this.file_prev.visible = this.file_count > 1 && on_list;
 			this.file_next.visible = this.file_count > 1 && on_list;
-			this.file_nav.hexpand = !on_list;
-			this.file_nav_btn.hexpand = !on_list;
+			this.file_nav.hexpand = false;
+			this.file_nav_btn.hexpand = false;
+			this.file_nav.halign = Gtk.Align.START;
 			this.map_host.visible = on_list;
 			this.bulk_btn.visible = on_list;
 			if (this.file_count < 1) {
@@ -1806,10 +1803,11 @@ namespace OLLMcoder.Diff
 					}
 				}
 				if (keep_bar) {
+					this.visible = true;
+					this.file_nav.visible = true;
 					this.file_nav_btn.label = current_file.delete_id > 0
 						? "Changes rejected" : "Changes accepted";
 					this.file_nav_btn.remove_css_class("oc-review-cta");
-					this.file_nav.visible = true;
 					this.map_host.visible = true;
 					this.map_area.visible = true;
 					this.accept_btn.visible = false;
@@ -1817,14 +1815,18 @@ namespace OLLMcoder.Diff
 					this.pending_label.visible = false;
 					return;
 				}
-				this.file_nav_btn.label = "no changes need reviewing";
-				this.file_nav_btn.remove_css_class("oc-review-cta");
+				this.visible = false;
+				this.file_nav.visible = false;
 				this.accept_btn.visible = false;
 				this.reject_btn.visible = false;
 				this.pending_label.visible = false;
 				this.map_area.visible = false;
 				return;
 			}
+			this.visible = true;
+			this.file_nav.visible = true;
+			GLib.debug("review queue files=%d visible=%s",
+				this.file_count, this.visible.to_string());
 			if (on_list) {
 				this.file_nav_btn.label = "File %d of %d".printf(
 					this.file_index + 1, this.file_count);

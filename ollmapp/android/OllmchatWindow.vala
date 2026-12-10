@@ -48,6 +48,7 @@ namespace OLLMapp
 		private OLLMchatGtk.HistoryBrowser? history_browser = null;
 		private Android.BootstrapConnectionAdd? bootstrap_dialog = null;
 		public Gtk.Label startup_status_label;
+		private Adw.ToastOverlay toast_overlay;
 		private Adw.Banner tool_error_banner;
 		private Adw.ViewStack pane_stack;
 		private bool is_tablet = false;
@@ -199,6 +200,10 @@ namespace OLLMapp
 						this.tool_error_banner.revealed = true;
 						return;
 
+					case "Toast.show":
+						this.toast_overlay.add_toast(new Adw.Toast(notif.message));
+						return;
+
 					case "Alert.show":
 						var alert = new Adw.AlertDialog("Alert", notif.message);
 						alert.add_response("ok", "OK");
@@ -335,7 +340,10 @@ namespace OLLMapp
 			} else {
 				toolbar_view.content = this.view_stack;
 			}
-			this.content = toolbar_view;
+			this.toast_overlay = new Adw.ToastOverlay() {
+				child = toolbar_view
+			};
+			this.content = this.toast_overlay;
 
 			(this as Gtk.Widget).realize.connect(() => {
 				this.load_config_and_initialize.begin();
