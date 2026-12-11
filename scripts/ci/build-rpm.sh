@@ -84,14 +84,17 @@ case "${ID}" in
       "${pkgconfig_deps[@]}"
     # humanity-icon-theme is retired in Fedora. meson install copies its
     # mime SVGs, so take the current openSUSE Tumbleweed noarch build.
+    # The index keeps the previous build. Mirrors 404 that file. Use the
+    # newest name.
     humanity_base=https://download.opensuse.org/tumbleweed/repo/oss/noarch
     humanity_list="$(curl -fsSL "${humanity_base}/" \
       | grep -o 'humanity-icon-theme-[^"<> ]*\.noarch\.rpm' || true)"
-    humanity_rpm="${humanity_list%%$'\n'*}"
+    humanity_rpm="$(printf '%s\n' "$humanity_list" | sort -uV | tail -n 1)"
     if [ -z "${humanity_rpm}" ]; then
       echo "Could not find humanity-icon-theme on openSUSE Tumbleweed" >&2
       exit 1
     fi
+    echo "Installing ${humanity_rpm}"
     run_root curl -fsSL -o /tmp/humanity-icon-theme.rpm \
       "${humanity_base}/${humanity_rpm}"
     run_root dnf -y install --setopt=install_weak_deps=False --nogpgcheck \
