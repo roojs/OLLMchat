@@ -31,6 +31,12 @@ namespace OLLMrpc.Transport
 		public uint16 min_port { get; set; default = 1024; }
 
 		/**
+		 * Matches the desktop property. This stub does not load
+		 * or publish a UUID. Stays empty.
+		 */
+		public string server_uuid { get; private set; default = ""; }
+
+		/**
 		 * Matches the desktop property. This stub does not publish.
 		 */
 		public Gee.HashMap<string, string> txt {

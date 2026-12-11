@@ -11,7 +11,21 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.24] - Unreleased
+## [1.4.25] - Unreleased
+
+Work since **1.4.24** (2026-12-05).
+
+### Added
+
+- `PairPublish.server_uuid` is the persisted pairing UUID. Linux stores it as `server-uuid` in the user data directory and publishes it as TXT `id`.
+
+### Changed
+
+- File contents are read through the file daemon. A buffer with unsaved edits keeps that text.
+- `<<write>>` SEARCH/REPLACE matches whole lines and ignores leading indentation. Several matches in one file are an error, and a failed hunk leaves the buffer unchanged.
+- A successful edit updates the matched ranges in the open editor instead of replacing the whole buffer.
+
+## [1.4.24] - 2026-12-05
 
 Work since **1.4.23** (2026-12-04).
 

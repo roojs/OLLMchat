@@ -23,8 +23,9 @@ namespace OLLMrpc.Transport
 	 *
 	 * {@link start} sends PTR, SRV, one A record per address, and a TXT
 	 * record with ''id'' and any extra {@link txt} pairs for ''_rpc._tcp''
-	 * in ''.local''. The id is created once and kept in the user data
-	 * directory. {@link stop} withdraws the records.
+	 * in ''.local''. The UUID is created once and kept as
+	 * ''server-uuid'' under the user data directory.
+	 * {@link stop} withdraws the records.
 	 *
 	 * == Example ==
 	 *
@@ -38,7 +39,14 @@ namespace OLLMrpc.Transport
 	{
 		private string[] addresses = {};
 		private uint16 port = 0;
-		private string server_id = "";
+
+		/**
+		 * Persisted UUID published as TXT ''id'' on ''_rpc._tcp''.
+		 *
+		 * Loaded in {@link start} from ''server-uuid'' under the
+		 * user data directory. Empty until then.
+		 */
+		public string server_uuid { get; private set; default = ""; }
 		private bool up = false;
 		private Avahi.Client? client = null;
 		private Avahi.EntryGroup? group = null;
@@ -96,7 +104,7 @@ namespace OLLMrpc.Transport
 				this.failed();
 				return false;
 			}
-			var id_path = GLib.Path.build_filename(id_dir, "server-id");
+			var id_path = GLib.Path.build_filename(id_dir, "server-uuid");
 			var id = "";
 			try {
 				GLib.FileUtils.get_contents(id_path, out id);
@@ -113,7 +121,7 @@ namespace OLLMrpc.Transport
 					return false;
 				}
 			}
-			this.server_id = id;
+			this.server_uuid = id;
 			if (this.client == null) {
 				var client = new Avahi.Client(Avahi.ClientFlags.NO_FAIL);
 				var group = new Avahi.EntryGroup();
@@ -213,7 +221,7 @@ namespace OLLMrpc.Transport
 					}
 					this.record.set(entry.key, entry.value);
 				}
-				this.record.set("id", this.server_id);
+				this.record.set("id", this.server_uuid);
 			} catch (Avahi.Error e) {
 				return false;
 			}
