@@ -1,6 +1,6 @@
 # Startup and project load behavior does not match spec 1
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -43,11 +43,11 @@ None.
 
 ### Codebase observed behavior
 
-- **1.1:** [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) defines `close_file()`, but nothing calls it; [`liboccoder/CoderView.vala`](../../liboccoder/CoderView.vala) `projects.chosen` only updates `this.files.project` and activates the file overlay.
-- **1.3.2–1.3.4:** [`ollmfilesd/FileWithHistory.vala`](../../ollmfilesd/FileWithHistory.vala) `pending()` only checks rows that already have `change_type = 'deleted' AND backup_path = '' AND reviewed = 0`, does not check disk state for other pending rows, and lets `query_info` throw on unreadable backups.
-- **1.3.5:** [`ollmfilesd/File.vala`](../../ollmfilesd/File.vala) `read()` replies with `INTERNAL_ERROR` on `load_contents` failure and returns without checking pending history or emitting `event.project.invalidate_cache`.
-- **1.3.6:** [`libocfiles/ReviewFiles.vala`](../../libocfiles/ReviewFiles.vala) `refresh()` emits `Banner.show` on RPC failure; [`ollmapp/Window.vala`](../../ollmapp/Window.vala) and [`ollmapp/android/OllmchatWindow.vala`](../../ollmapp/android/OllmchatWindow.vala) have no `Adw.ToastOverlay` or `Toast.show` handler.
-- **1.4:** [`liboccoder/AgentPi/Factory.vala`](../../liboccoder/AgentPi/Factory.vala), [`liboccoder/AgentFactory.vala`](../../liboccoder/AgentFactory.vala), and [`liboccoder/Skill/Factory.vala`](../../liboccoder/Skill/Factory.vala) gate `open_file(active_file)` on `review_files.get_n_items() < 1` and have no fallback to the oldest reviewable file or automatic file navigation; [`liboccoder/File/Overlay.vala`](../../liboccoder/File/Overlay.vala) does not auto-select the top-level folder on desktop; [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala) `sync_pending()` shows `"no changes need reviewing"` on an empty queue and expands `file_nav` / `file_nav_btn` when `!on_list`.
+- **1.1:** [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) defines `close_file()`, but nothing calls it; [`liboccoder/CoderView.vala`](../../../liboccoder/CoderView.vala) `projects.chosen` only updates `this.files.project` and activates the file overlay.
+- **1.3.2–1.3.4:** [`ollmfilesd/FileWithHistory.vala`](../../../ollmfilesd/FileWithHistory.vala) `pending()` only checks rows that already have `change_type = 'deleted' AND backup_path = '' AND reviewed = 0`, does not check disk state for other pending rows, and lets `query_info` throw on unreadable backups.
+- **1.3.5:** [`ollmfilesd/File.vala`](../../../ollmfilesd/File.vala) `read()` replies with `INTERNAL_ERROR` on `load_contents` failure and returns without checking pending history or emitting `event.project.invalidate_cache`.
+- **1.3.6:** [`libocfiles/ReviewFiles.vala`](../../../libocfiles/ReviewFiles.vala) `refresh()` emits `Banner.show` on RPC failure; [`ollmapp/Window.vala`](../../../ollmapp/Window.vala) and [`ollmapp/android/OllmchatWindow.vala`](../../../ollmapp/android/OllmchatWindow.vala) have no `Adw.ToastOverlay` or `Toast.show` handler.
+- **1.4:** [`liboccoder/AgentPi/Factory.vala`](../../../liboccoder/AgentPi/Factory.vala), [`liboccoder/AgentFactory.vala`](../../../liboccoder/AgentFactory.vala), and [`liboccoder/Skill/Factory.vala`](../../../liboccoder/Skill/Factory.vala) gate `open_file(active_file)` on `review_files.get_n_items() < 1` and have no fallback to the oldest reviewable file or automatic file navigation; [`liboccoder/File/Overlay.vala`](../../../liboccoder/File/Overlay.vala) does not auto-select the top-level folder on desktop; [`liboccoder/Diff/ReviewBar.vala`](../../../liboccoder/Diff/ReviewBar.vala) `sync_pending()` shows `"no changes need reviewing"` on an empty queue and expands `file_nav` / `file_nav_btn` when `!on_list`.
 
 ### Debugging
 
@@ -61,9 +61,9 @@ None.
 
 ### Proposed fix
 
-### ✔️ Phase 1 — Close previous open file on project switch (1.1)
+### ✅ Phase 1 — Close previous open file on project switch (1.1)
 
-- [`liboccoder/CoderView.vala`](../../liboccoder/CoderView.vala) — `projects.chosen`
+- [`liboccoder/CoderView.vala`](../../../liboccoder/CoderView.vala) — `projects.chosen`
 
 #### Remove
 
@@ -98,9 +98,9 @@ None.
 			});
 ```
 
-### ✔️ Phase 2 — Reconcile missing pending files and unreadable backups (1.3.2–1.3.4)
+### ✅ Phase 2 — Reconcile missing pending files and unreadable backups (1.3.2–1.3.4)
 
-- [`ollmfilesd/FileWithHistory.vala`](../../ollmfilesd/FileWithHistory.vala) — `pending()`
+- [`ollmfilesd/FileWithHistory.vala`](../../../ollmfilesd/FileWithHistory.vala) — `pending()`
   - Reconcile all pending (`reviewed = 0`) rows in `root_scope` before running the queue SQL.
   - For any pending file whose disk state is missing or cannot be determined, walk that `filebase_id`'s rows newest-first (stopping at the first `reviewed != 0` row) to find the first readable, non-empty backup.
   - Keep one `deleted` pending row pointing at that backup if found; otherwise mark the pending rows `reviewed = 1` (leaving `status = 0`) and clear `filebase.is_need_approval`.
@@ -266,9 +266,9 @@ None.
 			}
 ```
 
-### ✔️ Phase 3 — Notify when a file operation finds stale pending history (1.3.5)
+### ✅ Phase 3 — Notify when a file operation finds stale pending history (1.3.5)
 
-- [`ollmfilesd/File.vala`](../../ollmfilesd/File.vala) — `read()`
+- [`ollmfilesd/File.vala`](../../../ollmfilesd/File.vala) — `read()`
   - Reply to `File.read` first, then check if the active project has pending history for the missing path and emit `event.project.invalidate_cache`.
 
 #### Remove
@@ -313,9 +313,9 @@ None.
 			}
 ```
 
-### ✔️ Phase 4 — Toast queue errors instead of header banners (1.3.6)
+### ✅ Phase 4 — Toast queue errors instead of header banners (1.3.6)
 
-- [`libocfiles/ReviewFiles.vala`](../../libocfiles/ReviewFiles.vala) — `refresh()`
+- [`libocfiles/ReviewFiles.vala`](../../../libocfiles/ReviewFiles.vala) — `refresh()`
 
 #### Remove
 
@@ -335,7 +335,7 @@ None.
 					});
 ```
 
-- [`ollmapp/Window.vala`](../../ollmapp/Window.vala) — add `toast_overlay` field, wrap `toolbar_view`, and handle `Toast.show`
+- [`ollmapp/Window.vala`](../../../ollmapp/Window.vala) — add `toast_overlay` field, wrap `toolbar_view`, and handle `Toast.show`
 
 #### Remove
 
@@ -389,7 +389,7 @@ None.
 			this.set_content(this.toast_overlay);
 ```
 
-- [`ollmapp/android/OllmchatWindow.vala`](../../ollmapp/android/OllmchatWindow.vala) — add `toast_overlay` field, wrap `toolbar_view`, and handle `Toast.show`
+- [`ollmapp/android/OllmchatWindow.vala`](../../../ollmapp/android/OllmchatWindow.vala) — add `toast_overlay` field, wrap `toolbar_view`, and handle `Toast.show`
 
 #### Remove
 
@@ -443,9 +443,9 @@ None.
 			this.content = this.toast_overlay;
 ```
 
-### ✔️ Phase 5 — Project open fallback order, auto file navigation, and `ReviewBar` layout (1.4)
+### ✅ Phase 5 — Project open fallback order, auto file navigation, and `ReviewBar` layout (1.4)
 
-- [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala) — `sync_pending()`
+- [`liboccoder/Diff/ReviewBar.vala`](../../../liboccoder/Diff/ReviewBar.vala) — `sync_pending()`
   - Hide the bar when the queue is empty and there is no completed review to keep on screen.
   - Keep `file_nav` and `file_nav_btn` non-expanding at the bottom left when `!on_list`.
 
@@ -541,7 +541,7 @@ None.
 				this.file_count, this.visible.to_string());
 ```
 
-- [`liboccoder/File/Overlay.vala`](../../liboccoder/File/Overlay.vala) — `activate()`
+- [`liboccoder/File/Overlay.vala`](../../../liboccoder/File/Overlay.vala) — `activate()`
   - On desktop, select the top-level project folder once loaded when no folder is selected so its contents show without a click.
 
 #### Remove
@@ -579,7 +579,7 @@ None.
 				this.entry.text = "";
 ```
 
-- [`liboccoder/AgentPi/Factory.vala`](../../liboccoder/AgentPi/Factory.vala), [`liboccoder/AgentFactory.vala`](../../liboccoder/AgentFactory.vala), and [`liboccoder/Skill/Factory.vala`](../../liboccoder/Skill/Factory.vala) — identical startup open-file block after `restore_active_state`
+- [`liboccoder/AgentPi/Factory.vala`](../../../liboccoder/AgentPi/Factory.vala), [`liboccoder/AgentFactory.vala`](../../../liboccoder/AgentFactory.vala), and [`liboccoder/Skill/Factory.vala`](../../../liboccoder/Skill/Factory.vala) — identical startup open-file block after `restore_active_state`
 
 #### Remove
 
@@ -623,7 +623,8 @@ None.
 
 ### LLM
 
-- ℹ️ Spec source: [`docs/specifications/file-01-startup-and-project-load.md`](../specifications/file-01-startup-and-project-load.md).
-- ℹ️ Related open/applied bug for **1.2**: [`docs/bugs/2026-12-05-ISSUE-startup-project-rescan-skipped.md`](2026-12-05-ISSUE-startup-project-rescan-skipped.md) (`Status: ✔️`, applied in `ollmfilesd/ProjectManager.vala`, awaiting rebuild/restart verify).
-- ℹ️ Related closed bugs: [`docs/bugs/done/2026-12-05-CLOSED-deleted-file-approval-without-content.md`](done/2026-12-05-CLOSED-deleted-file-approval-without-content.md), [`docs/bugs/done/2026-12-05-CLOSED-deleted-file-shown-empty.md`](done/2026-12-05-CLOSED-deleted-file-shown-empty.md), [`docs/bugs/done/2026-11-16-FIXED-diff-preview-open-and-map.md`](done/2026-11-16-FIXED-diff-preview-open-and-map.md).
+- ℹ️ Spec source: [`docs/specifications/file-01-startup-and-project-load.md`](../../specifications/file-01-startup-and-project-load.md).
+- ℹ️ Related open/applied bug for **1.2**: [`docs/bugs/2026-12-05-ISSUE-startup-project-rescan-skipped.md`](../2026-12-05-ISSUE-startup-project-rescan-skipped.md) (`Status: ✔️`, applied in `ollmfilesd/ProjectManager.vala`, awaiting rebuild/restart verify).
+- ℹ️ Related closed bugs: [`docs/bugs/done/2026-12-05-CLOSED-deleted-file-approval-without-content.md`](2026-12-05-CLOSED-deleted-file-approval-without-content.md), [`docs/bugs/done/2026-12-05-CLOSED-deleted-file-shown-empty.md`](2026-12-05-CLOSED-deleted-file-shown-empty.md), [`docs/bugs/done/2026-11-16-FIXED-diff-preview-open-and-map.md`](2026-11-16-FIXED-diff-preview-open-and-map.md).
 - ℹ️ Note on Phase 5 (`AgentFactory.vala` and `Skill/Factory.vala`): indentation in those two files is one tab shallower than `AgentPi/Factory.vala`; adjust leading tabs when applying.
+- ✅ User confirmed the spec 1 changes done on 2026-12-12. Moved from `docs/bugs/2026-12-10-ISSUE-startup-project-load-spec-mismatches.md`.

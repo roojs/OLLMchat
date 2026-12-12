@@ -164,44 +164,63 @@ replacement lines
 			if (block.changes.size == 0) {
 				edit.replacement = block.segment_body;
 			}
+			var before = "";
+			if (capture.staged.has_key(file.path)) {
+				before = capture.staged.get(file.path);
+			}
+			if (!capture.staged.has_key(file.path)) {
+				if (file.buffer == null || !file.buffer.is_loaded) {
+					this.project_manager.buffer_provider.create_buffer(file);
+					try {
+						yield file.buffer.read_async();
+					} catch (GLib.Error e) {
+						edit.result = "Error loading " + path + ": " + e.message;
+						capture.changes.add(edit);
+						capture.applying -= 1;
+						if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
+							capture.flush.begin();
+						}
+						return;
+					}
+				}
+				before = file.buffer.contents();
+			}
+			edit.from_source = true;
+			edit.source_text = before;
 			yield edit.apply_changes();
 			capture.changes.add(edit);
 			if (edit.result != "applied") {
 				capture.applying -= 1;
 				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
-					capture.send_response();
-					capture.changes.clear();
-					capture.parser.start();
-					capture.turn_done = false;
+					capture.flush.begin();
 				}
 				return;
 			}
-			file.is_need_approval = true;
-			file.last_change_type = file.id > 0 ? "modified" : "added";
-			try {
-				yield file.rpc_write();
-				if (file.last_change_type == "added" && file.id <= 0) {
-					yield file.to_real();
-				}
-			} catch (GLib.Error e) {
-				edit.result = "Error writing " + path + ": " + e.message;
-				capture.applying -= 1;
-				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
-					capture.send_response();
-					capture.changes.clear();
-					capture.parser.start();
-					capture.turn_done = false;
-				}
-				return;
+			if (!capture.baseline.has_key(file.path)) {
+				capture.baseline.set(file.path, before);
 			}
-			yield this.project_manager.review_files.refresh();
+			capture.staged.set(file.path, edit.source_text);
+			if (this.project_manager.active_file == file) {
+				file.pending_update = true;
+				if (file.buffer.get_text() != before) {
+					file.buffer.replace_text(before);
+				}
+				if (edit.edits.size == 0) {
+					file.staged_edits.clear();
+					file.buffer.replace_text(edit.source_text);
+				}
+				if (edit.edits.size > 0) {
+					file.buffer.apply_ranges(edit.edits, edit.source_text);
+				}
+				foreach (var hunk in edit.edits) {
+					file.staged_edits.add(hunk);
+				}
+				this.project_manager.file_staged(file);
+			}
 			this.change_done(path, edit);
 			capture.applying -= 1;
 			if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
-				capture.send_response();
-				capture.changes.clear();
-				capture.parser.start();
-				capture.turn_done = false;
+				capture.flush.begin();
 			}
 		}
 		

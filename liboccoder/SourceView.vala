@@ -201,6 +201,40 @@ namespace OLLMcoder
 					}
 					this.open_file.begin(file);
 				});
+				this.manager.file_staged.connect((file) => {
+					if (this.current_file != file) {
+						return;
+					}
+					var parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+					foreach (var hunk in file.staged_edits) {
+						var old_n = hunk.end - hunk.start;
+						var new_n = 0;
+						var add_text = hunk.replacement;
+						if (add_text != "") {
+							new_n = add_text.split("\n").length;
+							if (add_text.has_suffix("\n")) {
+								new_n -= 1;
+							}
+						}
+						var at = hunk.start;
+						var part = new OLLMfiles.FileDiffPart() {
+							old_line_start = at,
+							old_line_end = old_n < 1 ? at - 1 : at + old_n - 1,
+							new_line_start = at,
+							new_line_end = new_n < 1 ? at - 1 : at + new_n - 1,
+							hunk_remove = hunk.removed,
+							hunk_add = add_text.has_suffix("\n") ?
+								add_text.substring(0, add_text.length - 1) : add_text
+						};
+						part.update_sum();
+						parts.add(part);
+					}
+					this.change_view.parts.clear();
+					this.change_view.empty = true;
+					var proposal = this.change_view.proposal(file, parts);
+					this.change_view.apply(proposal);
+					this.review_bar.update_diff(parts, this.review_bar.file_index);
+				});
 			
 				this.save_button = new Gtk.Button.from_icon_name("media-floppy") {
 					tooltip_text = "Save file",
@@ -1292,35 +1326,10 @@ namespace OLLMcoder
 					return;
 				}
 			
-				// Copy every line that is not red. Red lines are the old
-				// text. They are not on the server, and the remove tag
-				// already refuses typing there.
+				// Red lines are the old text. They are not on the server.
 				var file = this.current_file;
-				var editor = this.source_view.buffer as GtkSource.Buffer;
-				var remove_tag = editor.tag_table.lookup("diff-remove");
-				var kept = new GLib.StringBuilder();
-				Gtk.TextIter cursor;
-				editor.get_start_iter(out cursor);
-				while (!cursor.is_end()) {
-					var line_end = cursor;
-					if (!line_end.ends_line()) {
-						line_end.forward_to_line_end();
-					}
-					if (remove_tag != null && cursor.has_tag(remove_tag)) {
-						if (!cursor.forward_line()) {
-							break;
-						}
-						continue;
-					}
-					if (kept.len > 0) {
-						kept.append_c('\n');
-					}
-					kept.append(editor.get_text(cursor, line_end, false));
-					if (!cursor.forward_line()) {
-						break;
-					}
-				}
-				(file.buffer as GtkSource.Buffer).set_text(kept.str, -1);
+				var kept = file.buffer.contents();
+				(file.buffer as GtkSource.Buffer).set_text(kept, -1);
 				try {
 					yield file.buffer.sync_to_file();
 				} catch (Error e) {

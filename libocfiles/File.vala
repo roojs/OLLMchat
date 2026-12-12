@@ -52,6 +52,20 @@ namespace OLLMfiles
 	 */
 	public class File : FileBase
 	{
+		/**
+		 * This response has staged the open file, and the end
+		 * save has not finished.
+		 */
+		public bool pending_update = false;
+
+		/**
+		 * Hunks staged onto this file during the current response.
+		 * Cleared when the model reply is sent.
+		 */
+		public Gee.ArrayList<FileChange> staged_edits {
+			get; set; default = new Gee.ArrayList<FileChange>();
+		}
+
 		public static void rpc_register()
 		{
 			OLLMrpc.Bin.register("File", typeof(File));

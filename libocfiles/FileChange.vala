@@ -59,6 +59,31 @@ namespace OLLMfiles
 		public string replacement { get; set; default = ""; }
 
 		/**
+		 * Clean text to match. When {@link from_source} is set,
+		 * {@link apply_changes} writes the result back here and
+		 * does not publish to the buffer.
+		 */
+		public string source_text = "";
+
+		/**
+		 * True when {@link source_text} is the text to match,
+		 * including when that text is empty.
+		 */
+		public bool from_source = false;
+
+		/**
+		 * Lines the hunk replaced, joined by the file's newline.
+		 */
+		public string removed = "";
+
+		/**
+		 * One entry per successful hunk from {@link apply_changes}.
+		 */
+		public Gee.ArrayList<FileChange> edits {
+			get; set; default = new Gee.ArrayList<FileChange>();
+		}
+
+		/**
 		 * Hunk rows for {@link apply_changes}.
 		 *
 		 * Empty means ''replacement'' is the whole file.
@@ -388,6 +413,12 @@ namespace OLLMfiles
 			}
 			this.file.manager.buffer_provider.create_buffer(this.file);
 			if (this.parts.size == 0) {
+				if (this.from_source) {
+					this.source_text = this.replacement;
+					this.result = "applied";
+					this.completed = true;
+					return;
+				}
 				this.file.buffer.replace_text(this.replacement);
 				this.result = "applied";
 				this.completed = true;
@@ -403,7 +434,7 @@ namespace OLLMfiles
 					return;
 				}
 			}
-			var contents = this.file.buffer.get_text();
+			var contents = this.from_source ? this.source_text : this.file.buffer.get_text();
 			var edits = new Gee.ArrayList<FileChange>();
 			var hunk_trim = /^[ \t]+|\r\z/;
 			var search_body = "";
@@ -506,7 +537,8 @@ namespace OLLMfiles
 					edits.add(new FileChange(this.file) {
 						start = this.start,
 						end = this.end,
-						replacement = this.replacement
+						replacement = this.replacement,
+						removed = string.joinv(newline, matched)
 					});
 				}
 				contents = contents.substring(0, match_offset) + this.replacement +
@@ -515,6 +547,13 @@ namespace OLLMfiles
 			if (have_search) {
 				this.result = "SEARCH without REPLACE.";
 				this.has_error = true;
+				this.completed = true;
+				return;
+			}
+			if (this.from_source) {
+				this.source_text = contents;
+				this.edits = edits;
+				this.result = "applied";
 				this.completed = true;
 				return;
 			}

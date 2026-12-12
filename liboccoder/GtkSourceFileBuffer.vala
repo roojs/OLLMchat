@@ -148,6 +148,37 @@ namespace OLLMcoder
 			}
 			this.end_user_action();
 		}
+
+		/**
+		 * {@inheritDoc}
+		 */
+		public string contents()
+		{
+			var remove_tag = this.tag_table.lookup("diff-remove");
+			var kept = new GLib.StringBuilder();
+			Gtk.TextIter cursor;
+			this.get_start_iter(out cursor);
+			while (!cursor.is_end()) {
+				var line_end = cursor;
+				if (!line_end.ends_line()) {
+					line_end.forward_to_line_end();
+				}
+				if (remove_tag != null && cursor.has_tag(remove_tag)) {
+					if (!cursor.forward_line()) {
+						break;
+					}
+					continue;
+				}
+				if (kept.len > 0) {
+					kept.append_c('\n');
+				}
+				kept.append(((Gtk.TextBuffer) this).get_text(cursor, line_end, false));
+				if (!cursor.forward_line()) {
+					break;
+				}
+			}
+			return kept.str;
+		}
 		
 		/**
 		 * Get text from buffer, optionally limited to a line range.

@@ -96,6 +96,21 @@ namespace OLLMfiles
 		 * @param contents validated final text for the headless buffer
 		 */
 		public abstract void apply_ranges(Gee.List<FileChange> edits, string contents);
+
+		/**
+		 * File text for matching and saving.
+		 *
+		 * Red review lines are left out. Those lines are old text
+		 * painted into the editor. They are not part of the file.
+		 * {@link get_text} still returns the buffer with them included.
+		 *
+		 * Unsaved editor edits stay in. A GTK buffer skips every line
+		 * tagged ''diff-remove''. A headless buffer returns
+		 * {@link get_text}.
+		 *
+		 * @return file text with the red review lines removed
+		 */
+		public abstract string contents();
 		
 		/**
 		 * Get text from buffer, optionally limited to a line range.

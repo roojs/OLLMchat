@@ -41,6 +41,21 @@ namespace OLLMtools.EditMode
 		private Tool apply_tool;
 		public int applying { get; set; default = 0; }
 		public bool turn_done { get; set; default = false; }
+
+		/**
+		 * Clean working text for each existing path in this response.
+		 */
+		public Gee.HashMap<string, string> staged {
+			get; private set; default = new Gee.HashMap<string, string>();
+		}
+
+		/**
+		 * Clean text from the first time each path was staged.
+		 * The start of {@link staged}, kept for the pending review.
+		 */
+		public Gee.HashMap<string, string> baseline {
+			get; private set; default = new Gee.HashMap<string, string>();
+		}
 		
 		// Fence streams set this. Always-on streams never read it.
 		private OLLMfiles.File? fence_file = null;
@@ -772,6 +787,27 @@ namespace OLLMtools.EditMode
 		}
 		
 		/**
+		 * Send the model reply for the staged edits.
+		 *
+		 * Phase 2 writes the files here before the reply. This
+		 * phase only sends the summary and drops the working copy.
+		 */
+		public async void flush()
+		{
+			if (!this.request.message_completed || this.request.chat_response == null) {
+				return;
+			}
+			if (this.processing_change || this.pending_changes.size > 0) {
+				return;
+			}
+			this.send_response();
+			this.changes.clear();
+			this.parser.start();
+			this.turn_done = false;
+			this.request.message_completed = false;
+		}
+
+		/**
 		 * Send response to LLM after all changes are applied.
 		 * 
 		 * Builds summary of applied changes and sends response to LLM.
@@ -819,6 +855,17 @@ namespace OLLMtools.EditMode
 				 	string.joinv("\n", summary_lines) + "\n";
 			}
 
+			foreach (var stage_path in this.staged.keys) {
+				var staged_file =
+					this.apply_tool.project_manager.file_cache.get(stage_path) as OLLMfiles.File;
+				if (staged_file == null) {
+					continue;
+				}
+				staged_file.pending_update = false;
+				staged_file.staged_edits.clear();
+			}
+			this.staged.clear();
+			this.baseline.clear();
 			if (this.watch_actions) {
 				this.request.reply_with_errors(this.request.chat_response, summary, "");
 				return;

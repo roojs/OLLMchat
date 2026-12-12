@@ -83,6 +83,14 @@ namespace OLLMfiles
 		{
 			this.replace_text(contents);
 		}
+
+		/**
+		 * {@inheritDoc}
+		 */
+		public string contents()
+		{
+			return this.get_text();
+		}
 		
 		/**
 		 * Get text from buffer, optionally limited to a line range.

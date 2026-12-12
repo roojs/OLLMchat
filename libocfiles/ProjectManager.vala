@@ -87,6 +87,15 @@ namespace OLLMfiles
 		public signal void file_writing(File file);
 
 		/**
+		 * An existing file's staged text was applied to the open buffer.
+		 *
+		 * Local only. The file server does not have this text yet.
+		 *
+		 * @param file open file that was updated
+		 */
+		public signal void file_staged(File file);
+
+		/**
 		 * Server notification from the current {@link rpc}, re-emitted
 		 * here so listeners survive {@link replace_rpc}. Connect to this,
 		 * not to ''rpc.notification''.
