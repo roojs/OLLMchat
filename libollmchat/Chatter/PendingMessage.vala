@@ -94,7 +94,8 @@ namespace OLLMchat.Chatter
 
 			try {
 				yield agent.fill_model();
-				yield agent.chat().send(outbound, this.cancellable);
+				var response = yield agent.chat().send(outbound, this.cancellable);
+				yield agent.finish_message(response);
 			} finally {
 				agent.session.is_running = false;
 				agent.session.manager.agent_status_change();

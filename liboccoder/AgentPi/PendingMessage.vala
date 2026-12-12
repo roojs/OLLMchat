@@ -112,7 +112,8 @@ Markdown links such as [#user-1](#user-1) or [#tool-6](#tool-6) refer to stored 
 
 			try {
 				yield agent.fill_model();
-				yield agent.chat().send(outbound, this.cancellable);
+				var response = yield agent.chat().send(outbound, this.cancellable);
+				yield agent.finish_message(response);
 				while (agent.message_queue.get_n_items() > 0) {
 					var follow_batch = new Gee.ArrayList<OLLMchat.Message>();
 					while (agent.message_queue.get_n_items() > 0) {
@@ -133,10 +134,7 @@ Markdown links such as [#user-1](#user-1) or [#tool-6](#tool-6) refer to stored 
 						agent.session);
 					var follow_response = yield agent.chat().send_append(
 						follow_batch, this.cancellable);
-					if (follow_response.done &&
-							follow_response.message.tool_calls.size > 0) {
-						yield agent.chat().toolsReply(follow_response);
-					}
+					yield agent.finish_message(follow_response);
 				}
 				this.done.set_value(true);
 

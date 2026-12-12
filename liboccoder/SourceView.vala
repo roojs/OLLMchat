@@ -229,6 +229,13 @@ namespace OLLMcoder
 						part.update_sum();
 						parts.add(part);
 					}
+					for (var i = 0; i < parts.size; i++) {
+						if (i >= file.staged_parts.size) {
+							break;
+						}
+						parts.get(i).accepted = file.staged_parts.get(i).accepted;
+					}
+					file.staged_parts = parts;
 					this.change_view.parts.clear();
 					this.change_view.empty = true;
 					var proposal = this.change_view.proposal(file, parts);

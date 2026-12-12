@@ -1554,6 +1554,25 @@ namespace OLLMcoder.Diff
 			var part_index = this.active;
 			var before = this.parts.get(part_index);
 			var file = this.source_view.current_file;
+			if (file != null && file.pending_update) {
+				before.accepted = action;
+				switch (action) {
+					case 1:
+						this.hunks.get(part_index).decision = HunkDecision.ACCEPTED;
+						break;
+					case -1:
+						this.hunks.get(part_index).decision = HunkDecision.REJECTED;
+						break;
+					default:
+						this.hunks.get(part_index).decision = HunkDecision.PENDING;
+						break;
+				}
+				if (action != 0) {
+					this.next();
+				}
+				this.map_area.queue_draw();
+				return;
+			}
 			this.part_sending = true;
 			OLLMrpc.Response response;
 			try {
@@ -1670,6 +1689,14 @@ namespace OLLMcoder.Diff
 		 */
 		private async void decide_file(int64 history_id, int action)
 		{
+			var file = this.source_view.current_file;
+			if (file != null && file.pending_update) {
+				foreach (var part in this.parts) {
+					part.accepted = action;
+				}
+				this.map_area.queue_draw();
+				return;
+			}
 			OLLMrpc.Response response;
 			try {
 				response = yield this.source_view.manager.rpc.call(new OLLMrpc.Request() {
@@ -1690,7 +1717,6 @@ namespace OLLMcoder.Diff
 			if (this.queue.get(this.file_index).approve_id != history_id) {
 				return;
 			}
-			var file = this.source_view.current_file;
 			if (file == null) {
 				return;
 			}

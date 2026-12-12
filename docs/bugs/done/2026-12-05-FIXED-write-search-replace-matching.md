@@ -434,4 +434,4 @@ After adding the tests above, update the checkpoints for the final whole-file wr
 - ✔️ All 10 targeted tests passed (review flow, write stream, stacked review, and Markdown). The remote-only GTK and headless cases verify daemon loading and saving, ambiguity with the path and match count, no partial edits on failure, contextual retries, CRLF and unterminated EOF preservation, and an empty replacement that deletes the matched line. Valadoc built.
 - ℹ️ Scope: existing-file hunks in [approval/review flow §2.3](../../specifications/file-02-agent-editing-flow.md#23-existing-files-and-edits-outside-the-stream). This report does not change the new-file streaming flow.
 - ℹ️ [`liboctools/WriteFile/Request.vala`](../../../liboctools/WriteFile/Request.vala) and other callers of the generic buffer `locate` are unchanged.
-- ℹ️ [Saving at the response boundary](../2026-12-06-FEATURE-write-save-at-response-boundary.md) remains open.
+- ℹ️ [The working copy is applied](2026-12-06-FIXED-write-save-at-response-boundary.md). [Saving at the response boundary](../2026-12-12-FEATURE-save-existing-files-at-response-end.md) remains open.

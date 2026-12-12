@@ -66,6 +66,15 @@ namespace OLLMfiles
 			get; set; default = new Gee.ArrayList<FileChange>();
 		}
 
+		/**
+		 * Local diff parts for the staged open file.
+		 * Accept and Reject set {@link OLLMfiles.FileDiffPart.accepted}
+		 * here until {@link OLLMtools.EditMode.Stream.flush} sends them.
+		 */
+		public Gee.ArrayList<FileDiffPart> staged_parts {
+			get; set; default = new Gee.ArrayList<FileDiffPart>();
+		}
+
 		public static void rpc_register()
 		{
 			OLLMrpc.Bin.register("File", typeof(File));
@@ -474,8 +483,10 @@ namespace OLLMfiles
 		 * ''base_type'': ''f'' file (default), ''d'' directory,
 		 * ''fa'' symlink. Directories and symlinks use empty ''content'';
 		 * symlinks set ''target''. Optional ''unix_mode'' applies rwx after
-		 * the op.
+		 * the op. ''fill_empty'' true copies the buffer when ''content''
+		 * is empty. Pass false to write an empty file.
 		 *
+		 * @param fill_empty use the buffer when content is empty
 		 * @return false when path is empty
 		 * @throws GLib.Error if the RPC fails
 		 */
@@ -483,14 +494,15 @@ namespace OLLMfiles
 			string content = "",
 			string base_type = "f",
 			string target = "",
-			uint unix_mode = 0
+			uint unix_mode = 0,
+			bool fill_empty = true
 		) throws GLib.Error
 		{
 			if (this.path.length == 0) {
 				return false;
 			}
 			var write_content = content;
-			if (write_content == "" && this.buffer != null && base_type == "f") {
+			if (fill_empty && write_content == "" && this.buffer != null && base_type == "f") {
 				write_content = this.buffer.get_text();
 			}
 

@@ -91,7 +91,8 @@ namespace OLLMcoder
 
 				yield this.fill_model();
 
-				yield this.chat_call.send(outbound, cancellable);
+				var response = yield this.chat_call.send(outbound, cancellable);
+				yield this.finish_message(response);
 			} finally {
 				this.session.is_running = false;
 				this.session.manager.agent_status_change();

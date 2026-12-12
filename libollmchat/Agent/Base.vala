@@ -82,6 +82,23 @@ namespace OLLMchat.Agent
 		 * Used by tools to know when message is done and they can process/finalize.
 		 */
 		public signal void message_completed(OLLMchat.Response.Chat response);
+
+		/**
+		 * Tools that have called {@link hold_reply} and have not
+		 * called {@link want_reply} yet.
+		 */
+		public int reply_holds = 0;
+
+		/**
+		 * Response messages handed over with {@link want_reply}.
+		 *
+		 * {@link execute_tools} takes them when this turn has tool
+		 * calls. {@link finish_message} sends them when it does not.
+		 */
+		public Gee.ArrayList<Message> replies {
+			get; set;
+			default = new Gee.ArrayList<Message>();
+		}
 		
 		/**
 		 * Tool requests still hooked to agent stream signals and Stop lookup.
@@ -205,11 +222,18 @@ namespace OLLMchat.Agent
 		 * - Creating tool reply messages
 		 * - Error handling (creates tool_call_fail message on error, continues with next tool)
 		 * 
+		 * Waits for {@link hold_reply} before the first tool runs.
+		 * {@link want_reply} messages are appended to the result.
+		 *
 		 * @param tool_calls The list of tool calls to execute
-		 * @return Array of tool reply messages (tool_reply or tool_call_fail messages)
+		 * @return Tool replies, then any {@link want_reply} messages
 		 */
 		public virtual async Gee.ArrayList<Message> execute_tools(Gee.ArrayList<Response.ToolCall> tool_calls)
 		{
+			while (this.reply_holds > 0) {
+				GLib.Idle.add(this.execute_tools.callback);
+				yield;
+			}
 			var reply_messages = new Gee.ArrayList<Message>();
 			
 			foreach (var tool_call in tool_calls) {
@@ -271,7 +295,50 @@ namespace OLLMchat.Agent
 				}
 			}
 
+			foreach (var reply in this.replies) {
+				reply_messages.add(reply);
+			}
+			this.replies.clear();
 			return reply_messages;
+		}
+
+		/**
+		 * Send a tool response after a model message with no tool calls.
+		 *
+		 * Waits until every {@link hold_reply} has been released.
+		 * Does nothing when no tool called {@link want_reply}.
+		 * A later write on the next message comes back through here.
+		 *
+		 * @param response Model message that just finished
+		 * @throws GLib.Error if the next send fails
+		 */
+		public async void finish_message(Response.Chat response) throws GLib.Error
+		{
+			while (this.reply_holds > 0) {
+				GLib.Idle.add(this.finish_message.callback);
+				yield;
+			}
+			if (this.replies.size == 0) {
+				return;
+			}
+			var outbound = new Gee.ArrayList<Message>();
+			outbound.add(response.message);
+			foreach (var reply in this.replies) {
+				this.add_message(reply);
+				outbound.add(reply);
+			}
+			this.replies.clear();
+			this.session.manager.message_added(
+				new Message(
+					"ui-waiting",
+					"waiting for "
+					+ (this.session.model_usage.model != ""
+						? this.session.model_usage.display_name_with_size()
+						: "Unknown model")
+					+ " to reply"),
+				this.session);
+			var next = yield this.chat().send_append(outbound);
+			yield this.finish_message(next);
 		}
 		
 		/**
@@ -382,7 +449,7 @@ namespace OLLMchat.Agent
 				yield this.fill_model();
 
 				var response = yield this.chat_call.send(messages, cancellable);
-				// Response processed via streaming callbacks / session.handle_stream_chunk
+				yield this.finish_message(response);
 			} finally {
 				this.session.is_running = false;
 				this.session.manager.agent_status_change();
@@ -398,6 +465,25 @@ namespace OLLMchat.Agent
 		public Call.ChatBase chat()
 		{
 			return this.chat_call;
+		}
+
+		/**
+		 * {@inheritDoc}
+		 */
+		public override void hold_reply()
+		{
+			this.reply_holds++;
+		}
+
+		/**
+		 * {@inheritDoc}
+		 */
+		public override void want_reply(Message message)
+		{
+			this.replies.add(message);
+			if (this.reply_holds > 0) {
+				this.reply_holds--;
+			}
 		}
 		
 		/**

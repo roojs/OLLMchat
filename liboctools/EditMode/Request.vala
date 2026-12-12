@@ -167,6 +167,10 @@ Edit mode is on for this path. In this same assistant message only:
 				this.agent = manager.session.agent;
 				this.chat_response = response;
 				this.message_completed = true;
+				if (this.agent != null &&
+					(tool.capture.applying > 0 || tool.capture.changes.size > 0)) {
+					this.agent.hold_reply();
+				}
 				if (tool.capture.applying > 0) {
 					return;
 				}
@@ -176,11 +180,7 @@ Edit mode is on for this path. In this same assistant message only:
 					this.message_completed = false;
 					return;
 				}
-				tool.capture.send_response();
-				tool.capture.changes.clear();
-				tool.capture.parser.start();
-				tool.capture.turn_done = false;
-				this.message_completed = false;
+				tool.capture.flush.begin();
 			});
 		}
 		

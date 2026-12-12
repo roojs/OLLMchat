@@ -56,6 +56,14 @@ namespace OLLMtools.EditMode
 		public Gee.HashMap<string, string> baseline {
 			get; private set; default = new Gee.HashMap<string, string>();
 		}
+
+		private bool flushing = false;
+
+		/**
+		 * Write summary from the flush that just finished.
+		 * Empty when nothing was staged.
+		 */
+		public string saved_summary = "";
 		
 		// Fence streams set this. Always-on streams never read it.
 		private OLLMfiles.File? fence_file = null;
@@ -613,7 +621,7 @@ namespace OLLMtools.EditMode
 							this.file,
 							"Error syncing changes: " + e.message));
 					}
-					this.send_response();
+					yield this.flush();
 				}
 				return;
 			}
@@ -690,7 +698,7 @@ namespace OLLMtools.EditMode
 			// Check if AST queue is empty - if so, send response immediately
 			// Otherwise, queue processing will send response when done
 			if (this.pending_changes.size == 0 && !this.processing_change) {
-				this.send_response();
+				yield this.flush();
 			}
 		}
 		
@@ -787,24 +795,203 @@ namespace OLLMtools.EditMode
 		}
 		
 		/**
-		 * Send the model reply for the staged edits.
+		 * Save each staged file, then continue the model reply.
 		 *
-		 * Phase 2 writes the files here before the reply. This
-		 * phase only sends the summary and drops the working copy.
+		 * An open file saves {@link OLLMfiles.FileBuffer.contents}
+		 * so unsaved editor text is included and red review lines
+		 * are not. Any other path saves the staged string. A failed
+		 * path is recorded and the loop continues. Local Accept and
+		 * Reject for that open file are sent after its save.
+		 * The always-on stream hands the summary to the agent
+		 * with {@link OLLMchat.Agent.Interface.want_reply}.
+		 * The old edit-mode stream still calls {@link send_response}.
+		 *
+		 * @return the write summary
 		 */
-		public async void flush()
+		public async string flush()
 		{
-			if (!this.request.message_completed || this.request.chat_response == null) {
-				return;
+			if (this.flushing) {
+				while (this.flushing) {
+					GLib.Idle.add(this.flush.callback);
+					yield;
+				}
+				return this.saved_summary;
 			}
-			if (this.processing_change || this.pending_changes.size > 0) {
-				return;
+			this.flushing = true;
+			while (this.applying > 0) {
+				GLib.Idle.add(this.flush.callback);
+				yield;
 			}
-			this.send_response();
+			var paths = new Gee.ArrayList<string>();
+			foreach (var stage_path in this.staged.keys) {
+				paths.add(stage_path);
+			}
+			foreach (var stage_path in paths) {
+				var staged_file = this.apply_tool.project_manager.file_cache.get(stage_path)
+					as OLLMfiles.File;
+				if (staged_file == null) {
+					continue;
+				}
+				var save_text = this.staged.get(stage_path);
+				if (staged_file.pending_update && staged_file.buffer != null) {
+					save_text = staged_file.buffer.contents();
+				}
+				try {
+					yield staged_file.rpc_write(save_text, "f", "", 0, false);
+				} catch (GLib.Error e) {
+					foreach (var change in this.changes) {
+						if (change.file == null || change.file.path != stage_path) {
+							continue;
+						}
+						if (change.result != "applied") {
+							continue;
+						}
+						change.result = "Error writing " + stage_path + ": " + e.message;
+					}
+					continue;
+				}
+				if (!staged_file.pending_update) {
+					continue;
+				}
+				yield staged_file.manager.review_files.refresh();
+				if (!staged_file.manager.review_files.file_map.has_key(stage_path)) {
+					foreach (var change in this.changes) {
+						if (change.file == null || change.file.path != stage_path) {
+							continue;
+						}
+						if (change.result != "applied") {
+							continue;
+						}
+						change.result = "No history row for " + stage_path + " after writing it.";
+					}
+					staged_file.pending_update = false;
+					continue;
+				}
+				var history_id =
+					staged_file.manager.review_files.file_map.get(stage_path).approve_id;
+				OLLMrpc.Response parts_response;
+				try {
+					parts_response = yield staged_file.manager.rpc.call(new OLLMrpc.Request() {
+						method = "FileHistory.parts",
+						args = OLLMrpc.args("x", history_id)
+					});
+				} catch (GLib.Error e) {
+					foreach (var change in this.changes) {
+						if (change.file == null || change.file.path != stage_path) {
+							continue;
+						}
+						if (change.result != "applied") {
+							continue;
+						}
+						change.result = "Error loading parts for " + stage_path + ": " + e.message;
+					}
+					staged_file.pending_update = false;
+					continue;
+				}
+				if (parts_response.error != null ||
+					parts_response.retval.type() == GLib.Type.INVALID) {
+					foreach (var change in this.changes) {
+						if (change.file == null || change.file.path != stage_path) {
+							continue;
+						}
+						if (change.result != "applied") {
+							continue;
+						}
+						change.result = "Error loading parts for " + stage_path + ".";
+					}
+					staged_file.pending_update = false;
+					continue;
+				}
+				var server_parts =
+					(Gee.ArrayList<OLLMfiles.FileDiffPart>) parts_response.retval.get_object();
+				if (server_parts.size != staged_file.staged_parts.size) {
+					foreach (var change in this.changes) {
+						if (change.file == null || change.file.path != stage_path) {
+							continue;
+						}
+						if (change.result != "applied") {
+							continue;
+						}
+						change.result = "Staged parts for " + stage_path +
+							" do not match the saved history row.";
+					}
+					staged_file.pending_update = false;
+					continue;
+				}
+				for (var i = 0; i < staged_file.staged_parts.size; i++) {
+					var local = staged_file.staged_parts.get(i);
+					if (local.accepted == 0) {
+						continue;
+					}
+					var server = server_parts.get(i);
+					try {
+						yield staged_file.manager.rpc.call(new OLLMrpc.Request() {
+							method = "FileDiffPart.apply",
+							args = OLLMrpc.args("xi", server.id, local.accepted)
+						});
+					} catch (GLib.Error e) {
+						foreach (var change in this.changes) {
+							if (change.file == null || change.file.path != stage_path) {
+								continue;
+							}
+							if (change.result != "applied") {
+								continue;
+							}
+							change.result = "Error sending a decision for " + stage_path +
+								": " + e.message;
+						}
+					}
+				}
+				staged_file.pending_update = false;
+			}
+			foreach (var stage_path in paths) {
+				var staged_file = this.apply_tool.project_manager.file_cache.get(stage_path)
+					as OLLMfiles.File;
+				if (staged_file == null) {
+					continue;
+				}
+				staged_file.pending_update = false;
+				staged_file.staged_edits.clear();
+				staged_file.staged_parts.clear();
+			}
+			this.staged.clear();
+			this.baseline.clear();
+			var applied_count = 0;
+			var failed_count = 0;
+			string[] summary_lines = {};
+			foreach (var change in this.changes) {
+				if (change.result != "applied") {
+					failed_count++;
+					summary_lines += "  • " + change.get_description() + " was not applied: " +
+						(change.result != "" ? change.result : "unknown error");
+					continue;
+				}
+				applied_count++;
+				summary_lines += "  • " + change.get_description() + " applied";
+			}
+			var summary = "All changes were applied.\n\n";
+			if (failed_count > 0 && applied_count > 0) {
+				summary = "Some changes were applied.\n\n" +
+					string.joinv("\n", summary_lines) + "\n";
+			}
+			if (failed_count > 0 && applied_count == 0) {
+				summary = "No changes were applied.\n\n" +
+					string.joinv("\n", summary_lines) + "\n";
+			}
+			this.saved_summary = summary;
+			if (this.watch_actions && this.request.agent != null) {
+				this.request.agent.want_reply(new OLLMchat.Message("user", summary));
+			}
+			if (!this.watch_actions && this.request.message_completed &&
+				this.request.chat_response != null) {
+				this.send_response();
+			}
 			this.changes.clear();
 			this.parser.start();
 			this.turn_done = false;
 			this.request.message_completed = false;
+			this.flushing = false;
+			return this.saved_summary;
 		}
 
 		/**
@@ -855,17 +1042,6 @@ namespace OLLMtools.EditMode
 				 	string.joinv("\n", summary_lines) + "\n";
 			}
 
-			foreach (var stage_path in this.staged.keys) {
-				var staged_file =
-					this.apply_tool.project_manager.file_cache.get(stage_path) as OLLMfiles.File;
-				if (staged_file == null) {
-					continue;
-				}
-				staged_file.pending_update = false;
-				staged_file.staged_edits.clear();
-			}
-			this.staged.clear();
-			this.baseline.clear();
 			if (this.watch_actions) {
 				this.request.reply_with_errors(this.request.chat_response, summary, "");
 				return;

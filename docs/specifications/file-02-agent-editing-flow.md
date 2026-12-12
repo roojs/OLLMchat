@@ -60,7 +60,7 @@ Next chunk: "two\n"
   - After the save for a pending-update file succeeds, send any Accept or Reject decisions the user already made locally for that file, then clear the pending-update flag.
 - 🔷 **Unsaved editor text:** If the open file already had unsaved edits, include them in the same end-of-response save as the staged model changes. Do not ask the user to resolve a conflict.
 - ℹ️ **Write outside the stream:** For example, when a command writes a file, the daemon detects the disk change independently of the chat preview.
-- ℹ️ **Tracking:** [SEARCH/REPLACE matching is fixed](../bugs/done/2026-12-05-FIXED-write-search-replace-matching.md); [saving at the response boundary is open](../bugs/2026-12-06-FEATURE-write-save-at-response-boundary.md). New-file streaming remains as described in **2.2**.
+- ℹ️ **Tracking:** [SEARCH/REPLACE matching is fixed](../bugs/done/2026-12-05-FIXED-write-search-replace-matching.md). [The working copy and open buffer are applied](../bugs/done/2026-12-06-FIXED-write-save-at-response-boundary.md). [Saving at the response boundary is applied](../bugs/2026-12-12-FEATURE-save-existing-files-at-response-end.md). [Who sends the write summary](../bugs/done/2026-12-12-FIXED-write-summary-reply.md) is user-confirmed. Queue follow (**2.4**) is still open in [agent editing does not match spec 2](../bugs/2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). New-file streaming remains as described in **2.2**.
 
 ```text
 During the response:

@@ -197,7 +197,7 @@ After `replace_text`, add the headless implementation of the same interface.
 #### Phase 2 — Keep the range update intact through save and review refresh
 
 - **Use the source text, not the painted review.**
-  - Coordinate with the [existing-file staging report](2026-12-06-FEATURE-write-save-at-response-boundary.md). Give the writer a plain source buffer even when the editor displays red removal lines.
+  - Coordinate with the [existing-file staging report](done/2026-12-06-FIXED-write-save-at-response-boundary.md). Give the writer a plain source buffer even when the editor displays red removal lines.
   - If an inline review is showing, update the displayed spans through `ChangeView` against the new source and review parts. Do not apply plain-source offsets to a buffer that includes red lines.
 - **Distinguish a local save from an external edit.**
   - Refresh review data after a local save. Do not read the same text back into the live editor or force `ChangeView` onto its full-reset path.

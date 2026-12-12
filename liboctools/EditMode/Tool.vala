@@ -145,10 +145,7 @@ replacement lines
 					null, "Error loading " + path + ": " + e.message));
 				capture.applying -= 1;
 				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
-					capture.send_response();
-					capture.changes.clear();
-					capture.parser.start();
-					capture.turn_done = false;
+					capture.flush.begin();
 				}
 				return;
 			}
@@ -240,7 +237,7 @@ replacement lines
 		});
 
 		public Stream capture { get; set; }
-		
+
 		public Tool(OLLMfiles.ProjectManager? project_manager = null)
 		{
 			base();

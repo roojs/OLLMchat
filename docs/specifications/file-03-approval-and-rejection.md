@@ -2,6 +2,8 @@
 
 [Specification index](file-approval-review-flow.md) · Draft for review
 
+- ℹ️ **Tracking:** Deviations are listed in [file approval and rejection does not match spec 3](../bugs/2026-12-12-ISSUE-approval-rejection-spec-mismatches.md).
+
 ## 3.1 Open a file for review
 
 **Load the change for the selected file**

@@ -4,7 +4,7 @@
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix → 2.4** before applying that code. **2.3** stays in the open save-at-response-boundary feature.
+- 💩 Approve **Proposed fix → 2.4** before applying that code. **2.3** save is applied in [save existing files at response end](2026-12-12-FEATURE-save-existing-files-at-response-end.md). The model reply for that save is applied in [who sends the write summary](done/2026-12-12-FIXED-write-summary-reply.md).
 
 ### User reported
 
@@ -16,7 +16,7 @@
 - A new file still streams to disk and into the open editor as each chunk arrives (**2.2**).
 - `SEARCH` still ignores indentation, and more than one match still leaves the file unchanged and tells the model to add surrounding lines (**2.3**).
 - Existing-file `<<write>>` blocks update one working copy per path and are saved once, when the chat response ends (**2.3**).
-- That save is one history row per path, and it finishes before tool calls that may read the files and before the next model turn (**2.3**).
+- That save is one history row per path, and it finishes before tool calls and the next model turn (**2.3**). Applied in [who sends the write summary](done/2026-12-12-FIXED-write-summary-reply.md).
 - The open file shows each successful block while the response continues, including add and remove blocks, without a server history row yet (**2.3**).
 - Accept and Reject on that staged file stay local until the end save succeeds, then those decisions are sent and the pending-update flag clears (**2.3**).
 - Unsaved editor text is included in that same end save (**2.3**).
@@ -30,12 +30,11 @@
 ### Current behavior
 
 - Existing-file saves (**2.3**)
-  - Each closed `<<write>>` block for a path that already exists is saved through the daemon before the response ends.
-  - A later block for the same path sees the earlier edit because that edit was already saved.
-  - Accept and Reject on the visible review are sent to the daemon immediately.
-  - There is no pending-update flag and no local-only decision list.
-  - The write path searches and saves the editor buffer, including red review lines.
-  - Tool calls in the same model response are not held until those saves finish.
+  - The working copy and the open-buffer paint are applied in [stage existing-file edits](done/2026-12-06-FIXED-write-save-at-response-boundary.md).
+  - The model reply clears that working copy and does not save it.
+  - A file that was staged without being opened loses that text at the reply.
+  - Accept and Reject on the visible review are sent to the daemon immediately. Painted parts have no history id.
+  - Tool calls wait for the save. Applied in [who sends the write summary](done/2026-12-12-FIXED-write-summary-reply.md).
 - Queue follow (**2.4**)
   - An active-project change notification can replace the open buffer with a daemon read of the file just written.
   - That notification opens a newly pending file even while the open file is already in the queue.
@@ -55,24 +54,17 @@
 ```
 
 - **2.3** loads project text through the daemon. [`libocfiles/FileBuffer.vala`](../../libocfiles/FileBuffer.vala) `read_async()` returns the buffer when it is modified, otherwise `File.read()`.
-- **2.3** saves every successful existing-file block immediately. [`liboctools/EditMode/Tool.vala`](../../liboctools/EditMode/Tool.vala) `apply_action()` calls `rpc_write()` after `apply_changes()` returns `"applied"`.
-
-```vala
-			file.is_need_approval = true;
-			file.last_change_type = file.id > 0 ? "modified" : "added";
-			try {
-				yield file.rpc_write();
-```
-
-- **2.3** red review lines are in the buffer the write path uses
-  - [`libocfiles/File.vala`](../../libocfiles/File.vala) `rpc_write()` with an empty content argument sends `buffer.get_text()` and then clears the modified flag.
-  - [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) `save_file()` drops `diff-remove` lines before a save.
-  - [`libocfiles/FileChange.vala`](../../libocfiles/FileChange.vala) `apply_changes()` searches `buffer.get_text()` with no such filter.
+- **2.3** staging is applied. [`liboctools/EditMode/Tool.vala`](../../liboctools/EditMode/Tool.vala) `apply_action()` stores the result on `Stream.staged` and does not call `rpc_write()`.
+- **2.3** the reply drops that working copy. [`liboctools/EditMode/Stream.vala`](../../liboctools/EditMode/Stream.vala) `send_response()` clears `staged` and `pending_update`.
+- **2.3** red review lines
+  - [`libocfiles/FileBuffer.vala`](../../libocfiles/FileBuffer.vala) `contents()` leaves `diff-remove` lines out of matching.
+  - [`libocfiles/File.vala`](../../libocfiles/File.vala) `rpc_write()` with an empty content argument still sends `buffer.get_text()`.
+  - [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) `save_file()` writes `contents()`.
 - **2.3** Accept and Reject call the daemon from [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala) `send_part()` (`FileDiffPart.apply`) and `decide_file()` (`FileHistory.decide`).
-- **2.3** tool calls are not held for the write stream
-  - [`liboctools/EditMode/Request.vala`](../../liboctools/EditMode/Request.vala) waits until `applying` is 0 before the write summary.
-  - [`libollmchat/Call/ChatBase.vala`](../../libollmchat/Call/ChatBase.vala) `toolsReply()` calls `execute_tools` as soon as the model response is done and has tool calls.
-  - `toolsReply()` does not look at `EditMode.Stream.applying`.
+- **2.3** the model reply for a save is applied in [who sends the write summary](done/2026-12-12-FIXED-write-summary-reply.md)
+  - [`liboctools/EditMode/Request.vala`](../../liboctools/EditMode/Request.vala) `with_manager` calls `hold_reply()` on the done chunk when there is something to save.
+  - [`liboctools/EditMode/Stream.vala`](../../liboctools/EditMode/Stream.vala) `flush()` calls `want_reply()` for the always-on stream.
+  - [`libollmchat/Agent/Base.vala`](../../libollmchat/Agent/Base.vala) `execute_tools()` waits for that hold. `finish_message()` sends when the turn has no tool calls.
 - **2.4** [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) invalidate handler reads the open file back after a write
   - `File.rpc_write()` has already set `is_modified` false.
   - The modified guard does not skip that read.
@@ -107,15 +99,13 @@ None.
 
 ### 2.3 — Stage existing files until the response ends
 
-- Implementation stays in [`docs/bugs/2026-12-06-FEATURE-write-save-at-response-boundary.md`](2026-12-06-FEATURE-write-save-at-response-boundary.md).
-- The concrete **Remove** / **Replace with** / **Add** proposal is in that feature's **Proposed fix**.
-- That proposal covers the spec 2 items in that feature's **Success scenario**
-  - One working copy per existing path for the response
+- The working copy and the open-buffer paint are applied in [stage existing-file edits](done/2026-12-06-FIXED-write-save-at-response-boundary.md).
+- The remaining save and local Accept/Reject proposal is [save existing files at response end](2026-12-12-FEATURE-save-existing-files-at-response-end.md).
+- That proposal covers the spec 2 items still open here
   - One daemon save and one history row when the response ends
   - Saves finished before tool reads and the next model turn
-  - Open-file blocks painted locally, with Accept and Reject held until the save succeeds
+  - Accept and Reject held until the save succeeds
   - Unsaved editor text included in that save
-  - `SEARCH` and the saved bytes taken from file text, not red review lines
 
 ### 2.4 — Stay on the file under review
 
@@ -200,7 +190,8 @@ None.
 - ✔️ **2.2** matches. Closed coverage: [`docs/bugs/done/2026-12-05-FIXED-write-stream-waits-until-close.md`](done/2026-12-05-FIXED-write-stream-waits-until-close.md).
 - ✔️ Indent-insensitive unique `SEARCH` matches. Closed coverage: [`docs/bugs/done/2026-12-05-FIXED-write-search-replace-matching.md`](done/2026-12-05-FIXED-write-search-replace-matching.md).
 - ✔️ Range publish for a successful block is applied in [`docs/bugs/2026-12-06-ISSUE-write-hunk-resets-editor-buffer.md`](2026-12-06-ISSUE-write-hunk-resets-editor-buffer.md) phase 1. That does not defer the save.
-- ℹ️ **2.3** implementation owner: [`docs/bugs/2026-12-06-FEATURE-write-save-at-response-boundary.md`](2026-12-06-FEATURE-write-save-at-response-boundary.md).
+- ✔️ **2.3** working copy and open-buffer paint: [stage existing-file edits](done/2026-12-06-FIXED-write-save-at-response-boundary.md).
+- ℹ️ **2.3** save and local Accept/Reject: [save existing files at response end](2026-12-12-FEATURE-save-existing-files-at-response-end.md).
 - ℹ️ **2.4** stacked history owner: [`docs/bugs/2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md`](2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
 - ℹ️ Spec 1 closed this turn: [`docs/bugs/done/2026-12-10-CLOSED-startup-project-load-spec-mismatches.md`](done/2026-12-10-CLOSED-startup-project-load-spec-mismatches.md).
 - ℹ️ Toast wording in **2.4** is "A new change has arrived", from spec 4.1's "a new incoming change has arrived". `Toast.show` is the same notification [`libocfiles/ReviewFiles.vala`](../../libocfiles/ReviewFiles.vala) already emits.

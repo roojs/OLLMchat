@@ -104,6 +104,32 @@ namespace OLLMchat.Agent
 		{
 			// Default: no-op for non-agentic usage
 		}
+
+		/**
+		 * Count one tool that will {@link want_reply} before this
+		 * message can continue.
+		 *
+		 * Call it on the done chunk, before the save finishes.
+		 * {@link Agent.Base.finish_message} and
+		 * {@link Agent.Base.execute_tools} wait until each hold
+		 * is released.
+		 */
+		public virtual void hold_reply()
+		{
+		}
+
+		/**
+		 * Hand the agent the message this tool wants sent.
+		 *
+		 * Releases one {@link hold_reply}. Tool calls pick it up
+		 * in {@link Agent.Base.execute_tools}. A turn with no tool
+		 * calls is sent by {@link Agent.Base.finish_message}.
+		 *
+		 * @param message Text the model should see next
+		 */
+		public virtual void want_reply(Message message)
+		{
+		}
 	}
 }
 
