@@ -11,7 +11,22 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.25] - Unreleased
+## [1.4.26] - Unreleased
+
+Work since **1.4.25** (2026-12-11).
+
+### Added
+
+- Hold Accept all and Reject all on the review bar. A short click does not decide every file.
+- A tool can hold the agent reply until it calls `want_reply`.
+- Opt-in `allow_resume` keeps binary RPC wire-name tables across a reconnect. The client sends `RPC-Daemon.resume` instead of `hello`, with the session UUID.
+- Opt-in `allow_reconnect` redials a dropped socket up to three times before the session is marked disconnected. Calls made during the redial stay queued.
+
+### Changed
+
+- A file change can match `source_text` instead of the open buffer, and each applied hunk records the lines it replaced.
+
+## [1.4.25] - 2026-12-11
 
 Work since **1.4.24** (2026-12-05).
 

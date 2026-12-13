@@ -1,5 +1,5 @@
 project('ollmchat', 'vala', 'c', 'cpp',
-  version: '1.4.25',
+  version: '1.4.26',
   license: 'LGPL',
   default_options: [
     'default_library=shared',
