@@ -153,6 +153,19 @@ namespace OLLMcoder.Diff
 			get; set; default = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
 		}
 		private int active = -1;
+		/**
+		 * True when {@link update_diff} kept the active hunk.
+		 *
+		 * Set when that hunk's part id is still in the new list.
+		 * The editor restores the scroll only in that case.
+		 */
+		public bool place_kept { get; private set; default = false; }
+		/**
+		 * True while Accept All or Reject All is running.
+		 *
+		 * Queue paints wait until this is false.
+		 */
+		public bool bulk_hold { get; private set; default = false; }
 		private bool part_sending = false;
 		private int file_count = 1;
 		public int file_index = 0;
@@ -622,13 +635,11 @@ namespace OLLMcoder.Diff
 			file_section.append_item(reset_file);
 			bulk_menu.append_section(null, file_section);
 			var all_section = new GLib.Menu();
-			var accept_all_files = new GLib.MenuItem("Accept changes to all files", 
-				"bulk.accept-all-files");
-			accept_all_files.set_icon(new GLib.ThemedIcon("emblem-ok-symbolic"));
+			var accept_all_files = new GLib.MenuItem("Accept changes to all files", null);
+			accept_all_files.set_attribute("custom", "s", "accept-all-hold");
 			all_section.append_item(accept_all_files);
-			var reject_all_files = new GLib.MenuItem("Reject changes to all files",
-				 "bulk.reject-all-files");
-			reject_all_files.set_icon(new GLib.ThemedIcon("dialog-cancel-symbolic"));
+			var reject_all_files = new GLib.MenuItem("Reject changes to all files", null);
+			reject_all_files.set_attribute("custom", "s", "reject-all-hold");
 			all_section.append_item(reject_all_files);
 			bulk_menu.append_section(null, all_section);
 			var bulk_actions = new GLib.SimpleActionGroup();
@@ -659,26 +670,44 @@ namespace OLLMcoder.Diff
 			bulk_actions.add_action(accept_file_action);
 			bulk_actions.add_action(reject_file_action);
 			bulk_actions.add_action(reset_file_action);
-			var accept_all_files_action = new GLib.SimpleAction("accept-all-files", null);
-			accept_all_files_action.activate.connect(() => {
-				((Gtk.Popover) this.bulk_menu_popover).popdown();
-				for (var fi = 0; fi < this.queue.size; fi++) {
-					this.decide_file.begin(this.queue.get(fi).approve_id, 1);
-				}
-			});
-			var reject_all_files_action = new GLib.SimpleAction("reject-all-files", null);
-			reject_all_files_action.activate.connect(() => {
-				((Gtk.Popover) this.bulk_menu_popover).popdown();
-				for (var fi = 0; fi < this.queue.size; fi++) {
-					this.decide_file.begin(this.queue.get(fi).approve_id, -1);
-				}
-			});
-
-			bulk_actions.add_action(accept_all_files_action);
-			bulk_actions.add_action(reject_all_files_action);
-			
 			this.insert_action_group("bulk", bulk_actions);
 			this.bulk_menu_popover = new Gtk.PopoverMenu.from_model(bulk_menu);
+			var accept_all_btn = new OLLMcoder.HoldButton() {
+				label = "Accept changes to all files",
+				icon_name = "emblem-ok-symbolic",
+				halign = Gtk.Align.FILL,
+			};
+			accept_all_btn.short_click.connect(() => {
+				if (this.bulk_hold) {
+					return;
+				}
+				this.source_view.manager.notification(new OLLMrpc.Notification() {
+					method = "Toast.show",
+					message = "Hold to accept all files"
+				});
+			});
+			accept_all_btn.confirmed.connect(() => {
+				this.bulk.begin(1);
+			});
+			this.bulk_menu_popover.add_child(accept_all_btn, "accept-all-hold");
+			var reject_all_btn = new OLLMcoder.HoldButton() {
+				label = "Reject changes to all files",
+				icon_name = "dialog-cancel-symbolic",
+				halign = Gtk.Align.FILL,
+			};
+			reject_all_btn.short_click.connect(() => {
+				if (this.bulk_hold) {
+					return;
+				}
+				this.source_view.manager.notification(new OLLMrpc.Notification() {
+					method = "Toast.show",
+					message = "Hold to reject all files"
+				});
+			});
+			reject_all_btn.confirmed.connect(() => {
+				this.bulk.begin(-1);
+			});
+			this.bulk_menu_popover.add_child(reject_all_btn, "reject-all-hold");
 			this.bulk_btn = new Gtk.Button() {
 				icon_name = "open-menu-symbolic",
 				tooltip_text = "Bulk review actions",
@@ -1104,6 +1133,7 @@ namespace OLLMcoder.Diff
 			Gee.ArrayList<OLLMfiles.FileDiffPart> parts,
 			int file_index = -1)
 		{
+			this.place_kept = false;
 			if (parts.size < 1) {
 				this.parts = parts;
 				this.hunks.clear();
@@ -1124,7 +1154,10 @@ namespace OLLMcoder.Diff
 			}
 			var same_file = this.parts.size > 0 && parts.size > 0
 				&& this.parts.get(0).file_history_id == parts.get(0).file_history_id;
-			var keep = this.active;
+			int64 keep_id = 0;
+			if (this.active >= 0 && this.active < this.parts.size) {
+				keep_id = this.parts.get(this.active).id;
+			}
 			this.parts = parts;
 			this.file_index = file_index >= 0 ? file_index : this.file_index;
 			this.hunks.clear();
@@ -1190,9 +1223,21 @@ namespace OLLMcoder.Diff
 			}
 			this.pending_label.visible = false;
 			this.map_area.visible = true;
-			if (!same_file || keep < 0 || keep >= this.hunks.size) {
+			if (same_file && keep_id != 0) {
+				for (var i = 0; i < this.parts.size; i++) {
+					if (this.parts.get(i).id != keep_id) {
+						continue;
+					}
+					this.active = i;
+					this.place_kept = true;
+					break;
+				}
+			}
+			if (!this.place_kept) {
 				this.active = this.hunks.pending_after(-1);
-				this.active = this.active < 0 && this.hunks.size > 0 ? 0 : this.active;
+				if (this.active < 0 && this.hunks.size > 0) {
+					this.active = 0;
+				}
 			}
 			var editor_is_bar = false;
 			if (this.source_view.current_file != null) {
@@ -1205,7 +1250,7 @@ namespace OLLMcoder.Diff
 					editor_is_bar = true;
 				}
 			}
-			if (editor_is_bar && (!same_file || keep != this.active) && this.active >= 0) {
+			if (editor_is_bar && !this.place_kept && this.active >= 0) {
 				this.source_view.navigate_to_line(this.buffer_line(this.active), true);
 			}
 			var pending = this.active >= 0
@@ -1535,6 +1580,9 @@ namespace OLLMcoder.Diff
 		/**
 		 * ''FileDiffPart.apply'' for the active hunk, then the next pending band.
 		 *
+		 * {@link paint_span} updates that hunk in the open buffer.
+		 * It does not reread the file.
+		 *
 		 * @param action 1 accept, -1 reject, 0 reset
 		 */
 		private async void send_part(int action)
@@ -1625,35 +1673,7 @@ namespace OLLMcoder.Diff
 				this.part_sending = false;
 				return;
 			}
-			if (file != null && (action == -1 || before.accepted == -1)) {
-				var add_count = before.new_line_end < before.new_line_start
-					? 0 : before.new_line_end - before.new_line_start + 1;
-				var remove_count = before.old_line_end < before.old_line_start
-					? 0 : before.old_line_end - before.old_line_start + 1;
-				var span = before.accepted == -1 ? remove_count : add_count;
-				var want = action == -1 ? before.hunk_remove : before.hunk_add;
-				var buffer = file.buffer as Gtk.TextBuffer;
-				Gtk.TextIter start_iter;
-				Gtk.TextIter end_iter;
-				buffer.get_iter_at_line(out start_iter, before.new_line_start - 1);
-				end_iter = start_iter;
-				var at_end = start_iter.is_end();
-				if (span > 0 && buffer.get_iter_at_line(
-					out end_iter, before.new_line_start - 1 + span)) {
-					at_end = false;
-				}
-				if (span > 0 && at_end) {
-					buffer.get_end_iter(out end_iter);
-				}
-				buffer.delete(ref start_iter, ref end_iter);
-				if (want != "") {
-					var replacement = want;
-					if (!at_end) {
-						replacement = want + "\n";
-					}
-					buffer.insert(ref start_iter, replacement, -1);
-				}
-			}
+			this.paint_span(file, before, part_index, action);
 			if (file != null && file.delete_id > 0 && action == 0) {
 				file.delete_id = 0;
 				yield this.source_view.manager.review_files.refresh();
@@ -1667,13 +1687,170 @@ namespace OLLMcoder.Diff
 					break;
 				}
 			}
-			if (file != null && chunk_open) {
-				yield this.source_view.show_pending_diff(file);
-			}
 			if (!chunk_open) {
 				yield this.source_view.manager.review_files.refresh();
 			}
 			this.part_sending = false;
+		}
+
+		/**
+		 * Write one decided hunk into the open buffer.
+		 *
+		 * Returns when file is null. Accept drops the red preview
+		 * and the highlight on the lines that stay. Reject writes
+		 * ''hunk_remove''. Unapprove puts the red and green preview
+		 * back.
+		 *
+		 * @param file open file, or null when nothing is current
+		 * @param before hunk as it was before the apply reply
+		 * @param part_index position in {@link parts}
+		 * @param action 1 accept, -1 reject, 0 reset
+		 */
+		private void paint_span(
+			OLLMfiles.File? file,
+			OLLMfiles.FileDiffPart before,
+			int part_index,
+			int action)
+		{
+			if (file == null) {
+				return;
+			}
+			var add_count = before.new_line_end < before.new_line_start
+				? 0 : before.new_line_end - before.new_line_start + 1;
+			var remove_count = before.old_line_end < before.old_line_start
+				? 0 : before.old_line_end - before.old_line_start + 1;
+			var extra = 0;
+			for (var n = 0; n < part_index; n++) {
+				if (this.parts.get(n).accepted != 0) {
+					continue;
+				}
+				if (this.parts.get(n).old_line_end < this.parts.get(n).old_line_start) {
+					continue;
+				}
+				extra += this.parts.get(n).old_line_end - this.parts.get(n).old_line_start + 1;
+			}
+			var top = before.new_line_start - 1 + extra;
+			if (top < 0) {
+				top = 0;
+			}
+			var buffer = file.buffer as GtkSource.Buffer;
+			var add_tag = buffer.tag_table.lookup("diff-add");
+			var remove_tag = buffer.tag_table.lookup("diff-remove");
+			if (action == 1 && remove_count > 0) {
+				Gtk.TextIter start_iter;
+				Gtk.TextIter end_iter;
+				buffer.get_iter_at_line(out start_iter, top);
+				if (!buffer.get_iter_at_line(out end_iter, top + remove_count)) {
+					buffer.get_end_iter(out end_iter);
+				}
+				buffer.delete(ref start_iter, ref end_iter);
+			}
+			if (action == 1 && add_count > 0) {
+				Gtk.TextIter start_iter;
+				Gtk.TextIter end_iter;
+				buffer.get_iter_at_line(out start_iter, top);
+				if (!buffer.get_iter_at_line(out end_iter, top + add_count)) {
+					buffer.get_end_iter(out end_iter);
+				}
+				buffer.remove_tag(add_tag, start_iter, end_iter);
+				buffer.remove_tag(remove_tag, start_iter, end_iter);
+				buffer.remove_source_marks(start_iter, end_iter, "diff-add");
+				buffer.remove_source_marks(start_iter, end_iter, "diff-remove");
+			}
+			if (action == -1) {
+				Gtk.TextIter start_iter;
+				Gtk.TextIter end_iter;
+				var painted = remove_count + add_count;
+				buffer.get_iter_at_line(out start_iter, top);
+				end_iter = start_iter;
+				var at_end = start_iter.is_end();
+				if (painted > 0 && buffer.get_iter_at_line(out end_iter, top + painted)) {
+					at_end = false;
+				}
+				if (painted > 0 && at_end) {
+					buffer.get_end_iter(out end_iter);
+				}
+				if (painted > 0) {
+					buffer.delete(ref start_iter, ref end_iter);
+				}
+				if (before.hunk_remove != "") {
+					var replacement = before.hunk_remove;
+					if (!at_end) {
+						replacement = before.hunk_remove + "\n";
+					}
+					buffer.insert(ref start_iter, replacement, -1);
+				}
+			}
+			if (action == 0 && before.accepted == -1) {
+				Gtk.TextIter start_iter;
+				Gtk.TextIter end_iter;
+				buffer.get_iter_at_line(out start_iter, top);
+				end_iter = start_iter;
+				var at_end = start_iter.is_end();
+				if (remove_count > 0 && buffer.get_iter_at_line(out end_iter, top + remove_count)) {
+					at_end = false;
+				}
+				if (remove_count > 0 && at_end) {
+					buffer.get_end_iter(out end_iter);
+				}
+				if (remove_count > 0) {
+					buffer.delete(ref start_iter, ref end_iter);
+				}
+				var preview = before.hunk_remove == "" ? before.hunk_add
+					: (before.hunk_add == "" ? before.hunk_remove
+						: before.hunk_remove + "\n" + before.hunk_add);
+				if (preview != "" && !at_end) {
+					preview = preview + "\n";
+				}
+				if (preview != "") {
+					buffer.insert(ref start_iter, preview, -1);
+				}
+			}
+			if (action == 0 && before.accepted == 1 && remove_count > 0) {
+				Gtk.TextIter start_iter;
+				var at_end = !buffer.get_iter_at_line(out start_iter, top);
+				if (at_end) {
+					buffer.get_end_iter(out start_iter);
+				}
+				var replacement = before.hunk_remove;
+				if (!at_end) {
+					replacement = before.hunk_remove + "\n";
+				}
+				buffer.insert(ref start_iter, replacement, -1);
+			}
+			if (action == 0 && before.accepted != 0 && remove_count > 0) {
+				Gtk.TextIter tag_start;
+				Gtk.TextIter tag_end;
+				buffer.get_iter_at_line(out tag_start, top);
+				if (!buffer.get_iter_at_line(out tag_end, top + remove_count)) {
+					buffer.get_end_iter(out tag_end);
+				}
+				buffer.apply_tag(remove_tag, tag_start, tag_end);
+				for (var line = top; line < top + remove_count; line++) {
+					Gtk.TextIter mark_at;
+					if (!buffer.get_iter_at_line(out mark_at, line)) {
+						continue;
+					}
+					buffer.create_source_mark(null, "diff-remove", mark_at);
+				}
+			}
+			if (action == 0 && before.accepted != 0 && add_count > 0) {
+				Gtk.TextIter tag_start;
+				Gtk.TextIter tag_end;
+				buffer.get_iter_at_line(out tag_start, top + remove_count);
+				if (!buffer.get_iter_at_line(out tag_end, top + remove_count + add_count)) {
+					buffer.get_end_iter(out tag_end);
+				}
+				buffer.apply_tag(add_tag, tag_start, tag_end);
+				for (var line = top + remove_count; line < top + remove_count + add_count; line++) {
+					Gtk.TextIter mark_at;
+					if (!buffer.get_iter_at_line(out mark_at, line)) {
+						continue;
+					}
+					buffer.create_source_mark(null, "diff-add", mark_at);
+				}
+			}
+			buffer.set_modified(false);
 		}
 
 		/**
@@ -1691,8 +1868,16 @@ namespace OLLMcoder.Diff
 		{
 			var file = this.source_view.current_file;
 			if (file != null && file.pending_update) {
-				foreach (var part in this.parts) {
-					part.accepted = action;
+				for (var i = 0; i < this.parts.size; i++) {
+					if (action != 0 && this.parts.get(i).accepted != 0) {
+						continue;
+					}
+					this.parts.get(i).accepted = action;
+					if (i >= this.hunks.size) {
+						continue;
+					}
+					this.hunks.get(i).decision = action == 1 ? HunkDecision.ACCEPTED
+						: (action == -1 ? HunkDecision.REJECTED : HunkDecision.PENDING);
 				}
 				this.map_area.queue_draw();
 				return;
@@ -1734,8 +1919,8 @@ namespace OLLMcoder.Diff
 				return b.new_line_start - a.new_line_start;
 			});
 			foreach (var before in ordered) {
-				var write = (action == -1 && before.accepted != -1)
-					|| (action != -1 && before.accepted == -1);
+				var write = action == 0 ? before.accepted == -1
+					: (action == -1 ? before.accepted == 0 : false);
 				if (!write) {
 					continue;
 				}
@@ -1768,6 +1953,62 @@ namespace OLLMcoder.Diff
 				}
 			}
 			yield this.source_view.show_pending_diff(file);
+			yield this.source_view.manager.review_files.refresh();
+		}
+
+		/**
+		 * Decide each file queued when the hold began.
+		 *
+		 * One ''FileHistory.decide'' at a time. A failed path is
+		 * toasted and left queued. The bar closes when every path
+		 * succeeds. Queue paints wait until the set finishes.
+		 *
+		 * @param action 1 accept, -1 reject
+		 */
+		private async void bulk(int action)
+		{
+			if (this.bulk_hold || this.queue.size < 1) {
+				return;
+			}
+			var rows = new Gee.ArrayList<OLLMfiles.FileWithHistory>();
+			rows.add_all(this.queue);
+			this.bulk_hold = true;
+			((Gtk.Popover) this.bulk_menu_popover).popdown();
+			var failed = false;
+			for (var i = 0; i < rows.size; i++) {
+				OLLMrpc.Response response;
+				try {
+					response = yield this.source_view.manager.rpc.call(new OLLMrpc.Request() {
+						method = "FileHistory.decide",
+						args = OLLMrpc.args("xi", rows.get(i).approve_id, action)
+					});
+				} catch (GLib.Error e) {
+					failed = true;
+					GLib.warning("Failed to decide file: %s", e.message);
+					this.source_view.manager.notification(new OLLMrpc.Notification() {
+						method = "Toast.show",
+						message = rows.get(i).path
+					});
+					continue;
+				}
+				if (response.error == null) {
+					continue;
+				}
+				failed = true;
+				GLib.warning("Failed to decide file: %s", response.error.message);
+				this.source_view.manager.notification(new OLLMrpc.Notification() {
+					method = "Toast.show",
+					message = rows.get(i).path
+				});
+			}
+			this.bulk_hold = false;
+			if (!failed) {
+				this.parts.clear();
+				this.hunks.clear();
+				this.visible = false;
+				this.accept_btn.visible = false;
+				this.reject_btn.visible = false;
+			}
 			yield this.source_view.manager.review_files.refresh();
 		}
 

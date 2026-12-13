@@ -2,7 +2,7 @@
 
 [Specification index](file-approval-review-flow.md) · Draft for review
 
-- ℹ️ **Tracking:** Deviations are listed in [file approval and rejection does not match spec 3](../bugs/2026-12-12-ISSUE-approval-rejection-spec-mismatches.md).
+- ℹ️ **Tracking:** Hunk skip and hunk-span paint are closed in [file approval and rejection](../bugs/done/2026-12-12-FIXED-approval-rejection-spec-mismatches.md). Refresh and bulk decide are closed in [review refresh and bulk decide](../bugs/done/2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Full-file undo is [the next ticket](../bugs/2026-12-13-ISSUE-approval-full-file-undo.md).
 
 ## 3.1 Open a file for review
 

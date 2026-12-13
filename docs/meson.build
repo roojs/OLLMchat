@@ -358,6 +358,7 @@ valadoc_docs = custom_target('valadoc',
     '../liboccoder/SearchableDropdown.vala',
     '../liboccoder/ProjectDropdown.vala',
     '../liboccoder/FileDropdown.vala',
+    '../liboccoder/HoldButton.vala',
     '../liboccoder/Diff/ReviewBar.vala',  # Must come before SourceView (SourceView uses OLLMcoder.Diff)
     '../liboccoder/SourceView.vala',
     '../liboccoder/SelectorPull.vala',

@@ -173,6 +173,9 @@ namespace OLLMcoder
 						|| notif.message != this.manager.active_project.path) {
 						return;
 					}
+					if (this.review_bar.bulk_hold) {
+						return;
+					}
 					this.follow_new_change = true;
 					this.manager.review_files.refresh.begin();
 					if (this.current_file == null) {
@@ -183,6 +186,10 @@ namespace OLLMcoder
 						if (file.check_changed.end(res) == OLLMfiles.FileUpdateStatus.NO_CHANGE
 							|| this.current_file != file
 							|| (this.source_view.buffer as GtkSource.Buffer).get_modified()) {
+							return;
+						}
+						if (this.change_view.parts.size > 0 && !this.deleted_banner.visible) {
+							this.show_pending_diff.begin(file);
 							return;
 						}
 						file.read.begin((read_obj, read_res) => {
@@ -253,6 +260,9 @@ namespace OLLMcoder
 				});
 
 				this.manager.review_files.refreshed.connect(() => {
+					if (this.review_bar.bulk_hold) {
+						return;
+					}
 					var rows = new Gee.ArrayList<OLLMfiles.FileWithHistory>();
 					rows.add_all(this.manager.review_files.file_map.values);
 					var previous = this.pending_files;
@@ -1007,6 +1017,15 @@ namespace OLLMcoder
 				if (this.current_file != file) {
 					return;
 				}
+				var refresh_place = false;
+				if (this.review_bar.parts.size > 0 &&
+					this.manager.review_files.file_map.has_key(file.path)) {
+					refresh_place = this.review_bar.parts.get(0).file_history_id ==
+						this.manager.review_files.file_map.get(file.path).approve_id;
+				}
+				if (refresh_place) {
+					this.save_scroll_position();
+				}
 				if (this.diff_active) {
 					this.clear_diff();
 				}
@@ -1040,6 +1059,9 @@ namespace OLLMcoder
 				}
 				this.scrolled_window.visible = true;
 				this.review_bar.update_diff(parts, this.review_bar.file_index);
+				if (refresh_place && this.review_bar.place_kept) {
+					this.restore_scroll_position(file);
+				}
 				if (!this.deleted_banner.visible) {
 					return;
 				}

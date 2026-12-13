@@ -287,10 +287,23 @@ namespace OLLMcoder
 					var inc = next.parts.get(j);
 					var rel = cur.compare(inc);
 					if ((rel == 2 || rel == 3) && cur.unchanged == inc.unchanged) {
-						at += cur.new_line_end < cur.new_line_start ? 0 : cur.new_line_end - cur.new_line_start + 1;
+						var span = cur.new_line_end < cur.new_line_start ? 0 : cur.new_line_end - cur.new_line_start + 1;
 						if (!cur.unchanged) {
-							at += cur.old_line_end < cur.old_line_start ? 0 : cur.old_line_end - cur.old_line_start + 1;
+							span += cur.old_line_end < cur.old_line_start ? 0 : cur.old_line_end - cur.old_line_start + 1;
 						}
+						if (cur.unchanged && span > 0) {
+							Gtk.TextIter tag_start;
+							Gtk.TextIter tag_end;
+							this.buffer.get_iter_at_line(out tag_start, at);
+							if (!this.buffer.get_iter_at_line(out tag_end, at + span)) {
+								this.buffer.get_end_iter(out tag_end);
+							}
+							this.buffer.remove_tag(add_tag, tag_start, tag_end);
+							this.buffer.remove_tag(remove_tag, tag_start, tag_end);
+							this.buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+							this.buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+						}
+						at += span;
 						i++;
 						j++;
 						continue;
@@ -407,6 +420,18 @@ namespace OLLMcoder
 						}
 						this.buffer.create_source_mark(null, "diff-add", mark_at);
 					}
+				}
+				if (inc.unchanged && span > 0) {
+					Gtk.TextIter tag_start;
+					Gtk.TextIter tag_end;
+					this.buffer.get_iter_at_line(out tag_start, at);
+					if (!this.buffer.get_iter_at_line(out tag_end, at + span)) {
+						this.buffer.get_end_iter(out tag_end);
+					}
+					this.buffer.remove_tag(add_tag, tag_start, tag_end);
+					this.buffer.remove_tag(remove_tag, tag_start, tag_end);
+					this.buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+					this.buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
 				}
 				at += span;
 				j++;

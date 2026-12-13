@@ -280,6 +280,43 @@ separator.horizontal.oc-table-body-sep {
   border-top: 1px solid alpha(@borders, 0.6);
 }
 
+.hold-button {
+  border-radius: 6px;
+}
+
+.hold-button.holding button {
+  background-color: #c01c28;
+  background-image: none;
+  color: #ffffff;
+}
+
+.hold-button.holding {
+  background-color: #c01c28;
+  color: #ffffff;
+}
+
+.hold-button.holding label,
+.hold-button.holding image {
+  color: #ffffff;
+}
+
+.hold-bar,
+.hold-bar trough,
+.hold-bar progress {
+  min-height: 4px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.hold-bar trough {
+  background-color: transparent;
+}
+
+.hold-bar progress {
+  background-color: #ffffff;
+}
+
 .oc-diff-pending-label {
   color: @error_color;
 }

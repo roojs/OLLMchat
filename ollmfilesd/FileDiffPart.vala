@@ -176,6 +176,8 @@ namespace OLLMfilesd
 		 * Store one decision and write the project file when the
 		 * hunk text on disk has to change.
 		 *
+		 * A file accept or file reject leaves a hunk that is
+		 * already decided unchanged. Reset still runs.
 		 * Reject writes ''hunk_remove'' and reset of a rejected hunk
 		 * writes ''hunk_add''. For a newly added file, reject deletes
 		 * the file and reset restores its backup. Later hunks on the
@@ -195,6 +197,9 @@ namespace OLLMfilesd
 			FileHistory.query(db).select("WHERE id = %lld".printf(this.file_history_id), histories);
 			if (histories.size == 0) {
 				throw new GLib.IOError.FAILED("history row not found");
+			}
+			if (action != 0 && this.accepted != 0) {
+				return 0;
 			}
 			var list = history.live.get((int) this.file_history_id);
 			var added_delete_id = (int64) 0;

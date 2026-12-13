@@ -75,6 +75,7 @@ occoder_src = files([
   'Task/ResultParser.vala',
   'List/SortedList.vala',
   'Approvals.vala',
+  'HoldButton.vala',
   'Diff/ReviewBar.vala',
 ])
 
