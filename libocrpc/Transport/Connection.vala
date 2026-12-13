@@ -41,9 +41,25 @@ namespace OLLMrpc.Transport
 		 */
 		public string cert_fingerprint { get; set; default = ""; }
 
-		public Bin.Stream? bin { get; protected set; }
+		public Bin.Stream? bin { get; set; }
 
 		public bool live_handles { get; set; default = false; }
+
+		/**
+		 * When true, this connection keeps its wire-name tables
+		 * under a session UUID after the socket closes. The caller
+		 * sets this when constructing the connection.
+		 */
+		public bool allow_resume { get; set; default = false; }
+
+		/**
+		 * Session UUID from {@link OLLMfilesd.Daemon.resume},
+		 * or empty when {@link allow_resume} is off.
+		 */
+		public string session_uuid { get; set; default = ""; }
+
+		public static Gee.HashMap<string, Bin.Stream> resume_bins;
+		public static Gee.HashMap<string, int> resume_seen;
 
 		public Gee.HashMap<int, GLib.Object> leases {
 			get; set; default = new Gee.HashMap<int, GLib.Object>();
@@ -235,6 +251,16 @@ namespace OLLMrpc.Transport
 			}
 			this.running = false;
 			this.channel_open = false;
+			if (this.allow_resume && this.session_uuid != "" && this.bin != null) {
+				this.bin.in_stream = null;
+				this.bin.out_stream = null;
+				if (Connection.resume_bins == null) {
+					Connection.resume_bins = new Gee.HashMap<string, Bin.Stream>();
+					Connection.resume_seen = new Gee.HashMap<string, int>();
+				}
+				Connection.resume_bins.set(this.session_uuid, this.bin);
+				Connection.resume_seen.set(this.session_uuid, (int) (GLib.get_monotonic_time() / 1000000));
+			}
 			this.bin = null;
 			if (this.input_watch_id != 0) {
 				GLib.Source.remove(this.input_watch_id);

@@ -67,10 +67,11 @@ namespace OLLMrpc.Client
 			ClientBoot? boot = null
 		)
 		{
-			if (this.connected) {
+			if (this.connected && !this.redialing) {
 				this.connect_error = "";
 				return true;
 			}
+			this.redial_hello = hello_request;
 			hello_request.id = this.next_id++;
 			if (boot != null) {
 				var blank = boot.data_dir == "" && boot.pid == "" && boot.socket_path == "";
@@ -163,6 +164,9 @@ namespace OLLMrpc.Client
 			}
 			this.input = new GLib.DataInputStream(bin_in);
 			this.output = new GLib.DataOutputStream(bin_out);
+			if (this.allow_resume && this.resume_bin == null) {
+				this.resume_bin = this.bin;
+			}
 			this.wire_bin(this.input, this.output);
 			if (this.live_handles && !this.socket_path.has_prefix("tcp://")) {
 				this.buffer_stream = new Live.BufferStream();
@@ -182,6 +186,15 @@ namespace OLLMrpc.Client
 				this.on_read
 			);
 			GLib.debug("read watch started");
+			if (this.allow_resume) {
+				hello_request.method = "RPC-Daemon.resume";
+				if (hello_request.args.size >= 4) {
+					hello_request.args.set(3, OLLMrpc.val("s", this.session_uuid));
+				}
+				if (hello_request.args.size < 4) {
+					hello_request.args.add(OLLMrpc.val("s", this.session_uuid));
+				}
+			}
 			var entry = new PendingWrite(hello_request);
 			this.pending.add(entry);
 			this.send_head.begin();
@@ -228,6 +241,68 @@ namespace OLLMrpc.Client
 				this.sync_loop.quit();
 			}
 			this.closing = false;
+		}
+
+		/**
+		 * Socket dropped. When {@link allow_reconnect} is
+		 * set, redial up to three times off the IO callback.
+		 * Otherwise disconnect.
+		 */
+		protected virtual async void socket_lost()
+		{
+			if (this.closing || this.redialing) {
+				return;
+			}
+			if (!this.allow_reconnect) {
+				this.disconnect();
+				return;
+			}
+			this.redialing = true;
+			GLib.Idle.add(this.socket_lost.callback);
+			yield;
+			if (this.closing) {
+				return;
+			}
+			this.held.add_all(this.pending);
+			this.pending.clear();
+			while (this.redial_tries < 3) {
+				this.redial_tries++;
+				if (this.read_watch_id != 0) {
+					GLib.Source.remove(this.read_watch_id);
+					this.read_watch_id = 0;
+				}
+				this.read_channel = null;
+				this.input = null;
+				this.output = null;
+				if (this.socket != null) {
+					try {
+						this.socket.close();
+					} catch (GLib.Error e) {
+					}
+					this.socket = null;
+				}
+				this.sending = false;
+				var ok = yield this.connect(this.redial_hello);
+				if (this.closing) {
+					return;
+				}
+				if (ok) {
+					this.redial_tries = 0;
+					this.redialing = false;
+					foreach (var entry in this.held) {
+						entry.sent = false;
+					}
+					this.pending.add_all(this.held);
+					this.held.clear();
+					this.send_head.begin();
+					return;
+				}
+				this.pending.clear();
+			}
+			this.pending.add_all(this.held);
+			this.held.clear();
+			this.redialing = false;
+			this.disconnect();
 		}
 
 		protected override void after_complete_pending()
@@ -287,11 +362,11 @@ namespace OLLMrpc.Client
 					return true;
 				}
 				GLib.warning("%s", e.message);
-				this.disconnect();
+				this.socket_lost.begin();
 				return true;
 			} catch (GLib.Error e) {
 				GLib.warning("%s", e.message);
-				this.disconnect();
+				this.socket_lost.begin();
 				return true;
 			}
 			if (this.bin != null && this.bin.in_stream.get_available() > 0) {
@@ -307,7 +382,7 @@ namespace OLLMrpc.Client
 					this.socket_path, this.pending.size,
 					((condition & GLib.IOCondition.HUP) != 0).to_string(),
 					((condition & GLib.IOCondition.ERR) != 0).to_string());
-				this.disconnect();
+				this.socket_lost.begin();
 				return false;
 			}
 			if ((condition & GLib.IOCondition.IN) == 0) {

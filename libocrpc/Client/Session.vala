@@ -41,6 +41,52 @@ namespace OLLMrpc.Client
 		public bool live_handles { get; set; default = false; }
 
 		/**
+		 * When true, this session keeps its wire-name tables
+		 * across a reconnect and sends the session UUID back.
+		 * The caller sets this when constructing the session.
+		 */
+		public bool allow_resume { get; set; default = false; }
+
+		/**
+		 * When true, a dropped socket redials before the
+		 * session is flagged disconnected. The caller sets
+		 * this when constructing the session. Default is off.
+		 */
+		public bool allow_reconnect { get; set; default = false; }
+
+		/**
+		 * Session UUID from the last RPC-Daemon.resume reply,
+		 * or empty before the first flagged connect.
+		 * Callers set {@link allow_resume}; the library
+		 * fills this.
+		 */
+		protected string session_uuid = "";
+
+		/**
+		 * Calls parked while {@link socket_lost} redials.
+		 * Not failed until the redial limit is used up.
+		 */
+		protected Gee.ArrayList<PendingWrite> held {
+			get; set; default = new Gee.ArrayList<PendingWrite>();
+		}
+
+		/**
+		 * Hello from the last {@link connect}. The redial
+		 * sends this again.
+		 */
+		protected Request redial_hello;
+
+		protected int redial_tries = 0;
+		protected bool redialing = false;
+
+		/**
+		 * Name tables from the previous socket, kept while
+		 * connect exchanges RPC-Daemon.resume on a fresh
+		 * stream.
+		 */
+		protected Bin.Stream? resume_bin = null;
+
+		/**
 		 * Handle id → local proxy when {@link live_handles} is on.
 		 */
 		public Gee.HashMap<int, GLib.Object> proxies {
@@ -139,6 +185,9 @@ namespace OLLMrpc.Client
 					hello_request.id,
 					this.connect_error
 				);
+				if (this.redialing) {
+					return false;
+				}
 				this.disconnect();
 				return false;
 			}
@@ -151,6 +200,9 @@ namespace OLLMrpc.Client
 					hello_request.id,
 					this.connect_error
 				);
+				if (this.redialing) {
+					return false;
+				}
 				this.disconnect();
 				return false;
 			}
@@ -167,9 +219,24 @@ namespace OLLMrpc.Client
 			if (hello.retval.holds(typeof(string)) && hello.retval.get_string() != "") {
 				daemon.version = hello.retval.get_string();
 			}
+			if (this.allow_resume) {
+				var offered = this.session_uuid;
+				this.session_uuid = daemon.session_uuid;
+				if (offered != "" && offered == daemon.session_uuid && this.resume_bin != null) {
+					this.resume_bin.in_stream = this.bin.in_stream;
+					this.resume_bin.out_stream = this.bin.out_stream;
+					this.resume_bin.live_handles = this.live_handles;
+					this.resume_bin.client = this;
+					this.bin = this.resume_bin;
+				}
+				this.resume_bin = null;
+			}
 			if (daemon.compare(client_version, 2) < 0) {
 				this.connect_error = "The server is " + daemon.version + ". This client is " + client_version + ".";
 				GLib.critical("hello version id=%d: %s", hello_request.id, this.connect_error);
+				if (this.redialing) {
+					return false;
+				}
 				this.disconnect();
 				return false;
 			}
@@ -379,8 +446,13 @@ namespace OLLMrpc.Client
 				throw new RpcErrorCode.NOT_CONNECTED("");
 			}
 			var entry = new PendingWrite(request);
-			this.pending.add(entry);
-			this.send_head.begin();
+			if (this.redialing) {
+				this.held.add(entry);
+			}
+			if (!this.redialing) {
+				this.pending.add(entry);
+				this.send_head.begin();
+			}
 			Response response;
 			try {
 				response = yield this.wait_response(entry, request.method);

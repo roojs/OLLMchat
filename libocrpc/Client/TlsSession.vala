@@ -40,10 +40,11 @@ namespace OLLMrpc.Client
 			ClientBoot? boot = null
 		)
 		{
-			if (this.connected) {
+			if (this.connected && !this.redialing) {
 				this.connect_error = "";
 				return true;
 			}
+			this.redial_hello = hello_request;
 			hello_request.id = this.next_id++;
 			if (boot != null) {
 				if (boot.socket_path == "") {
@@ -109,6 +110,9 @@ namespace OLLMrpc.Client
 			}
 			this.input = new GLib.DataInputStream(bin_in);
 			this.output = new GLib.DataOutputStream(bin_out);
+			if (this.allow_resume && this.resume_bin == null) {
+				this.resume_bin = this.bin;
+			}
 			this.wire_bin(this.input, this.output);
 			this.connected = true;
 			if (this.tls_reply_in != null) {
@@ -138,7 +142,7 @@ namespace OLLMrpc.Client
 						}
 						GLib.warning("%s", e.message);
 						this.tls_idle_id = 0;
-						this.disconnect();
+						this.socket_lost.begin();
 						return false;
 					}
 					return true;
@@ -157,6 +161,15 @@ namespace OLLMrpc.Client
 					this.on_read
 				);
 				GLib.debug("read watch started");
+			}
+			if (this.allow_resume) {
+				hello_request.method = "RPC-Daemon.resume";
+				if (hello_request.args.size >= 4) {
+					hello_request.args.set(3, OLLMrpc.val("s", this.session_uuid));
+				}
+				if (hello_request.args.size < 4) {
+					hello_request.args.add(OLLMrpc.val("s", this.session_uuid));
+				}
 			}
 			var entry = new PendingWrite(hello_request);
 			this.pending.add(entry);
@@ -208,6 +221,20 @@ namespace OLLMrpc.Client
 			this.closing = false;
 		}
 
+		protected override async void socket_lost()
+		{
+			if (this.tls_idle_id != 0) {
+				GLib.Source.remove(this.tls_idle_id);
+				this.tls_idle_id = 0;
+			}
+			if (this.tls_reply_in != null) {
+				this.tls_reply_in.wait_until = 0;
+				this.tls_reply_in = null;
+			}
+			this.tls_connection = null;
+			yield base.socket_lost();
+		}
+
 		protected override async void send_head()
 		{
 			if (this.sending) {
@@ -253,12 +280,12 @@ namespace OLLMrpc.Client
 					} catch (GLib.IOError e) {
 						this.tls_reply_in.wait_until = 0;
 						GLib.warning("%s", e.message);
-						this.disconnect();
+						this.socket_lost.begin();
 						break;
 					} catch (GLib.Error e) {
 						this.tls_reply_in.wait_until = 0;
 						GLib.warning("%s", e.message);
-						this.disconnect();
+						this.socket_lost.begin();
 						break;
 					}
 				}
@@ -296,7 +323,7 @@ namespace OLLMrpc.Client
 							}
 							GLib.warning("%s", e.message);
 							this.tls_idle_id = 0;
-							this.disconnect();
+							this.socket_lost.begin();
 							return false;
 						}
 						return true;

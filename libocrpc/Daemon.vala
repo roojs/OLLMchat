@@ -50,6 +50,12 @@ namespace OLLMrpc
 		public string server { get; set; default = ""; }
 		public bool ready { get; set; default = false; }
 		public string version { get; set; default = "0.0.0"; }
+
+		/**
+		 * Session UUID assigned by RPC-Daemon.resume.
+		 * Empty on a normal hello reply.
+		 */
+		public string session_uuid { get; set; default = ""; }
 	}
 
 }
