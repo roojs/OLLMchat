@@ -75,6 +75,61 @@ namespace OLLMfiles
 			get; set; default = new Gee.ArrayList<FileDiffPart>();
 		}
 
+		/**
+		 * Checkpoint taken when this file was opened for review.
+		 *
+		 * Null until {@link keep_review} stores one.
+		 */
+		public File? review_open { get; set; default = null; }
+
+		/**
+		 * Checkpoint taken when the agent last wrote this file.
+		 *
+		 * Null until {@link keep_review} stores one.
+		 */
+		public File? review_agent { get; set; default = null; }
+
+		/**
+		 * Store the open-file snapshot or the agent snapshot.
+		 *
+		 * ''agent'' false replaces the snapshot taken when the
+		 * file was opened for review, and clears the agent
+		 * snapshot. ''agent'' true replaces only the snapshot
+		 * taken after the agent wrote this open file.
+		 *
+		 * @param text proposed file text, without red lines
+		 * @param parts hunks, including each accepted flag
+		 * @param history_id file_history.id for this review
+		 * @param agent true for the post-agent snapshot
+		 */
+		public void keep_review(
+			string text,
+			Gee.ArrayList<FileDiffPart> parts,
+			int64 history_id,
+			bool agent
+		) {
+			var snap = new File.new_fake(this.manager, this.path);
+			snap.buffer = new DummyFileBuffer(snap);
+			snap.buffer.replace_text(text);
+			foreach (var part in parts) {
+				var copy = new FileDiffPart();
+				copy.id = part.id;
+				copy.file_history_id = part.file_history_id;
+				if (copy.file_history_id == 0) {
+					copy.file_history_id = history_id;
+				}
+				copy.part_index = part.part_index;
+				copy.accepted = part.accepted;
+				snap.staged_parts.add(copy);
+			}
+			if (agent) {
+				this.review_agent = snap;
+				return;
+			}
+			this.review_open = snap;
+			this.review_agent = null;
+		}
+
 		public static void rpc_register()
 		{
 			OLLMrpc.Bin.register("File", typeof(File));
@@ -775,6 +830,8 @@ namespace OLLMfiles
 				case "display-basename":
 				case "display-size":
 				case "display-modified":
+				case "review-open":
+				case "review-agent":
 					return;
 				default:
 					base.bin_write_prop(ctx, prop);
@@ -795,6 +852,8 @@ namespace OLLMfiles
 				case "display-basename":
 				case "display-size":
 				case "display-modified":
+				case "review-open":
+				case "review-agent":
 					OLLMrpc.Bin.StreamValue.read(ctx, type_byte);
 					return;
 				default:

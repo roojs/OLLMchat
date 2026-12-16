@@ -16,7 +16,7 @@ None.
 
 - Refreshing the same review keeps the active hunk and the scroll position (**3.1**).
 - Accept All and Reject All need a long press, close the change bar, and toast any path that failed (**3.10**).
-- Full-file undo is [the next ticket](../2026-12-13-ISSUE-approval-full-file-undo.md).
+- Full-file undo is [closed](2026-12-13-FIXED-approval-full-file-undo.md).
 
 ### Current behavior
 
@@ -55,7 +55,7 @@ None.
 
 ### Proposed fix
 
-- These were phases 3–6 of [file approval and rejection](2026-12-12-FIXED-approval-rejection-spec-mismatches.md). Phases 3 and 4 are applied here. Phases 5 and 6 are [full-file undo](../2026-12-13-ISSUE-approval-full-file-undo.md).
+- These were phases 3–6 of [file approval and rejection](2026-12-12-FIXED-approval-rejection-spec-mismatches.md). Phases 3 and 4 are applied here. Phases 5 and 6 are [closed](2026-12-13-FIXED-approval-full-file-undo.md).
 - 🚫 Do not propose a full-buffer `file.read()` as the way to clear highlights.
 - Apply the parts under a phase in order.
 
@@ -531,7 +531,7 @@ Immediately after `this.bulk_menu_popover = new Gtk.PopoverMenu.from_model(bulk_
 
 - ℹ️ Spec 3: [`docs/specifications/file-03-approval-and-rejection.md`](../../specifications/file-03-approval-and-rejection.md).
 - ℹ️ Phases 1 and 2 are user-closed in [file approval and rejection](2026-12-12-FIXED-approval-rejection-spec-mismatches.md).
-- ℹ️ Phases 5 and 6 are [full-file undo](../2026-12-13-ISSUE-approval-full-file-undo.md).
+- ℹ️ Phases 5 and 6 are [closed](2026-12-13-FIXED-approval-full-file-undo.md).
 - ℹ️ Spec 2 queue follow (**2.4**) is still open in [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). It is not part of this report.
 - ℹ️ The older stacked round stays on [stacked hunk approval](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
 - ✔️ Phase 3 and Phase 4 compiled in `liboccoder`. `place_kept` restores the hunk and scroll. `bulk()` decides the snapshotted queue one row at a time.

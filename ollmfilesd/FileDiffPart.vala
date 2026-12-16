@@ -322,13 +322,34 @@ namespace OLLMfilesd
 			}
 			histories.get(0).reviewed = open ? 0 : 1;
 			var poke = (int64) 0;
-			if (!open || restore_added) {
+			if (!open || restore_added || action == 0) {
 				var max_ids = FileHistory.query(db).fetchAllInt64(
 					FileHistory.query(db).selectPrepare("SELECT MAX(id) FROM file_history"));
 				poke = (max_ids.size > 0 ? max_ids.get(0) : (int64) 0) + 1;
 				histories.get(0).since_id = poke;
 			}
 			FileHistory.query(db).updateById(histories.get(0));
+			if (action == 0 && open) {
+				var reopen = history.rpc_manager.get_file_from_active_project(
+					histories.get(0).path);
+				if (reopen == null) {
+					var found = new Gee.ArrayList<FileBase>();
+					FileBase.query(db, history.rpc_manager).select(
+						"WHERE path = '" + histories.get(0).path.replace("'", "''") +
+							"' AND base_type = 'f'",
+						found);
+					if (found.size > 0) {
+						reopen = new File(history.rpc_manager);
+						reopen.copy_from(found.get(0), {
+							"manager", "buffer", "parent"
+						});
+					}
+				}
+				if (reopen != null) {
+					reopen.is_need_approval = true;
+					reopen.saveToDB(db, null, true);
+				}
+			}
 			if (open) {
 				db.backupDB();
 				return 0;

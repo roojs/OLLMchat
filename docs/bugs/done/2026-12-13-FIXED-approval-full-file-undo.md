@@ -1,16 +1,18 @@
 # Undo of a full-file accept or reject does not match spec 3
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Approve **Phase 5** before applying it.
-- 💩 Approve **Phase 6** before applying it.
+None.
 
 ### User reported
 
 - 🔷 Phase 3 and Phase 4 are good to go. Once they are done, split the bug, close it, and put the last two phases in a new bug.
 - 🔷 Add the proposed code fixes for phase 5 and phase 6 to this bug report.
+- 🔷 The checkpoints are `File` objects. Create a new `File` for each one. Do not add a class.
+- 🔷 `review_open` and `review_agent` are nullable. Create them only when a checkpoint is stored.
+- 🔷 Close the spec 3 matching work.
 
 ### Success scenario
 
@@ -44,9 +46,9 @@ None.
 
 - These were phases 5 and 6 of [review refresh and bulk decide](done/2026-12-12-FIXED-approval-review-refresh-and-bulk.md). The numbers stay.
 - Phase 5 and Phase 6 have fences.
-- The plan names `ReviewSnap`, `File.keep_review`, and `ReviewBar.undo_file`.
+- The checkpoints are two `File` objects from `File.new_fake`. The plan names `File.keep_review` and `ReviewBar.undo_file`.
 
-### Phase 5 — Record the two checkpoints (**3.8**, **3.9**)
+### ✔️ Phase 5 — Record the two checkpoints (**3.8**, **3.9**)
 
 - [`libocfiles/File.vala`](../../libocfiles/File.vala) holds the two snapshots on the open file.
 - [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) `open_file()` stores the first when that open file is in the review queue.
@@ -54,73 +56,45 @@ None.
 - A later open of a queued file replaces the first snapshot and clears the second.
 - A refresh of the same review does not take another snapshot.
 - This phase does not add the undo action.
+- Each checkpoint is a `File` from `File.new_fake`, created inside `keep_review()`.
+  - Null means that slot is unused.
+  - The proposed text is a `DummyFileBuffer`.
+  - The hunk decisions are `staged_parts`.
+  - The history id is `file_history_id` on those parts.
+- A review with no hunks has no history id on the snapshot.
+- The snapshot is not put in `file_cache`.
 
-**`libocfiles/File.vala` — `ReviewSnap`**
+**`libocfiles/File.vala` — snapshot files**
 
-**Why:** The editor and the agent apply path both have the client `File`. The snapshot has to live there.
-
-**Where:** Immediately before `public class File`.
-
-**Depends on:** none.
-
-#### Add — `ReviewSnap`, before `public class File`
-
-One remembered review. `kept` stays false until `keep_review` fills it.
-
-```vala
-	/**
-	 * One remembered review of an open file.
-	 *
-	 * ''text'' is the proposed file. Red review lines are
-	 * not included. ''parts'' copies each hunk id and its
-	 * ''accepted'' flag. ''history_id'' is that review's
-	 * file_history row. ''kept'' is false until
-	 * {@link File.keep_review} stores a snapshot.
-	 */
-	public class ReviewSnap : Object
-	{
-		public bool kept = false;
-		public string text = "";
-		public int64 history_id = 0;
-		public Gee.ArrayList<FileDiffPart> parts {
-			get; set; default = new Gee.ArrayList<FileDiffPart>();
-		}
-	}
-```
-
-**`libocfiles/File.vala` — review snapshots and `keep_review()`**
-
-**Why:** Opening a review and a later agent write are the two checkpoints. The wire format for `File` must not gain these fields.
+**Why:** Opening a review and a later agent write are the two checkpoints. `File` already holds text and hunks. The wire format must not gain these two properties.
 
 **Where:** Properties after `staged_parts`. `keep_review()` immediately before `rpc_register()`. Then `bin_write_prop`, then `bin_read_prop`.
 
-**Depends on:** `ReviewSnap`.
+**Depends on:** none.
 
 #### Add — snapshot properties, after `staged_parts`
 
-The open snapshot and the later agent snapshot.
+Nullable on purpose. Most files never get a checkpoint. `keep_review()` creates the `File`.
 
 ```vala
 		/**
-		 * Review recorded when this file was opened for review.
-		 * {@link ReviewSnap.kept} is false until then.
+		 * Checkpoint taken when this file was opened for review.
+		 *
+		 * Null until {@link keep_review} stores one.
 		 */
-		public ReviewSnap review_open {
-			get; set; default = new ReviewSnap();
-		}
+		public File? review_open { get; set; default = null; }
 
 		/**
-		 * Review recorded when the agent last wrote this open
-		 * file. {@link ReviewSnap.kept} is false until then.
+		 * Checkpoint taken when the agent last wrote this file.
+		 *
+		 * Null until {@link keep_review} stores one.
 		 */
-		public ReviewSnap review_agent {
-			get; set; default = new ReviewSnap();
-		}
+		public File? review_agent { get; set; default = null; }
 ```
 
 #### Add — `keep_review()`, before `rpc_register()`
 
-Copies the hunk ids and decisions. `agent` false also clears the agent snapshot.
+Creates one snapshot. `agent` false also drops the agent snapshot.
 
 ```vala
 		/**
@@ -141,31 +115,27 @@ Copies the hunk ids and decisions. `agent` false also clears the agent snapshot.
 			Gee.ArrayList<FileDiffPart> parts,
 			int64 history_id,
 			bool agent
-		)
-		{
-			var snap = this.review_open;
-			if (agent) {
-				snap = this.review_agent;
-			}
-			snap.text = text;
-			snap.history_id = history_id;
-			snap.parts.clear();
+		) {
+			var snap = new File.new_fake(this.manager, this.path);
+			snap.buffer = new DummyFileBuffer(snap);
+			snap.buffer.replace_text(text);
 			foreach (var part in parts) {
 				var copy = new FileDiffPart();
 				copy.id = part.id;
 				copy.file_history_id = part.file_history_id;
+				if (copy.file_history_id == 0) {
+					copy.file_history_id = history_id;
+				}
 				copy.part_index = part.part_index;
 				copy.accepted = part.accepted;
-				snap.parts.add(copy);
+				snap.staged_parts.add(copy);
 			}
-			snap.kept = true;
 			if (agent) {
+				this.review_agent = snap;
 				return;
 			}
-			this.review_agent.kept = false;
-			this.review_agent.text = "";
-			this.review_agent.history_id = 0;
-			this.review_agent.parts.clear();
+			this.review_open = snap;
+			this.review_agent = null;
 		}
 ```
 
@@ -290,11 +260,11 @@ The success path only. The line above is the staged-decision error text.
 				staged_file.pending_update = false;
 ```
 
-### Phase 6 — Undo the full-file decision (**3.8**, **3.9**)
+### ✔️ Phase 6 — Undo the full-file decision (**3.8**, **3.9**)
 
 - Depends on Phase 5.
 - [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala) replaces Reset with Undo full-file accept and Undo full-file reject.
-- Both call `undo_file()`. That uses the agent snapshot when `kept` is true, otherwise the open snapshot.
+- Both call `undo_file()`. That uses the agent snapshot when it is set, otherwise the open snapshot.
 - The open file's hunks are all rejected, and the editor text is not the checkpoint text.
   - Write that text with `File.rpc_write`.
   - Refresh the queue and paint the new pending review.
@@ -456,8 +426,8 @@ The two undo actions stay disabled until this open file has a snapshot.
 				}
 				var undo_on = false;
 				if (this.source_view.current_file != null) {
-					undo_on = this.source_view.current_file.review_open.kept ||
-						this.source_view.current_file.review_agent.kept;
+					undo_on = this.source_view.current_file.review_open != null ||
+						this.source_view.current_file.review_agent != null;
 				}
 				((GLib.SimpleAction) bulk_actions.lookup_action(
 					"undo-accept")).set_enabled(undo_on);
@@ -476,13 +446,13 @@ The two undo actions stay disabled until this open file has a snapshot.
 
 #### Add — `undo_file()`, after `decide_file()` and before `bulk()`
 
-Uses the agent snapshot when it is kept. Writes the checkpoint text only when every open hunk is rejected and the editor text differs. Otherwise resets that history and sends the checkpoint's non-zero decisions again.
+Uses the agent snapshot when it is set. Writes the checkpoint text only when every open hunk is rejected and the editor text differs. Otherwise resets that history and sends the checkpoint's non-zero decisions again.
 
 ```vala
 		/**
 		 * Roll the open file back to its latest review snapshot.
 		 *
-		 * The agent snapshot wins when it is kept. A file whose
+		 * The agent snapshot wins when it is set. A file whose
 		 * hunks are all rejected is saved from that text and
 		 * shown as a new pending review. Any other file is
 		 * reset on the snapshot history, then the snapshot's
@@ -494,10 +464,10 @@ Uses the agent snapshot when it is kept. Writes the checkpoint text only when ev
 				return;
 			}
 			var snap = this.source_view.current_file.review_open;
-			if (this.source_view.current_file.review_agent.kept) {
+			if (this.source_view.current_file.review_agent != null) {
 				snap = this.source_view.current_file.review_agent;
 			}
-			if (!snap.kept) {
+			if (snap == null) {
 				return;
 			}
 			((Gtk.Popover) this.bulk_menu_popover).popdown();
@@ -510,10 +480,10 @@ Uses the agent snapshot when it is kept. Writes the checkpoint text only when ev
 				break;
 			}
 			if (rejected_file &&
-				this.source_view.current_file.buffer.contents() != snap.text) {
+				this.source_view.current_file.buffer.contents() != snap.buffer.contents()) {
 				try {
 					yield this.source_view.current_file.rpc_write(
-						snap.text, "f", "", 0, false);
+						snap.buffer.contents(), "f", "", 0, false);
 				} catch (GLib.Error e) {
 					GLib.warning("Failed to restore review text: %s", e.message);
 					return;
@@ -522,14 +492,18 @@ Uses the agent snapshot when it is kept. Writes the checkpoint text only when ev
 				yield this.source_view.show_pending_diff(this.source_view.current_file);
 				return;
 			}
-			if (snap.history_id == 0) {
+			if (snap.staged_parts.size < 1) {
+				return;
+			}
+			var history_id = snap.staged_parts.get(0).file_history_id;
+			if (history_id == 0) {
 				return;
 			}
 			OLLMrpc.Response response;
 			try {
 				response = yield this.source_view.manager.rpc.call(new OLLMrpc.Request() {
 					method = "FileHistory.decide",
-					args = OLLMrpc.args("xi", snap.history_id, 0)
+					args = OLLMrpc.args("xi", history_id, 0)
 				});
 			} catch (GLib.Error e) {
 				GLib.warning("Failed to restore review: %s", e.message);
@@ -539,8 +513,8 @@ Uses the agent snapshot when it is kept. Writes the checkpoint text only when ev
 				GLib.warning("Failed to restore review: %s", response.error.message);
 				return;
 			}
-			for (var i = 0; i < snap.parts.size; i++) {
-				var decided = snap.parts.get(i);
+			for (var i = 0; i < snap.staged_parts.size; i++) {
+				var decided = snap.staged_parts.get(i);
 				if (decided.accepted == 0) {
 					continue;
 				}
@@ -569,3 +543,6 @@ Uses the agent snapshot when it is kept. Writes the checkpoint text only when ev
 - ℹ️ Accept undo does not write the file again. A second write of the same text would diff against itself. `FileHistory.decide` action 0 reopens that history. Reject undo writes the checkpoint text, which is the **3.9** save.
 - ℹ️ `commit_decided` still returns immediately when action is 0 and the live hunk list is empty. Undo of a zero-hunk accept does not reopen that row.
 - ℹ️ `file_writing` starts `open_file` without waiting. If that open finishes after `flush`, checkpoint 1 replaces the post-agent snapshot and checkpoint 2 is cleared. An already-open review does not take that path.
+- ℹ️ The checkpoints are nullable `File` objects. `keep_review()` creates one with `File.new_fake` only when a checkpoint is stored. Text is a `DummyFileBuffer`. Decisions are `staged_parts`. The history id is `file_history_id` on those parts. A review with no hunks has no history id stored.
+- ✔️ Phase 5 and Phase 6 are applied. `keep_review()` stores the open snapshot and the agent snapshot. Undo full-file accept and Undo full-file reject call `undo_file()`.
+- ✅ User closed the spec 3 matching work. This file moved to `docs/bugs/done/`. Device undo was not re-run in that turn.

@@ -630,9 +630,12 @@ namespace OLLMcoder.Diff
 			var reject_file = new GLib.MenuItem("Reject file changes", "bulk.reject-file");
 			reject_file.set_icon(new GLib.ThemedIcon("dialog-cancel-symbolic"));
 			file_section.append_item(reject_file);
-			var reset_file = new GLib.MenuItem("Reset", "bulk.reset-file");
-			reset_file.set_icon(new GLib.ThemedIcon("edit-undo-symbolic"));
-			file_section.append_item(reset_file);
+			var undo_accept = new GLib.MenuItem("Undo full-file accept", "bulk.undo-accept");
+			undo_accept.set_icon(new GLib.ThemedIcon("edit-undo-symbolic"));
+			file_section.append_item(undo_accept);
+			var undo_reject = new GLib.MenuItem("Undo full-file reject", "bulk.undo-reject");
+			undo_reject.set_icon(new GLib.ThemedIcon("edit-undo-symbolic"));
+			file_section.append_item(undo_reject);
 			bulk_menu.append_section(null, file_section);
 			var all_section = new GLib.Menu();
 			var accept_all_files = new GLib.MenuItem("Accept changes to all files", null);
@@ -659,17 +662,18 @@ namespace OLLMcoder.Diff
 				((Gtk.Popover) this.bulk_menu_popover).popdown();
 				this.decide_file.begin(this.queue.get(this.file_index).approve_id, -1);
 			});
-			var reset_file_action = new GLib.SimpleAction("reset-file", null);
-			reset_file_action.activate.connect(() => {
-				if (this.file_index >= this.queue.size) {
-					return;
-				}
-				((Gtk.Popover) this.bulk_menu_popover).popdown();
-				this.decide_file.begin(this.queue.get(this.file_index).approve_id, 0);
+			var undo_accept_action = new GLib.SimpleAction("undo-accept", null);
+			undo_accept_action.activate.connect(() => {
+				this.undo_file.begin();
+			});
+			var undo_reject_action = new GLib.SimpleAction("undo-reject", null);
+			undo_reject_action.activate.connect(() => {
+				this.undo_file.begin();
 			});
 			bulk_actions.add_action(accept_file_action);
 			bulk_actions.add_action(reject_file_action);
-			bulk_actions.add_action(reset_file_action);
+			bulk_actions.add_action(undo_accept_action);
+			bulk_actions.add_action(undo_reject_action);
 			this.insert_action_group("bulk", bulk_actions);
 			this.bulk_menu_popover = new Gtk.PopoverMenu.from_model(bulk_menu);
 			var accept_all_btn = new OLLMcoder.HoldButton() {
@@ -724,6 +728,15 @@ namespace OLLMcoder.Diff
 					((Gtk.Popover) this.bulk_menu_popover).popdown();
 					return;
 				}
+				var undo_on = false;
+				if (this.source_view.current_file != null) {
+					undo_on = this.source_view.current_file.review_open != null ||
+						this.source_view.current_file.review_agent != null;
+				}
+				((GLib.SimpleAction) bulk_actions.lookup_action(
+					"undo-accept")).set_enabled(undo_on);
+				((GLib.SimpleAction) bulk_actions.lookup_action(
+					"undo-reject")).set_enabled(undo_on);
 				this.bulk_menu_popover.popup();
 			});
 #if !ANDROID
@@ -1954,6 +1967,88 @@ namespace OLLMcoder.Diff
 			}
 			yield this.source_view.show_pending_diff(file);
 			yield this.source_view.manager.review_files.refresh();
+		}
+
+		/**
+		 * Roll the open file back to its latest review snapshot.
+		 *
+		 * The agent snapshot wins when it is set. A file whose
+		 * hunks are all rejected is saved from that text and
+		 * shown as a new pending review. Any other file is
+		 * reset on the snapshot history, then the snapshot's
+		 * non-zero decisions are sent again.
+		 */
+		private async void undo_file()
+		{
+			if (this.source_view.current_file == null) {
+				return;
+			}
+			var snap = this.source_view.current_file.review_open;
+			if (this.source_view.current_file.review_agent != null) {
+				snap = this.source_view.current_file.review_agent;
+			}
+			if (snap == null) {
+				return;
+			}
+			((Gtk.Popover) this.bulk_menu_popover).popdown();
+			var rejected_file = this.parts.size > 0;
+			for (var i = 0; i < this.parts.size; i++) {
+				if (this.parts.get(i).accepted == -1) {
+					continue;
+				}
+				rejected_file = false;
+				break;
+			}
+			if (rejected_file &&
+				this.source_view.current_file.buffer.contents() != snap.buffer.contents()) {
+				try {
+					yield this.source_view.current_file.rpc_write(
+						snap.buffer.contents(), "f", "", 0, false);
+				} catch (GLib.Error e) {
+					GLib.warning("Failed to restore review text: %s", e.message);
+					return;
+				}
+				yield this.source_view.manager.review_files.refresh();
+				yield this.source_view.show_pending_diff(this.source_view.current_file);
+				return;
+			}
+			if (snap.staged_parts.size < 1) {
+				return;
+			}
+			var history_id = snap.staged_parts.get(0).file_history_id;
+			if (history_id == 0) {
+				return;
+			}
+			OLLMrpc.Response response;
+			try {
+				response = yield this.source_view.manager.rpc.call(new OLLMrpc.Request() {
+					method = "FileHistory.decide",
+					args = OLLMrpc.args("xi", history_id, 0)
+				});
+			} catch (GLib.Error e) {
+				GLib.warning("Failed to restore review: %s", e.message);
+				return;
+			}
+			if (response.error != null) {
+				GLib.warning("Failed to restore review: %s", response.error.message);
+				return;
+			}
+			for (var i = 0; i < snap.staged_parts.size; i++) {
+				var decided = snap.staged_parts.get(i);
+				if (decided.accepted == 0) {
+					continue;
+				}
+				try {
+					yield this.source_view.manager.rpc.call(new OLLMrpc.Request() {
+						method = "FileDiffPart.apply",
+						args = OLLMrpc.args("xi", decided.id, decided.accepted)
+					});
+				} catch (GLib.Error e) {
+					GLib.warning("Failed to restore a hunk decision: %s", e.message);
+				}
+			}
+			yield this.source_view.manager.review_files.refresh();
+			yield this.source_view.show_pending_diff(this.source_view.current_file);
 		}
 
 		/**

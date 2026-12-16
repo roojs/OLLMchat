@@ -839,7 +839,14 @@ namespace OLLMcoder
 					this.review_bar.sync_pending(rows, file);
 					yield this.show_pending_diff(file);
 				}
-			
+				if (this.current_file == file &&
+					this.manager.review_files.file_map.has_key(file.path)) {
+					file.keep_review(
+						file.buffer.contents(),
+						this.review_bar.parts,
+						this.manager.review_files.file_map.get(file.path).approve_id, false);
+				}
+
 				GLib.Idle.add(() => {
 					if (this.current_file != file) {
 						return false;

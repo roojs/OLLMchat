@@ -22,7 +22,7 @@ None.
 - Accepting or rejecting one hunk updates that span and does not reread the whole file (**3.2**, **3.5**).
 - Accept File leaves already rejected hunks rejected (**3.3**).
 - Reject File leaves already accepted hunks accepted, and does not touch an older stacked round (**3.4**).
-- Refresh and bulk decide are [closed](2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Full-file undo is [the next ticket](../2026-12-13-ISSUE-approval-full-file-undo.md).
+- Refresh and bulk decide are [closed](2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Full-file undo is [closed](2026-12-13-FIXED-approval-full-file-undo.md).
 
 ### Current behavior
 
@@ -83,7 +83,7 @@ None.
 ### Proposed fix
 
 - Sizes are product lines, not tests. One phase is one review.
-- Phase 1 and Phase 2 are applied. Phases 3 and 4 are [closed](2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Phases 5 and 6 are [full-file undo](../2026-12-13-ISSUE-approval-full-file-undo.md).
+- Phase 1 and Phase 2 are applied. Phases 3 and 4 are [closed](2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Phases 5 and 6 are [closed](2026-12-13-FIXED-approval-full-file-undo.md).
 - The older stacked round stays on [stacked hunk approval](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md). It is not a phase here.
 
 ### Phase 1 — Leave an already decided hunk alone (**3.3**, **3.4**) ✔️
@@ -540,5 +540,5 @@ Plain text just written into the span is not highlighted.
 - ℹ️ Spec 2 queue follow (**2.4**) is still open in [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). It is not part of this report.
 - ℹ️ **3.1** added and deleted files, and a deletion with nothing to restore, stay on the closed bugs named from [the spec index](../../specifications/file-approval-review-flow.md). Not re-opened here.
 - ℹ️ Phase 1 and Phase 2 are in the tree. `commit()` returns before a file accept or file reject touches a hunk whose `accepted` is already set. `send_part()` calls `paint_span()` and does not call `show_pending_diff()`.
-- ℹ️ Phases 3 and 4 are [closed](2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Phases 5 and 6 are [full-file undo](../2026-12-13-ISSUE-approval-full-file-undo.md).
+- ℹ️ Phases 3 and 4 are [closed](2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Phases 5 and 6 are [closed](2026-12-13-FIXED-approval-full-file-undo.md).
 - 🚫 Do not propose a full-buffer `file.read()` as the way to clear highlights. The stacked-approval report already rejects that.

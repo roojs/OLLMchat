@@ -924,6 +924,7 @@ namespace OLLMtools.EditMode
 						continue;
 					}
 					var server = server_parts.get(i);
+					server.accepted = local.accepted;
 					try {
 						yield staged_file.manager.rpc.call(new OLLMrpc.Request() {
 							method = "FileDiffPart.apply",
@@ -942,6 +943,7 @@ namespace OLLMtools.EditMode
 						}
 					}
 				}
+				staged_file.keep_review(save_text, server_parts, history_id, true);
 				staged_file.pending_update = false;
 			}
 			foreach (var stage_path in paths) {

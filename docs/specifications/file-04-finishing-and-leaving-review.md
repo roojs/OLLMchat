@@ -2,6 +2,8 @@
 
 [Specification index](file-approval-review-flow.md) · Draft for review
 
+- ℹ️ **Tracking:** [Finishing and leaving a review](../bugs/2026-12-15-ISSUE-finishing-leaving-review.md).
+
 What stays visible after a decision, what clears when you leave the file, and what happens if a reply fails, is lost, or arrives after you switch files.
 
 ## 4.1 Finish the visible review
@@ -11,7 +13,7 @@ What stays visible after a decision, what clears when you leave the file, and wh
 - 🔷 **Never advance automatically:** Always stay on the reviewed file, even when more files are pending, so the user has a chance to reconsider before manually selecting the next file.
 - 🔷 If the reviewed file is still on screen after acceptance, show its blue accepted squares. Do not show a “Changes accepted” button.
 - 🔷 **After an all-rejected review:** Stay on the file with its decided markers visible until the user closes it or moves on ([**3.4**](file-03-approval-and-rejection.md#34-user-rejects-a-file), [**3.9**](file-03-approval-and-rejection.md#39-user-undoes-a-full-file-rejection)).
-- 🔷 **New LLM edit arrives while reviewing or viewing a just-reviewed file:** Do not switch away from the open file automatically. Keep the current file open until the user leaves it manually, update the queue, and show a toast that a new incoming change has arrived.
+- 🔷 **New LLM edit arrives while a file is open:** Do not switch away. Keep the current file open until the user leaves it manually, and update the queue. While the review bar is already visible, the file control (left, right, and “File N of M”) shows that the count changed. Do not toast. When the review bar was hidden and this refresh shows it, toast once that a new change arrived.
 
 ```text
 Viewing a.vala; accepted its last hunk; b.vala is still pending
@@ -20,8 +22,15 @@ Expected while still viewing a.vala:
   no pending row for a.vala, no pending source highlights
   blue accepted markers, no “Changes accepted” button
 
-While still on a.vala, an LLM edit arrives for c.vala:
-  stay on a.vala; add c.vala to the queue; toast that a new change arrived
+While still on a.vala, b.vala already pending, an edit arrives for c.vala:
+  stay on a.vala
+  file control updates (for example “File 1 of 2”)
+  no toast
+
+While still on a.vala, review bar hidden, an edit arrives for c.vala:
+  stay on a.vala
+  review bar appears
+  toast once that a new change arrived
 ```
 
 ## 4.2 Leave the file
