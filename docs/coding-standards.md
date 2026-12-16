@@ -73,7 +73,9 @@ public string id { get; set; default = ""; }
 
 Reserve single-line `/** ... */` only for trivial, self-explanatory cases where no parameters or behaviour need describing.
 
-**Line length in docblocks:** Avoid long lines in docblocks. Break the summary or body into multiple lines (e.g. one sentence or clause per line) so that lines stay within a reasonable length; the same line-length and breaking rules apply to comments and documentation as to code.
+**Line length in docblocks:** A line of words after ` * ` may be as long as `The title is Installation status. On a wide window that title is the header, and` (about 80 characters). A sentence that fits stays on one line. Do not break it early. Do not continue past that length. Break after a word.
+
+**Sentences in docblocks:** A long paragraph of wrapped lines is useless. So is a stack of trivial sentences. Say what the type is for, in a few short sentences. Leave out layout, colors, column widths, and a tour of every control. A blank ` *` line separates sentences. Do not join sentences to fill the line.
 
 **Literal syntax in docblocks:** Follow `docs/code-documentation.md` (Valadoc markup per [valadoc.org/markup.htm](https://valadoc.org/markup.htm)). Use `{{{ … }}}` only for **multi-line block code**; inline identifiers in prose use `''bold''`, `{@link Symbol}`, or plain text — not inline `{{{token}}}` (renders as block `<pre>` and breaks sentences). Do **not** use `{@code …}` — valadoc rejects it. Do not use backticks for code — in Valadoc backticks mean block quote. Avoid bare `{` in running text (starts taglets like `{@link}`). For `docs/valadoc-wiki/index.valadoc`, use full GitHub Pages URLs in `[[url|label]]` links (post-processed to relative hrefs in `index.htm` only — see **Valadoc build** in `docs/code-documentation.md`). When adding `.vala` files, update `docs/meson.build` valadoc inputs (see **Valadoc build** in `docs/code-documentation.md`).
 
@@ -1085,7 +1087,7 @@ public void process_item(Item? item)
 
 **IMPORTANT:** Avoid long lines in code, docblocks, and comments. Break lines for readability.
 
-**CRITICAL — do not chop short lines:** The **72-character** limit applies to **docblocks and comments only**, not ordinary code. Do **not** split `if` conditions, `||` / `&&` chains, or short method calls to “comply” with line length. Break **only** when a line is genuinely long (rough guide: past ~100 characters, or clearly longer than the surrounding file). **Match the file you are editing** — if nearby `if` lines are single-line, keep yours single-line.
+**CRITICAL — do not chop short lines:** Do **not** split `if` conditions, `||` / `&&` chains, or short method calls to “comply” with line length. Break code **only** when a line is genuinely long (rough guide: past ~100 characters, or clearly longer than the surrounding file). **Match the file you are editing** — if nearby `if` lines are single-line, keep yours single-line. Docblocks and comments are separate. A line of words after ` * ` may be as long as `The title is Installation status. On a wide window that title is the header, and` (about 80 characters). A sentence that fits stays on one line. Do not break it early, and do not run past that length. A long paragraph of wrapped lines is useless, and so is a stack of trivial sentences. A few short sentences say what the type is for. Leave out layout, colors, and a tour of every control.
 
 **CRITICAL — `&&` / `||` end the line:** In `if`, `while`, `for`, and the same kind of condition, the operator that joins the parts goes at the **end** of the line. It does not start the next line. Same for a wrapped call or concatenation that already breaks on `&&`, `||`, or `+`.
 
@@ -1167,10 +1169,10 @@ this.whitelist_respond(want_json, true,
 	data);
 ```
 
-**Maximum line length:** In docblocks and comments, no line may extend past **72 characters** (including leading spaces/tab). Break after a word so the next line continues the sentence; a good rule of thumb is “break after a comma or before the next phrase” so that the first line does not go beyond roughly “… add all references,” in length. **Do not wrap a comment well short of 72** — use the budget; wrap only the overflow.
+**Maximum line length:** Code wraps only when a line is genuinely long (past ~100 characters). A docblock line of words after ` * ` may be as long as `The title is Installation status. On a wide window that title is the header, and` (about 80 characters). A sentence that fits stays on one line. Do not break it early, and do not run past that length. A long paragraph is useless, and so is a stack of trivial sentences. A few short sentences. Leave out layout and a tour of every control.
 
 - **Code:** **Long** method/constructor **definitions**: one parameter per line (`brace-placement`). **Short** signatures stay on one line. **Calls:** break on `(` when invocations are long; break on `+` when string concatenation creates long lines; when call arguments wrap, **group** them on the continuation line(s). **Do not** default to one argument per line on a **call** — see **CRITICAL — one argument per line needs justification (calls only)** above. Format-string calls (`throw` / `GLib.IOError` / wire `Error` / `GLib.debug` / `warning` / `critical`) — see **CRITICAL — format-string calls**: string stays on the call line; remaining args wrap **grouped**. A short `if` / `||` / `&&` stays on one line; wrap those only when the line is genuinely long (past ~100). When a condition wraps, `&&` and `||` end the line.
-- **Docblocks and comments:** Break so that no line exceeds 72 characters; prefer breaking after commas or natural phrase boundaries.
+- **Docblocks and comments:** A line may be as long as `The title is Installation status. On a wide window that title is the header, and`. A sentence that fits stays on one line. A few short sentences. A wrapped paragraph is useless, and so is a stack of trivial ones.
 
 **Bad:**
 ```vala
@@ -1865,7 +1867,7 @@ Run these checks on **every file you changed**. Fix violations; do not hand-wave
 | **No new private methods** | Diff adds no `private`/`protected` method unless user or plan asked |
 | **No `handle_*` for signals** | Button/signal handlers inline in lambda, not new `handle_*` methods |
 | **No gratuitous `else`** | New `else` / `else if` chains restructure to early return/`continue` |
-| **No gratuitous line breaks** | Short `if`, `\|\|`, `&&`, **calls**, and **short** method signatures stay on one line; wrap only when genuinely long (past ~100). When a condition wraps, `&&` and `\|\|` **end** the line; they do not start the next line. **format-string calls (`throw` / error ctor / `GLib.debug`/`warning`/`critical`): message on the call line**; if a **call** wraps, group remaining args (not one-per-line). **Long definitions**: one parameter per line, then `) {` on its own line. Comment/docblock lines may reach **72** characters — do not wrap them early. |
+| **No gratuitous line breaks** | Short `if`, `\|\|`, `&&`, **calls**, and **short** method signatures stay on one line; wrap only when genuinely long (past ~100). When a condition wraps, `&&` and `\|\|` **end** the line; they do not start the next line. **format-string calls (`throw` / error ctor / `GLib.debug`/`warning`/`critical`): message on the call line**; if a **call** wraps, group remaining args (not one-per-line). **Long definitions**: one parameter per line, then `) {` on its own line. Docblocks: a line may be as long as `The title is Installation status. On a wide window that title is the header, and`. A few short sentences about what the type is for. A wrapped paragraph is useless, and so is a stack of trivial ones. |
 | **Enum branches use `switch`** | Multi-value response/status checks use `switch`, not `\|\|` chains |
 | **No defensive re-checks** | No duplicate validation after a module boundary already enforced it |
 | **Debug text** | No class/method names in `GLib.debug()` / `GLib.warning()` messages |

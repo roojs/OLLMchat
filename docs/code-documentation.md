@@ -37,8 +37,9 @@ enough for a public namespace or entry-point class.
 **Namespace / major class structure:**
 
 1. **Brief** — one title sentence.
-2. **Overview paragraph** — what the type/namespace is for, and which related
-   types the reader will need (orientation, not method-by-method narration).
+2. **Overview** — what the type is for, and which related types the reader
+   will need. A few short sentences. A wrapped paragraph is useless, and so
+   is a stack of trivial ones. Leave out layout and a tour of every control.
 3. Optional **bullets** (`== Architecture ==` / benefits) when they help.
 4. **`== Usage Examples ==`** (or `== Example ==`) with `=== … ===` subsections
    and real `{{{ … }}}` samples people can copy.
@@ -287,7 +288,7 @@ Prefer **several readable lines** over one very long line. After the first line 
  */
 ```
 
-This matches common gtk-doc / Valadoc usage and works with `ninja docs/valadoc` (unlike some wiki list continuations in the long description above). **CODING_STANDARDS** suggests keeping docblock lines reasonably short (often cited as ~72 characters); that is **not** a reason to split in the middle of a short phrase or leave a lone word on the next line—prefer natural phrase breaks or leave a slightly longer line.
+This matches common gtk-doc / Valadoc usage and works with `ninja docs/valadoc` (unlike some wiki list continuations in the long description above). A docblock line may be as long as `The title is Installation status. On a wide window that title is the header, and`. A few short sentences about what the type is for. A wrapped paragraph is useless, and so is a stack of trivial ones.
 
 ## Inline taglets (inside text)
 

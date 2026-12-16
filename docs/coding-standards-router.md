@@ -14,7 +14,7 @@ When a condition wraps, `&&` and `||` end the line; they do not start the next o
 Keep format-string **calls** (`throw` / error-ctor / `GLib.debug` /
 `warning` / `critical`) with the **message on the same line as the call**.
 If too long, wrap **remaining args grouped** — not one argument per line.
-Comment/docblock wrap is **72 characters** — fill to that; do not wrap at ~50.
+A docblock line may be as long as `The title is Installation status. On a wide window that title is the header, and`. A few short sentences about what the type is for. A wrapped paragraph is useless, and so is a stack of trivial ones.
 
 Do **not** read the whole coding-standards file unless every section below is
 in your set (rare). Do **not** implement until required reads are done.
