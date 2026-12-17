@@ -4,7 +4,7 @@
 
 ### User decisions required
 
-- 💩 Approve **Phase 1** before it is applied.
+- 💩 Approve **Phase 2** before it is applied.
 
 ### User reported
 
@@ -16,6 +16,12 @@
 - 🔷 Write the proposed code for the first phase.
 - 🔷 While the review bar is already showing, a new file updates the file count. No toast.
 - 🔷 Toast only when the review bar was hidden and then appears.
+- 🔷 Remove the Phase 1 code blocks and propose the Phase 2 code.
+- 🔷 A disconnect should be handled lower in the API flow, not in the review bar.
+- 🔷 Connection-lost dialog on the window.
+- 🔷 App session wraps the transport `OLLMrpc.Client.Session`, Argus-style, not retry logic inside `libocrpc`.
+- 🔷 No unbounded `while (true)` retry loop on `call`.
+- 🔷 Wrapper emits signals for review-decision retry and connection lost. Do not use `notification` for those.
 
 ### Success scenario
 
@@ -98,13 +104,13 @@ None.
 ### Proposed fix
 
 - Phase 1 is **4.1** and **4.2**. Phase 2 is **4.3**. Phase 3 is **4.4**.
-- Apply in that order. Phase 2 and Phase 3 have no fences yet.
+- Apply in that order. Phase 1 is applied. Phase 3 has no fences yet. Phase 2 fences are below.
 - `next()` already stays inside the open file.
 - Leaving with an undecided hunk already does not decide it.
 - Startup already does not load a completion label.
 - `close_file()` already calls `update_diff` with an empty part list. Clearing `active` there covers close.
 
-### Phase 1 — Stay on the file and clear it on leave (4.1, 4.2)
+### ✔️ Phase 1 — Stay on the file and clear it on leave (4.1, 4.2)
 
 - A file that is already open is not replaced when another file is written or joins the queue.
 - A new queue row while a file is open updates the queue and leaves that file open.
@@ -113,256 +119,336 @@ None.
 - The map keeps the blue and red squares. The file button is not set to “Changes accepted” or “Changes rejected”.
 - Other queued files stay on the existing “changes need reviewing” button, so the next file is a manual choice.
 - Closing, or opening a path that is not queued, clears the selected hunk and hides that finished bar.
-
-### 1. `liboccoder/SourceView.vala` — `file_writing`: do not switch while a file is open
-
-**Why:** A write to another path currently calls `open_file`. **4.1** stays on the open file.
-
-**Where:** `SourceView` constructor, `file_writing` handler.
-
-**Depends on:** none.
-
-#### Remove
-
-```vala
-				this.manager.file_writing.connect((file) => {
-					if (this.current_file == file) {
-						return;
-					}
-					this.open_file.begin(file);
-				});
-```
-
-#### Replace with
-
-```vala
-				this.manager.file_writing.connect((file) => {
-					if (this.current_file != null) {
-						return;
-					}
-					this.open_file.begin(file);
-				});
-```
-
-### 2. `liboccoder/SourceView.vala` — `refreshed`: open a new row only when nothing is open
-
-**Why:** A new queue row while a file is open must update the queue, not call `open_pending_path`. The file control already changes while the bar is visible. Toast only when this refresh is what shows the bar. No open file still follows that row.
-
-**Where:** `review_files.refreshed` handler, from `pending_files = now` through the `arrived_path` branch. `bar_was_visible` is the bar’s `visible` flag before `sync_pending`, because that call is what shows the bar.
-
-**Depends on:** none.
-
-#### Remove
-
-```vala
-					this.pending_files = now;
-					this.review_bar.sync_pending(rows, this.current_file);
-					if (arrived_path != "" &&
-						(this.current_file == null || this.current_file.path != arrived_path)) {
-						this.open_pending_path(arrived_path);
-						return;
-					}
-```
-
-#### Replace with
-
-```vala
-					this.pending_files = now;
-					var bar_was_visible = this.review_bar.visible;
-					this.review_bar.sync_pending(rows, this.current_file);
-					if (arrived_path != "" && this.current_file == null) {
-						this.open_pending_path(arrived_path);
-						return;
-					}
-					if (arrived_path != "" && !bar_was_visible && this.review_bar.visible) {
-						this.manager.notification(new OLLMrpc.Notification() {
-							method = "Toast.show",
-							message = "A new change arrived"
-						});
-					}
-```
-
-### 3. `liboccoder/SourceView.vala` — `refreshed`: do not open the next queued file
-
-**Why:** When the open path leaves the queue, **4.1** stays there. The decided-hunk paint below already redraws that file.
-
-**Where:** `review_files.refreshed` handler, start of the `previous.has_key` branch.
-
-**Depends on:** none.
-
-#### Remove
-
-```vala
-					if (this.current_file != null && previous.has_key(this.current_file.path)) {
-						if (this.review_bar.queue.size >= 1) {
-							this.open_pending_path(this.review_bar.queue.get(0).path);
-							return;
-						}
-						var chunk_closed = this.review_bar.parts.size > 0;
-```
-
-#### Replace with
-
-```vala
-					if (this.current_file != null && previous.has_key(this.current_file.path)) {
-						var chunk_closed = this.review_bar.parts.size > 0;
-```
-
-### 4. `liboccoder/Diff/ReviewBar.vala` — `sync_pending`: no completion label
-
-**Why:** An empty queue with every hunk decided keeps the map. **4.1** does not show a “Changes accepted” or “Changes rejected” button.
-
-**Where:** `sync_pending`, `keep_bar` branch.
-
-**Depends on:** none.
-
-#### Remove
-
-```vala
-				if (keep_bar) {
-					this.visible = true;
-					this.file_nav.visible = true;
-					this.file_nav_btn.label = current_file.delete_id > 0
-						? "Changes rejected" : "Changes accepted";
-					this.file_nav_btn.remove_css_class("oc-review-cta");
-					this.map_host.visible = true;
-					this.map_area.visible = true;
-					this.accept_btn.visible = false;
-					this.reject_btn.visible = false;
-					this.pending_label.visible = false;
-					return;
-				}
-```
-
-#### Replace with
-
-```vala
-				if (keep_bar) {
-					this.visible = true;
-					this.file_nav.visible = false;
-					this.map_host.visible = true;
-					this.map_area.visible = true;
-					this.accept_btn.visible = false;
-					this.reject_btn.visible = false;
-					this.pending_label.visible = false;
-					return;
-				}
-```
-
-### 5. `liboccoder/Diff/ReviewBar.vala` — `update_diff`: squares, selection, file button
-
-**Why:** Staying on a finished file still paints its squares. Leaving passes an empty part list, which must clear the selected hunk. The file button stays “changes need reviewing” when the open path is not the queue row, and stays hidden when the queue is empty.
-
-**Where:** `update_diff`. Three parts, in order.
-
-**Depends on:** none. `### 6` calls the empty-list path.
-
-##### Part 1 — empty parts clear the selected hunk
-
-#### Remove
-
-```vala
-			if (parts.size < 1) {
-				this.parts = parts;
-				this.hunks.clear();
-```
-
-#### Replace with
-
-```vala
-			if (parts.size < 1) {
-				this.parts = parts;
-				this.hunks.clear();
-				this.active = -1;
-```
-
-##### Part 2 — file label only when this file is the queue row
-
-#### Remove
-
-```vala
-			if (this.file_nav.visible) {
-				this.file_nav_btn.label = "File %d of %d".printf(
-					this.file_index + 1, this.file_count);
-			}
-```
-
-#### Replace with
-
-```vala
-			if (this.file_nav.visible &&
-				this.source_view.current_file != null &&
-				this.file_index < this.queue.size &&
-				this.source_view.current_file.path == this.queue.get(this.file_index).path) {
-				this.file_nav_btn.label = "File %d of %d".printf(
-					this.file_index + 1, this.file_count);
-			}
-```
-
-##### Part 3 — show the map; hide the file button when the queue is empty
-
-#### Remove
-
-```vala
-			this.pending_label.visible = false;
-			this.map_area.visible = true;
-```
-
-#### Replace with
-
-```vala
-			this.pending_label.visible = false;
-			this.map_area.visible = true;
-			this.map_host.visible = true;
-```
-
-#### Remove
-
-```vala
-			this.file_nav.visible = this.live_queue
-				? this.file_count > 0 || (editor_is_bar && this.source_view.current_file.delete_id > 0)
-				: this.file_count > 1;
-```
-
-#### Replace with
-
-```vala
-			this.file_nav.visible = this.live_queue
-				? this.file_count > 0
-				: this.file_count > 1;
-```
-
-### 6. `liboccoder/SourceView.vala` — `show_pending_diff`: a path that is not queued clears the bar
-
-**Why:** Opening a file that is not in the queue returns before `update_diff`, so the previous finished bar and selected hunk stay. **4.2** clears both. A deleted file that is not queued still keeps the editor hidden.
-
-**Where:** `show_pending_diff`, the `file_map.has_key` failure branch, before the deleted-banner returns.
-
-**Depends on:** `### 5` Part 1.
-
-#### Remove
-
-```vala
-				if (!this.manager.review_files.file_map.has_key(file.path)) {
-					if (!this.deleted_banner.visible) {
-```
-
-#### Replace with
-
-```vala
-				if (!this.manager.review_files.file_map.has_key(file.path)) {
-					this.review_bar.update_diff(
-						new Gee.ArrayList<OLLMfiles.FileDiffPart>(), -1);
-					if (!this.deleted_banner.visible) {
-```
+- Applied in [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) and [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala).
 
 ### Phase 2 — Retry a failed decision (4.3)
 
-- [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala) `send_part()`, `decide_file()`, `undo_file()`, and `bulk()`.
-- One shared retry. The first failure toasts that the decision is being retried and calls again.
-- The second failure opens a connection-lost dialog with Retry and Close application.
-- The desktop-probe dialog in [`ollmapp/Agent/Manager.vala`](../../ollmapp/Agent/Manager.vala) is a different action.
-- Fences are written when Phase 1 is applied.
+- Review-decision retry lives in new [`libocfiles/FilesdSession.vala`](../../libocfiles/FilesdSession.vala).
+- That class wraps a transport [`OLLMrpc.Client.Session`](../../libocrpc/Client/Session.vala) (socket, TLS, or HTTP). Same separation as Argus `controller/Session.vala`: app-owned session on top of the library transport, not policy inside `libocrpc`.
+- [`libocrpc`](../../libocrpc/Client/Session.vala) is unchanged. No retry loop in `Session.call` or [`HttpBin.call`](../../libocrpc/Client/HttpBin.vala).
+- Only `FileDiffPart.apply` and `FileHistory.decide` use the wrapper path. Everything else is `yield inner.call(request)`.
+- Lost connection: one `inner.call`, then `decision_retrying` and one automatic `inner.call`, then `decision_connection_lost` and a dialog wait. User **Retry** runs the same bounded path again. There is no `while (true)` on automatic retries.
+- `resolve_connection_lost` on the wrapper unblocks the waiting `call`. Close throws and the app quits from the window.
+- A daemon `response.error` is not a lost connection. It still throws with no retry.
+- [`libocfiles/ProjectManager.vala`](../../libocfiles/ProjectManager.vala) always stores a `FilesdSession` in `rpc` (constructor and `replace_rpc` wrap the transport).
+- The review bar does not add a dialog. It keeps its existing catch after `rpc.call`.
+- [`ollmapp/Agent/Manager.vala`](../../ollmapp/Agent/Manager.vala) desktop-probe dialog is unchanged.
+
+### 1. `libocfiles/FilesdSession.vala` — new wrapper session
+
+**Why:** **4.3** is OLLMchat policy. The RPC library should not own review retry or GTK dialog coupling.
+
+**Where:** new file; add to [`libocfiles/meson.build`](../../libocfiles/meson.build) `ocfiles_gir_src` before `ProjectManager.vala`.
+
+**Depends on:** none.
+
+#### Add — whole file (forwarding trimmed; see **LLM** for full delegate list)
+
+`inner` owns the socket. Wire `notification`, `failed`, and `invoke` are re-emitted from `inner`. `connected`, `connect_error`, `connect`, and `disconnect` delegate to `inner`.
+
+```vala
+namespace OLLMfiles
+{
+	/**
+	 * Files daemon RPC with review-decision retry (**4.3**).
+	 *
+	 * Wraps a transport {@link OLLMrpc.Client.Session}. The
+	 * project manager always uses this type for {@link rpc}.
+	 */
+	public class FilesdSession : OLLMrpc.Client.Session
+	{
+		public OLLMrpc.Client.Session inner { get; construct; }
+
+		public signal void decision_retrying();
+		public signal void decision_connection_lost();
+
+		private GLib.Promise<bool>? connection_lost_wait = null;
+
+		public FilesdSession(OLLMrpc.Client.Session transport)
+		{
+			Object(inner: transport);
+			transport.notification.connect((notif) => {
+				this.notification(notif);
+			});
+			transport.failed.connect((request, error) => {
+				this.failed(request, error);
+			});
+			transport.invoke.connect((call) => {
+				this.invoke(call);
+			});
+		}
+
+		public bool connected {
+			get { return this.inner.connected; }
+		}
+
+		public string connect_error {
+			get { return this.inner.connect_error; }
+		}
+
+		public override async bool connect(
+			OLLMrpc.Request hello_request,
+			OLLMrpc.ClientBoot? boot = null
+		) {
+			return yield this.inner.connect(hello_request, boot);
+		}
+
+		public override void disconnect()
+		{
+			this.inner.disconnect();
+		}
+
+		public void resolve_connection_lost(bool retry)
+		{
+			if (this.connection_lost_wait == null) {
+				return;
+			}
+			var wait = this.connection_lost_wait;
+			this.connection_lost_wait = null;
+			wait.set_value(retry);
+		}
+
+		public override async OLLMrpc.Response call(
+			OLLMrpc.Request request
+		) throws GLib.Error {
+			if (request.method != "FileDiffPart.apply" &&
+				request.method != "FileHistory.decide") {
+				return yield this.inner.call(request);
+			}
+			return yield this.call_review_decision(request);
+		}
+
+		private async OLLMrpc.Response call_review_decision(
+			OLLMrpc.Request request
+		) throws GLib.Error {
+			try {
+				return yield this.inner.call(request);
+			} catch (GLib.Error e) {
+				if (!this.lost_connection(e)) {
+					throw e;
+				}
+				this.decision_retrying();
+				try {
+					return yield this.inner.call(request);
+				} catch (GLib.Error e2) {
+					if (!this.lost_connection(e2)) {
+						throw e2;
+					}
+					if (!(yield this.wait_connection_lost())) {
+						throw new OLLMrpc.RpcErrorCode.NOT_CONNECTED(
+							"Connection lost");
+					}
+					return yield this.call_review_decision(request);
+				}
+			}
+		}
+
+		private bool lost_connection(GLib.Error e)
+		{
+			return e.code == (int) OLLMrpc.RpcErrorCode.NOT_CONNECTED
+				|| e.message.contains("disconnected");
+		}
+
+		private async bool wait_connection_lost()
+		{
+			if (this.connection_lost_wait == null) {
+				this.connection_lost_wait = new GLib.Promise<bool>();
+				this.decision_connection_lost();
+			}
+			return yield this.connection_lost_wait.future.wait_async();
+		}
+	}
+}
+```
+
+### 2. `libocfiles/ProjectManager.vala` — wrap transport; forward signals
+
+**Why:** Callers keep `manager.rpc.call`. They always hit `FilesdSession` without choosing the wrapper.
+
+**Where:** `ProjectManager()` `rpc = …`; `replace_rpc`; signals after `notification`.
+
+**Depends on:** `### 1`.
+
+#### Add — after `public signal void notification`
+
+```vala
+		public signal void decision_retrying();
+		public signal void decision_connection_lost();
+```
+
+#### Replace — constructor `this.rpc = new OLLMrpc.Client.SocketSession(…)`
+
+Wrap the socket session:
+
+```vala
+			this.rpc = new FilesdSession(
+				new OLLMrpc.Client.SocketSession(
+					GLib.Path.build_filename(
+						GLib.Environment.get_user_data_dir(),
+						"ollmchat"
+					),
+					"ollmfilesd.pid",
+					"ollmfilesd.sock"
+				));
+```
+
+#### Add — private `wire_filesd_session`
+
+Connect `notification`, `failed`, `decision_retrying`, and `decision_connection_lost` from `rpc` (the `FilesdSession`) to the manager signals. Call from constructor after `this.rpc = …` and from `replace_rpc` after `this.rpc = new FilesdSession(transport)` instead of assigning `transport` directly.
+
+#### Add — after `wire_filesd_session` definition
+
+```vala
+		public void resolve_decision_connection_lost(bool retry)
+		{
+			var wrapped = this.rpc as FilesdSession;
+			if (wrapped == null) {
+				return;
+			}
+			wrapped.resolve_connection_lost(retry);
+		}
+```
+
+#### Replace — `replace_rpc` parameter use
+
+Assign `this.rpc = new FilesdSession(rpc);` then `wire_filesd_session()` instead of `this.rpc = rpc`.
+
+### 3. `ollmapp/Window.vala` — guard and `choose_rpc_connection_lost`
+
+**Why:** The desktop window already forwards `project_manager.notification` into `this.notification`.
+
+**Where:** field after `reconnecting`; method before `load_config_and_initialize`.
+
+**Depends on:** `### 2`.
+
+##### Part 1 — field
+
+#### Remove
+
+```vala
+		public bool reconnecting = false;
+```
+
+#### Replace with
+
+```vala
+		public bool reconnecting = false;
+		private bool rpc_connection_lost_open = false;
+```
+
+##### Part 2 — dialog handler
+
+#### Add — immediately before `load_config_and_initialize`
+
+Shows the spec 4.3 dialog and calls `project_manager.resolve_decision_connection_lost`.
+
+```vala
+		private async void choose_rpc_connection_lost()
+		{
+			if (this.rpc_connection_lost_open || this.project_manager == null) {
+				return;
+			}
+			this.rpc_connection_lost_open = true;
+			var alert = new Adw.AlertDialog(
+				"Connection lost",
+				"The connection has been lost.");
+			alert.add_response("close", "Close application");
+			alert.add_response("retry", "Retry");
+			alert.set_response_appearance(
+				"retry", Adw.ResponseAppearance.SUGGESTED);
+			alert.set_close_response("close");
+			alert.set_default_response("retry");
+			var response = yield alert.choose(this, null);
+			this.rpc_connection_lost_open = false;
+			if (response == "retry") {
+				this.project_manager.resolve_decision_connection_lost(true);
+				return;
+			}
+			this.project_manager.resolve_decision_connection_lost(false);
+			(this.app as Gtk.Application).quit();
+		}
+
+```
+
+### 4. `ollmapp/Window.vala` — connect `decision_retrying` and `decision_connection_lost`
+
+**Why:** Toasts and dialogs stay in the shell. `FilesdSession` only signals.
+
+**Where:** `load_config_and_initialize`, after `project_manager.notification.connect`.
+
+**Depends on:** `### 2` and `### 3` Part 2.
+
+#### Add — after `this.project_manager.notification.connect` block
+
+```vala
+			this.project_manager.decision_retrying.connect(() => {
+				this.toast_overlay.add_toast(new Adw.Toast("Retrying…"));
+			});
+			this.project_manager.decision_connection_lost.connect(() => {
+				this.choose_rpc_connection_lost.begin();
+			});
+```
+
+### 5. `ollmapp/android/OllmchatWindow.vala` — same dialog on Android
+
+**Why:** Android forwards `project_manager.notification` the same way.
+
+**Where:** field after `reconnecting`; method before `load_config_and_initialize`.
+
+**Depends on:** `### 3` and `### 4` (same behavior on Android).
+
+##### Part 1 — field
+
+#### Remove
+
+```vala
+		public bool reconnecting = false;
+```
+
+#### Replace with
+
+```vala
+		public bool reconnecting = false;
+		private bool rpc_connection_lost_open = false;
+```
+
+##### Part 2 — dialog handler
+
+#### Add — immediately before `load_config_and_initialize`
+
+Same handler as desktop `Window.vala` `### 5` Part 2.
+
+```vala
+		private async void choose_rpc_connection_lost()
+		{
+			if (this.rpc_connection_lost_open || this.project_manager == null) {
+				return;
+			}
+			this.rpc_connection_lost_open = true;
+			var alert = new Adw.AlertDialog(
+				"Connection lost",
+				"The connection has been lost.");
+			alert.add_response("close", "Close application");
+			alert.add_response("retry", "Retry");
+			alert.set_response_appearance(
+				"retry", Adw.ResponseAppearance.SUGGESTED);
+			alert.set_close_response("close");
+			alert.set_default_response("retry");
+			var response = yield alert.choose(this, null);
+			this.rpc_connection_lost_open = false;
+			if (response == "retry") {
+				this.project_manager.resolve_decision_connection_lost(true);
+				return;
+			}
+			this.project_manager.resolve_decision_connection_lost(false);
+			(this.app as Gtk.Application).quit();
+		}
+
+```
+
+##### Part 3 — session signal connects
+
+Same `decision_retrying` and `decision_connection_lost` connects as `### 4`, after `project_manager.notification.connect` in `load_config_and_initialize`.
 
 ### Phase 3 — Hold the editor while a decision is in flight (4.4)
 
@@ -382,6 +468,10 @@ None.
 - ℹ️ Retry of `FileHistory.decide` or `FileDiffPart.apply` can repeat a decision the daemon already stored when the first reply was lost after the write.
 - ℹ️ `show_pending_diff()` already bails when `current_file` changed. The open editor is not repainted by that late call. The hold component is the lock, the queued clicks, and the queued write.
 - ℹ️ Split: Phase 1 is **4.1** and **4.2**, Phase 2 is **4.3**, Phase 3 is **4.4**.
-- ⏳ Phase 1 fences are under **Proposed fix**. Product code is not changed yet.
+- ✔️ Phase 1 is applied in [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) and [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala). Phases 2 and 3 are still open.
+- ℹ️ Phase 2: [`FilesdSession`](../../libocfiles/FilesdSession.vala) wraps the transport session. One automatic retry, then dialog; user **Retry** re-enters `call_review_decision`. 🚫 No `while (true)` in `libocrpc`. 🚫 No retry in base `Session.call`.
+- ℹ️ Argus reference: `argusrm/controller/Session.vala` subclasses `TlsSession` for reconnect policy; OLLMchat uses composition so socket, TLS, and HTTP transports share one wrapper.
+- ℹ️ `FilesdSession` may need extra forwards (`call_timeout_seconds`, `allow_resume`, …) if a caller sets them on `manager.rpc` before connect; grep before apply.
+- ℹ️ A retry can repeat a decision the daemon already stored when the first reply was lost after the write.
 - ℹ️ `next()`, undecided leave, and startup stay as they are. `close_file()` is covered by `update_diff` clearing `active`.
 - ℹ️ Toast rule: the file control (left, right, “File N of M”) is the indicator while `review_bar.visible` is already true, including the finished-squares bar. The toast runs only when a new queue path is what changes that flag from false to true. `SourceView` constructs the bar with `visible = false`.

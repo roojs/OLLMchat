@@ -203,7 +203,7 @@ namespace OLLMcoder
 				});
 
 				this.manager.file_writing.connect((file) => {
-					if (this.current_file == file) {
+					if (this.current_file != null) {
 						return;
 					}
 					this.open_file.begin(file);
@@ -282,21 +282,23 @@ namespace OLLMcoder
 					}
 					this.follow_new_change = false;
 					this.pending_files = now;
+					var bar_was_visible = this.review_bar.visible;
 					this.review_bar.sync_pending(rows, this.current_file);
-					if (arrived_path != "" &&
-						(this.current_file == null || this.current_file.path != arrived_path)) {
+					if (arrived_path != "" && this.current_file == null) {
 						this.open_pending_path(arrived_path);
 						return;
+					}
+					if (arrived_path != "" && !bar_was_visible && this.review_bar.visible) {
+						this.manager.notification(new OLLMrpc.Notification() {
+							method = "Toast.show",
+							message = "A new change arrived"
+						});
 					}
 					if (this.current_file != null && now.has_key(this.current_file.path)) {
 						this.show_pending_diff.begin(this.current_file);
 						return;
 					}
 					if (this.current_file != null && previous.has_key(this.current_file.path)) {
-						if (this.review_bar.queue.size >= 1) {
-							this.open_pending_path(this.review_bar.queue.get(0).path);
-							return;
-						}
 						var chunk_closed = this.review_bar.parts.size > 0;
 						if (chunk_closed) {
 							foreach (var part in this.review_bar.parts) {
@@ -1056,6 +1058,7 @@ namespace OLLMcoder
 				this.change_view.apply(proposal);
 				(this.source_view.buffer as GtkSource.Buffer).set_modified(false);
 				if (!this.manager.review_files.file_map.has_key(file.path)) {
+					this.review_bar.update_diff(new Gee.ArrayList<OLLMfiles.FileDiffPart>(), -1);
 					if (!this.deleted_banner.visible) {
 						this.scrolled_window.visible = true;
 						return;

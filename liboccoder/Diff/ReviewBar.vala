@@ -1150,6 +1150,7 @@ namespace OLLMcoder.Diff
 			if (parts.size < 1) {
 				this.parts = parts;
 				this.hunks.clear();
+				this.active = -1;
 				this.visible = this.file_count > 0;
 				this.file_nav.visible = this.file_count > 0;
 				this.accept_btn.visible = this.file_count > 0;
@@ -1217,7 +1218,10 @@ namespace OLLMcoder.Diff
 			this.file_nav.visible = this.live_queue ? this.file_count > 0 : this.file_count > 1;
 			this.file_prev.visible = this.file_count > 1;
 			this.file_next.visible = this.file_count > 1;
-			if (this.file_nav.visible) {
+			if (this.file_nav.visible &&
+				this.source_view.current_file != null &&
+				this.file_index < this.queue.size &&
+				this.source_view.current_file.path == this.queue.get(this.file_index).path) {
 				this.file_nav_btn.label = "File %d of %d".printf(
 					this.file_index + 1, this.file_count);
 			}
@@ -1236,6 +1240,7 @@ namespace OLLMcoder.Diff
 			}
 			this.pending_label.visible = false;
 			this.map_area.visible = true;
+			this.map_host.visible = true;
 			if (same_file && keep_id != 0) {
 				for (var i = 0; i < this.parts.size; i++) {
 					if (this.parts.get(i).id != keep_id) {
@@ -1274,7 +1279,7 @@ namespace OLLMcoder.Diff
 			GLib.debug("review bar visible=%s files=%d parts=%d hunks=%d",
 				this.visible.to_string(), this.file_count, this.parts.size, this.hunks.size);
 			this.file_nav.visible = this.live_queue
-				? this.file_count > 0 || (editor_is_bar && this.source_view.current_file.delete_id > 0)
+				? this.file_count > 0
 				: this.file_count > 1;
 			this.feedback_btn.visible = this.review_responses.size > 0;
 			this.unapprove_btn.visible = false;
@@ -2166,10 +2171,7 @@ namespace OLLMcoder.Diff
 				}
 				if (keep_bar) {
 					this.visible = true;
-					this.file_nav.visible = true;
-					this.file_nav_btn.label = current_file.delete_id > 0
-						? "Changes rejected" : "Changes accepted";
-					this.file_nav_btn.remove_css_class("oc-review-cta");
+					this.file_nav.visible = false;
 					this.map_host.visible = true;
 					this.map_area.visible = true;
 					this.accept_btn.visible = false;
