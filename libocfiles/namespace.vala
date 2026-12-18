@@ -119,10 +119,12 @@ namespace OLLMfiles
 	 * Register libocfiles wire types with {@link OLLMrpc.Bin}.
 	 *
 	 * Call once per process at application startup, before any
-	 * {@link ProjectManager} or ollmfilesd {@link OLLMrpc.Client.connect}.
+	 * {@link ProjectManager} or {@link OLLMrpc.Client.Session.connect}.
+	 * Registers {@link OLLMrpc.rpc_register} envelopes then file-domain types.
 	 */
 	public void rpc_register() throws GLib.Error
 	{
+		OLLMrpc.rpc_register();
 		OLLMrpc.Daemon.rpc_register();
 		Folder.rpc_register();
 		File.rpc_register();

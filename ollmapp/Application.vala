@@ -67,6 +67,7 @@ namespace OLLMapp
 			typeof(OLLMwebkit.Tool).ensure();
 			OLLMchat.Tool.BaseTool.register_config(typeof(OLLMwebkit.Tool));
 
+		OLLMrpc.rpc_register();
 		OLLMfiles.rpc_register();
 		OLLMhf.rpc_register();
 		ClientCert.rpc_register();
