@@ -1,6 +1,6 @@
 # `RPC-Daemon.hello` has no shared compare of the first two version numbers.
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
@@ -218,3 +218,4 @@ if (daemon.compare(client_version, 2) > 0) {
 - ✔️ 2026-11-26: phases 1–3 applied. `OLLMchat.VERSION` comes from `libollmchat/version.vala.in`. Hello's wire signature is `iss`. Callers in this repo send that third argument.
 - ℹ️ `ollmfilesd.Daemon` also lists `OLLMrpc.Bin.Serializable` so `bin_write_prop` can still skip `app`. `rpc_register` is `new` because the parent has the same name.
 - ⏳ Argus hello and its clients still need to call `Daemon.compare` once they link this library.
+- ✅ Archived 2026-12-18. User closed with other **✔️** reports; device verify deferred to a later global sweep.

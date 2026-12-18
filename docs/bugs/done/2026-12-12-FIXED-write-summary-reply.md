@@ -424,7 +424,7 @@ After `execute_tools`. The end-of-message job for a turn that did not run tools.
 
 ### LLM
 
-- ℹ️ Reverted from [save existing files at response end](../2026-12-12-FEATURE-save-existing-files-at-response-end.md). That report still owns the end-of-response save.
+- ℹ️ Reverted from [save existing files at response end](2026-12-12-FIXED-save-existing-files-at-response-end.md). That report still owns the end-of-response save.
 - ℹ️ Removed `BaseTool.finish_writes`, `EditMode.Tool.finish_writes`, and `have_capture`. Their only caller was the reverted `toolsReply` summary.
 - ℹ️ `flush()` still skips `send_response()` when the turn has tool calls, so that path does not also `send_append`.
 - ℹ️ Spec 2.3: [`docs/specifications/file-02-agent-editing-flow.md`](../../specifications/file-02-agent-editing-flow.md). Gap list: [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md).

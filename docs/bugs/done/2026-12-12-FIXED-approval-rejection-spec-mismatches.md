@@ -65,7 +65,7 @@ None.
 ```
 
 - **3.4** stacked rounds stay on [stacked hunk approval](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md). `FileHistory.decide` commits the live parts of one history id.
-- **3.6** a different file at the rejected path. `commit()` throws when the indexed file id is not the history row's file id. The display bug is [unapprove a rejected new file](../2026-10-03-ISSUE-unapprove-rejected-new-file.md).
+- **3.6** a different file at the rejected path. `commit()` throws when the indexed file id is not the history row's file id. The display bug is [unapprove a rejected new file](2026-10-03-FIXED-unapprove-rejected-new-file.md).
 - **3.7** unapprove of an accepted hunk. `commit()` does not enter that rewrite when the action is 0 and the part is already accepted. It sets `accepted` back to 0 and does not change the file text.
 - **3.8** and **3.9** no checkpoints. The Reset item calls `decide_file(approve_id, 0)`. Nothing records a review state when the file is opened, or when the agent later edits it.
 - **3.10** bulk. `accept-all-files` and `reject-all-files` run on `clicked` of the menu button. The handler starts `decide_file` for every queue row. It does not wait, toast a failure, or stop queue updates until the set finishes.

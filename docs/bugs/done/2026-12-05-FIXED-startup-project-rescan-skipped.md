@@ -1,6 +1,6 @@
 # Startup on an already-open project skips the file-server rescan
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -107,3 +107,4 @@ None.
 - ℹ️ `read_dir` already drops children that are gone (`read_dir_remove`). The skipped scan left `sample.txt` in the cache after it was no longer on disk (`mtime_on_disk: File does not exist`).
 - 🚫 Do not skip the RPC on the client. The client already sends it on a fresh process. The drop was only the daemon early return.
 - ✔️ Applied in `ollmfilesd/ProjectManager.vala`. Needs a rebuilt `ollmfilesd` and a daemon restart before the next client start will scan.
+- ✅ Archived 2026-12-18. User closed with other **✔️** reports; device verify deferred to a later global sweep.

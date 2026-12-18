@@ -1,5 +1,5 @@
 # Save existing-file edits once when the model response ends
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -728,7 +728,7 @@ The send after a successful `rpc_write` is the `pending_update` loop inside `flu
 ### LLM
 
 - ℹ️ Split out of [stage existing-file edits](done/2026-12-06-FIXED-write-save-at-response-boundary.md) so that applied report is not also the open proposal.
-- ℹ️ Spec 2: [`docs/specifications/file-02-agent-editing-flow.md`](../specifications/file-02-agent-editing-flow.md). Gap list: [agent editing does not match spec 2](2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). This report is the remaining **2.3** save. **2.4** stays in the gap list.
+- ℹ️ Spec 2: [`docs/specifications/file-02-agent-editing-flow.md`](../specifications/file-02-agent-editing-flow.md). Gap list: [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). This report is the remaining **2.3** save. **2.4** stays in the gap list.
 - ℹ️ `rpc_write` replies `msg = "ok"` and does not return the new history id. `flush()` loads the new row from `review_files` after `refresh()`.
 - ✔️ Applied. `libocfiles`, `libollmchat`, `liboctools`, and `liboccoder` built.
 - ℹ️ `decide_file` declares `file` once at the start. The old second declaration was dropped so the method compiles. The null check below the RPC stays.
@@ -737,3 +737,4 @@ The send after a successful `rpc_write` is the `pending_update` loop inside `flu
 - 💩 Verify a failed hunk leaves the open buffer and the working copy unchanged.
 - ℹ️ 2026-12-12: Reverted the `toolsReply` write summary, `BaseTool.finish_writes`, and `have_capture`. The save from `flush()` stays. The reply is [who sends the write summary](done/2026-12-12-FIXED-write-summary-reply.md).
 - 💩 Verify delayed and failed writes for several paths. A tool call and the next model turn waiting on that save moved to the reply bug.
+- ✅ Archived 2026-12-18. User closed with other **✔️** reports; device verify deferred to a later global sweep.

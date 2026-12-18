@@ -113,6 +113,6 @@ None.
 - ℹ️ Chosen rule: use that 3414-byte backup for the red view and for Reject. `43195` is marked reviewed so it is not the approval head. `delete_id` still points at it until Reject clears it.
 - ℹ️ An already-approved row stops the walk. The empty deletion is then dropped from the approval list instead of reopening approved bytes.
 - ℹ️ Related closed log: [`docs/bugs/done/2026-11-12-FIXED-review-deleted-and-file-list.md`](2026-11-12-FIXED-review-deleted-and-file-list.md).
-- ℹ️ Startup rescan that recorded `43195`: [`docs/bugs/2026-12-05-ISSUE-startup-project-rescan-skipped.md`](../2026-12-05-ISSUE-startup-project-rescan-skipped.md).
+- ℹ️ Startup rescan that recorded `43195`: [`docs/bugs/done/2026-12-05-FIXED-startup-project-rescan-skipped.md`](2026-12-05-FIXED-startup-project-rescan-skipped.md).
 - 🚫 Closed because the same deleted `sample.txt` screen is now [`2026-12-05-CLOSED-deleted-file-shown-empty.md`](2026-12-05-CLOSED-deleted-file-shown-empty.md). This report is not an open bug.
 - ✔️ Needs a rebuilt `ollmfilesd` and a daemon restart before the next open of `sample.txt` uses the new rule. The pending fetch marks `43195` reviewed on that start.

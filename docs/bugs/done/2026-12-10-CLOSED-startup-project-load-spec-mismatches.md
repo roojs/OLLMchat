@@ -624,7 +624,7 @@ None.
 ### LLM
 
 - ℹ️ Spec source: [`docs/specifications/file-01-startup-and-project-load.md`](../../specifications/file-01-startup-and-project-load.md).
-- ℹ️ Related open/applied bug for **1.2**: [`docs/bugs/2026-12-05-ISSUE-startup-project-rescan-skipped.md`](../2026-12-05-ISSUE-startup-project-rescan-skipped.md) (`Status: ✔️`, applied in `ollmfilesd/ProjectManager.vala`, awaiting rebuild/restart verify).
+- ℹ️ Related open/applied bug for **1.2**: [`docs/bugs/done/2026-12-05-FIXED-startup-project-rescan-skipped.md`](2026-12-05-FIXED-startup-project-rescan-skipped.md) (closed; applied in `ollmfilesd/ProjectManager.vala`).
 - ℹ️ Related closed bugs: [`docs/bugs/done/2026-12-05-CLOSED-deleted-file-approval-without-content.md`](2026-12-05-CLOSED-deleted-file-approval-without-content.md), [`docs/bugs/done/2026-12-05-CLOSED-deleted-file-shown-empty.md`](2026-12-05-CLOSED-deleted-file-shown-empty.md), [`docs/bugs/done/2026-11-16-FIXED-diff-preview-open-and-map.md`](2026-11-16-FIXED-diff-preview-open-and-map.md).
 - ℹ️ Note on Phase 5 (`AgentFactory.vala` and `Skill/Factory.vala`): indentation in those two files is one tab shallower than `AgentPi/Factory.vala`; adjust leading tabs when applying.
 - ✅ User confirmed the spec 1 changes done on 2026-12-12. Moved from `docs/bugs/2026-12-10-ISSUE-startup-project-load-spec-mismatches.md`.

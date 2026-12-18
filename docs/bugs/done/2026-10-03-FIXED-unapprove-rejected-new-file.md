@@ -1,6 +1,6 @@
 # Unapprove does not reliably restore a rejected new file
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -321,3 +321,4 @@ None.
 - ✔️ The existing `test-review-write-stream-fresh` scenario drives the editor against its stub file server. It presses Reject, checks the deleted banner and retained band, selects the band, and presses Unapprove. It checks that the original bytes are restored and every line is green with no red marks.
 - ✔️ The base review-flow test and all three write-stream scenarios passed.
 - ℹ️ Vala sections read: `temporary-variables`, `this-prefix`, `reducing-nesting`, `switch-case`, `defensive-code-null-checks`, `method-names-new-methods`, `line-length-breaking`, `brace-placement`, `agent-compliance-gate`, `string-interpolation`, `null-coalescing`, `glib-namespace-prefix`, `file-info-try-catch`, `try-catch-scope`, `avoiding-nullable-types`, `gee-hashmap-access`, `gee-arraylist-access`, `sql-table-aliases`, `signal-handlers-construct`, `property-initialization`, `debug-warning-statements`, `string-array-operations`, `docblocks`.
+- ✅ Archived 2026-12-18. User closed with other **✔️** reports; device verify deferred to a later global sweep.

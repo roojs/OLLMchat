@@ -1,6 +1,6 @@
 # GitHub valadoc job fails: Diff sources missing
 
-**Status:** ✔️ symlinks restored locally. Not pushed.
+**Status:** ✅
 
 ## Problem
 
@@ -30,3 +30,5 @@ git restore --source=cefcdc2c --worktree -- libocfiles/Diff
 
 - ✔️ Restored from `dd8c2ca0^` (`cefcdc2c`). Each name is a symlink to `../../ollmfilesd/Diff/`, and each target exists.
 - ✔️ Every `.vala` path in `docs/meson.build` and `libocfiles/meson.build` exists again.
+- ℹ️ Symlinks were restored locally; push to GitHub was still pending when archived.
+- ✅ Archived 2026-12-18. User closed with other **✔️** reports; CI verify deferred to a later global sweep.

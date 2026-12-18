@@ -1,6 +1,6 @@
 # Disconnect aborts by setting a promise that is already set
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
@@ -234,3 +234,4 @@ private bool closing = false;
 - ℹ️ `docs/bug-fix-process.md`
 - ℹ️ `libocrpc/Client.vala`
 - ✔️ Applied in `libocrpc/Client.vala`. Meson version and changelog heading are `1.4.20`.
+- ✅ Archived 2026-12-18. User closed with other **✔️** reports; device verify deferred to a later global sweep.

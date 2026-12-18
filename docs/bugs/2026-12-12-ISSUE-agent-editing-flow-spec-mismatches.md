@@ -4,7 +4,7 @@
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix → 2.4** before applying that code. **2.3** save is applied in [save existing files at response end](2026-12-12-FEATURE-save-existing-files-at-response-end.md). The model reply for that save is applied in [who sends the write summary](done/2026-12-12-FIXED-write-summary-reply.md).
+- 💩 Approve **Proposed fix → 2.4** before applying that code. **2.3** save is applied in [save existing files at response end](done/2026-12-12-FIXED-save-existing-files-at-response-end.md). The model reply for that save is applied in [who sends the write summary](done/2026-12-12-FIXED-write-summary-reply.md).
 
 ### User reported
 
@@ -100,7 +100,7 @@ None.
 ### 2.3 — Stage existing files until the response ends
 
 - The working copy and the open-buffer paint are applied in [stage existing-file edits](done/2026-12-06-FIXED-write-save-at-response-boundary.md).
-- The remaining save and local Accept/Reject proposal is [save existing files at response end](2026-12-12-FEATURE-save-existing-files-at-response-end.md).
+- The remaining save and local Accept/Reject proposal is [save existing files at response end](done/2026-12-12-FIXED-save-existing-files-at-response-end.md).
 - That proposal covers the spec 2 items still open here
   - One daemon save and one history row when the response ends
   - Saves finished before tool reads and the next model turn
@@ -191,7 +191,7 @@ None.
 - ✔️ Indent-insensitive unique `SEARCH` matches. Closed coverage: [`docs/bugs/done/2026-12-05-FIXED-write-search-replace-matching.md`](done/2026-12-05-FIXED-write-search-replace-matching.md).
 - ✔️ Range publish for a successful block is applied in [`docs/bugs/2026-12-06-ISSUE-write-hunk-resets-editor-buffer.md`](2026-12-06-ISSUE-write-hunk-resets-editor-buffer.md) phase 1. That does not defer the save.
 - ✔️ **2.3** working copy and open-buffer paint: [stage existing-file edits](done/2026-12-06-FIXED-write-save-at-response-boundary.md).
-- ℹ️ **2.3** save and local Accept/Reject: [save existing files at response end](2026-12-12-FEATURE-save-existing-files-at-response-end.md).
+- ℹ️ **2.3** save and local Accept/Reject: [save existing files at response end](done/2026-12-12-FIXED-save-existing-files-at-response-end.md).
 - ℹ️ **2.4** stacked history owner: [`docs/bugs/2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md`](2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
 - ℹ️ Spec 1 closed this turn: [`docs/bugs/done/2026-12-10-CLOSED-startup-project-load-spec-mismatches.md`](done/2026-12-10-CLOSED-startup-project-load-spec-mismatches.md).
 - ℹ️ Toast wording in **2.4** is "A new change has arrived", from spec 4.1's "a new incoming change has arrived". `Toast.show` is the same notification [`libocfiles/ReviewFiles.vala`](../../libocfiles/ReviewFiles.vala) already emits.

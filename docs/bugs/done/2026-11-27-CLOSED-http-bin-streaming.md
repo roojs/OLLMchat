@@ -1,6 +1,6 @@
 # HTTP binary streaming and request headers in libocrpc
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
@@ -800,3 +800,4 @@ test_rpc_http_https = executable('test-rpc-http-https',
   - `ninja -C build docs/valadoc` parsed `HttpReply.vala`, `HttpClient.vala`, and `HttpStream.vala` with zero errors (pre-existing unrelated `OLLMchat.VERSION` errors remain in `libollmchat/Settings/FilesdClient.vala` and `ollmapp/`).
   - Remaining non-HTTP tests in `--suite rpc` (`test-rpc-gi`, `test-rpc`, `test-rpc-t1`, `test-rpc-t2`, `test-rpc-stacked-review`) timed out under agent sandbox permissions (`/run/user/1001` read-only / bwrap); run outside sandbox if full-suite verify is needed.
   - Follow-up cleanup: removed the overarching `try/catch` in `HttpReply.write()`, narrowing `try/catch` strictly to the throwing encode calls in each branch (and encoding the first streaming frame before setting `this.streaming = true` so a first-frame failure still returns HTTP 500); re-verified all 6 HTTP RPC tests (`test-rpc-http-stream` 0.09s).
+- ✅ Archived 2026-12-18. User closed with other **✔️** reports; device verify deferred to a later global sweep.
