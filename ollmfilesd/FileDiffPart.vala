@@ -278,10 +278,11 @@ namespace OLLMfilesd
 						file.manager.buffer_provider.create_buffer(file);
 					}
 					var span = this.new_line_end < this.new_line_start
-						? 0 : this.new_line_end - this.new_line_start + 1;
+						? 0 : (this.new_line_end - this.new_line_start + 1);
+						
 					if (this.accepted == -1) {
 						span = this.old_line_end < this.old_line_start
-							? 0 : this.old_line_end - this.old_line_start + 1;
+							? 0 : (this.old_line_end - this.old_line_start + 1);
 					}
 					var inserted = 0;
 					if (insert != "") {

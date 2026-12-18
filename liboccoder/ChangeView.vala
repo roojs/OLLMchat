@@ -196,8 +196,8 @@ namespace OLLMcoder
 			string[] blobs = {};
 			for (var n = 0; n < next.parts.size; n++) {
 				var part = next.parts.get(n);
-				var new_n = part.new_line_end < part.new_line_start ? 0 : part.new_line_end - part.new_line_start + 1;
-				var old_n = part.old_line_end < part.old_line_start ? 0 : part.old_line_end - part.old_line_start + 1;
+				var new_n = part.new_line_end < part.new_line_start ? 0 : (part.new_line_end - part.new_line_start + 1);
+				var old_n = part.old_line_end < part.old_line_start ? 0 : (part.old_line_end - part.old_line_start + 1);
 				if (part.unchanged) {
 					if (new_n > 0) {
 						blobs += part.hunk_add;
@@ -215,8 +215,8 @@ namespace OLLMcoder
 			var at = 0;
 			for (var n = 0; n < next.parts.size; n++) {
 				var part = next.parts.get(n);
-				var new_n = part.new_line_end < part.new_line_start ? 0 : part.new_line_end - part.new_line_start + 1;
-				var old_n = part.old_line_end < part.old_line_start ? 0 : part.old_line_end - part.old_line_start + 1;
+				var new_n = part.new_line_end < part.new_line_start ? 0 : (part.new_line_end - part.new_line_start + 1);
+				var old_n = part.old_line_end < part.old_line_start ? 0 : (part.old_line_end - part.old_line_start + 1);
 				if (part.unchanged) {
 					at += new_n;
 					continue;
@@ -287,9 +287,9 @@ namespace OLLMcoder
 					var inc = next.parts.get(j);
 					var rel = cur.compare(inc);
 					if ((rel == 2 || rel == 3) && cur.unchanged == inc.unchanged) {
-						var span = cur.new_line_end < cur.new_line_start ? 0 : cur.new_line_end - cur.new_line_start + 1;
+						var span = cur.new_line_end < cur.new_line_start ? 0 : (cur.new_line_end - cur.new_line_start + 1);
 						if (!cur.unchanged) {
-							span += cur.old_line_end < cur.old_line_start ? 0 : cur.old_line_end - cur.old_line_start + 1;
+							span += cur.old_line_end < cur.old_line_start ? 0 : (cur.old_line_end - cur.old_line_start + 1);
 						}
 						if (cur.unchanged && span > 0) {
 							Gtk.TextIter tag_start;
@@ -339,8 +339,8 @@ namespace OLLMcoder
 				}
 				if (take) {
 					var cur = this.parts.get(i);
-					var old_n = cur.old_line_end < cur.old_line_start ? 0 : cur.old_line_end - cur.old_line_start + 1;
-					var new_n = cur.new_line_end < cur.new_line_start ? 0 : cur.new_line_end - cur.new_line_start + 1;
+					var old_n = cur.old_line_end < cur.old_line_start ? 0 : (cur.old_line_end - cur.old_line_start + 1);
+					var new_n = cur.new_line_end < cur.new_line_start ? 0 : (cur.new_line_end - cur.new_line_start + 1);
 					var span = new_n;
 					if (!cur.unchanged) {
 						span = old_n + new_n;
@@ -361,8 +361,8 @@ namespace OLLMcoder
 					continue;
 				}
 				var inc = next.parts.get(j);
-				var old_n = inc.old_line_end < inc.old_line_start ? 0 : inc.old_line_end - inc.old_line_start + 1;
-				var new_n = inc.new_line_end < inc.new_line_start ? 0 : inc.new_line_end - inc.new_line_start + 1;
+				var old_n = inc.old_line_end < inc.old_line_start ? 0 : (inc.old_line_end - inc.old_line_start + 1);
+				var new_n = inc.new_line_end < inc.new_line_start ? 0 : (inc.new_line_end - inc.new_line_start + 1);
 				var text = inc.hunk_add;
 				if (!inc.unchanged && inc.hunk_remove != "") {
 					text = inc.hunk_add == "" ? inc.hunk_remove : inc.hunk_remove + "\n" + inc.hunk_add;

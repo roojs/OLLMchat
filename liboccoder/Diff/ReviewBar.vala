@@ -166,7 +166,26 @@ namespace OLLMcoder.Diff
 		 * Queue paints wait until this is false.
 		 */
 		public bool bulk_hold { get; private set; default = false; }
-		private bool part_sending = false;
+		/**
+		 * True while a hunk or file decision RPC is in flight.
+		 *
+		 * The editor is locked on desktop. Extra decisions and queue
+		 * paints wait until this is false.
+		 */
+		public bool decision_hold { get; private set; default = false; }
+		/**
+		 * Set by {@link OLLMcoder.SourceView} when refresh or invalidate
+		 * runs during {@link decision_hold}.
+		 */
+		public bool decision_refresh_pending { get; set; default = false; }
+		/**
+		 * Open file that received {@link OLLMfiles.ProjectManager.file_staged}
+		 * during {@link decision_hold}; replayed when the hold ends.
+		 */
+		public OLLMfiles.File? decision_staged_file { get; set; }
+		private Gee.ArrayList<int> pending_part_actions = new Gee.ArrayList<int>();
+		private int64 pending_file_history_id = 0;
+		private int pending_file_action = 0;
 		private int file_count = 1;
 		public int file_index = 0;
 		private bool mock_inactive = false;
@@ -1181,8 +1200,10 @@ namespace OLLMcoder.Diff
 				bulk_decision = this.file_bulk[this.file_index];
 			}
 			foreach (var part in this.parts) {
-				var old_count = part.old_line_end < part.old_line_start ? 0 : part.old_line_end - part.old_line_start + 1;
-				var new_count = part.new_line_end < part.new_line_start ? 0 : part.new_line_end - part.new_line_start + 1;
+				var old_count = part.old_line_end < part.old_line_start
+					? 0 : (part.old_line_end - part.old_line_start + 1);
+				var new_count = part.new_line_end < part.new_line_start
+					? 0 : (part.new_line_end - part.new_line_start + 1);
 				var op = OLLMfiles.Diff.PatchOperation.REPLACE;
 				if (old_count == 0) {
 					op = OLLMfiles.Diff.PatchOperation.ADD;
@@ -1595,6 +1616,39 @@ namespace OLLMcoder.Diff
 			this.map_area.queue_draw();
 		}
 
+		private void run_decision_deferred()
+		{
+			this.decision_hold = false;
+#if !ANDROID
+			if (this.source_view.current_file != null
+				&& this.source_view.current_file.delete_id == 0) {
+				this.source_view.source_view.editable = true;
+			}
+#endif
+			if (this.decision_refresh_pending) {
+				this.decision_refresh_pending = false;
+				this.source_view.manager.review_files.refresh.begin();
+			}
+			if (this.decision_staged_file != null) {
+				var staged = this.decision_staged_file;
+				this.decision_staged_file = null;
+				this.source_view.apply_staged_edits.begin(staged);
+			}
+			if (this.pending_part_actions.size > 0) {
+				var deferred_action = this.pending_part_actions.get(0);
+				this.pending_part_actions.remove_at(0);
+				this.send_part.begin(deferred_action);
+				return;
+			}
+			if (this.pending_file_history_id == 0) {
+				return;
+			}
+			var deferred_id = this.pending_file_history_id;
+			var deferred_file_action = this.pending_file_action;
+			this.pending_file_history_id = 0;
+			this.decide_file.begin(deferred_id, deferred_file_action);
+		}
+
 		/**
 		 * ''FileDiffPart.apply'' for the active hunk, then the next pending band.
 		 *
@@ -1605,9 +1659,6 @@ namespace OLLMcoder.Diff
 		 */
 		private async void send_part(int action)
 		{
-			if (this.part_sending) {
-				return;
-			}
 			if (this.active < 0 || this.active >= this.parts.size) {
 				return;
 			}
@@ -1615,6 +1666,10 @@ namespace OLLMcoder.Diff
 				return;
 			}
 			if (action == 0 && this.parts.get(this.active).accepted == 0) {
+				return;
+			}
+			if (this.decision_hold) {
+				this.pending_part_actions.add(action);
 				return;
 			}
 			var part_index = this.active;
@@ -1639,7 +1694,10 @@ namespace OLLMcoder.Diff
 				this.map_area.queue_draw();
 				return;
 			}
-			this.part_sending = true;
+			this.decision_hold = true;
+#if !ANDROID
+			this.source_view.source_view.editable = false;
+#endif
 			OLLMrpc.Response response;
 			try {
 				response = yield this.source_view.manager.rpc.call(new OLLMrpc.Request() {
@@ -1647,17 +1705,16 @@ namespace OLLMcoder.Diff
 					args = OLLMrpc.args("xi", before.id, action)
 				});
 			} catch (GLib.Error e) {
-				this.part_sending = false;
 				GLib.warning("Failed to apply diff item: %s", e.message);
+				this.run_decision_deferred();
 				return;
 			}
-			if (response.error != null) {
-				this.part_sending = false;
-				GLib.warning("Failed to apply diff item: %s", response.error.message);
-				return;
-			}
-			if (part_index >= this.parts.size || part_index >= this.hunks.size) {
-				this.part_sending = false;
+			if (response.error != null
+				|| part_index >= this.parts.size || part_index >= this.hunks.size) {
+				if (response.error != null) {
+					GLib.warning("Failed to apply diff item: %s", response.error.message);
+				}
+				this.run_decision_deferred();
 				return;
 			}
 			this.parts.set(part_index,
@@ -1685,18 +1742,20 @@ namespace OLLMcoder.Diff
 				this.next();
 			}
 			var delete_id = int64.parse(response.msg);
-			if (delete_id > 0 && file != null && file == this.source_view.current_file) {
-				file.delete_id = delete_id;
-				yield this.source_view.manager.review_files.refresh();
-				this.part_sending = false;
-				return;
-			}
-			this.paint_span(file, before, part_index, action);
-			if (file != null && file.delete_id > 0 && action == 0) {
-				file.delete_id = 0;
-				yield this.source_view.manager.review_files.refresh();
-				this.part_sending = false;
-				return;
+			if (file != null && file == this.source_view.current_file) {
+				if (delete_id > 0) {
+					file.delete_id = delete_id;
+					yield this.source_view.manager.review_files.refresh();
+					this.run_decision_deferred();
+					return;
+				}
+				this.paint_span(file, before, part_index, action);
+				if (file.delete_id > 0 && action == 0) {
+					file.delete_id = 0;
+					yield this.source_view.manager.review_files.refresh();
+					this.run_decision_deferred();
+					return;
+				}
 			}
 			var chunk_open = false;
 			foreach (var part in this.parts) {
@@ -1708,7 +1767,7 @@ namespace OLLMcoder.Diff
 			if (!chunk_open) {
 				yield this.source_view.manager.review_files.refresh();
 			}
-			this.part_sending = false;
+			this.run_decision_deferred();
 		}
 
 		/**
@@ -1733,10 +1792,13 @@ namespace OLLMcoder.Diff
 			if (file == null) {
 				return;
 			}
+			if (file != this.source_view.current_file) {
+				return;
+			}
 			var add_count = before.new_line_end < before.new_line_start
-				? 0 : before.new_line_end - before.new_line_start + 1;
+				? 0 : (before.new_line_end - before.new_line_start + 1);
 			var remove_count = before.old_line_end < before.old_line_start
-				? 0 : before.old_line_end - before.old_line_start + 1;
+				? 0 : (before.old_line_end - before.old_line_start + 1);
 			var extra = 0;
 			for (var n = 0; n < part_index; n++) {
 				if (this.parts.get(n).accepted != 0) {
@@ -1884,6 +1946,11 @@ namespace OLLMcoder.Diff
 		 */
 		private async void decide_file(int64 history_id, int action)
 		{
+			if (this.decision_hold) {
+				this.pending_file_history_id = history_id;
+				this.pending_file_action = action;
+				return;
+			}
 			var file = this.source_view.current_file;
 			if (file != null && file.pending_update) {
 				for (var i = 0; i < this.parts.size; i++) {
@@ -1900,6 +1967,10 @@ namespace OLLMcoder.Diff
 				this.map_area.queue_draw();
 				return;
 			}
+			this.decision_hold = true;
+#if !ANDROID
+			this.source_view.source_view.editable = false;
+#endif
 			OLLMrpc.Response response;
 			try {
 				response = yield this.source_view.manager.rpc.call(new OLLMrpc.Request() {
@@ -1908,27 +1979,29 @@ namespace OLLMcoder.Diff
 				});
 			} catch (GLib.Error e) {
 				GLib.warning("Failed to decide file: %s", e.message);
+				this.run_decision_deferred();
 				return;
 			}
-			if (response.error != null) {
-				GLib.warning("Failed to decide file: %s", response.error.message);
-				return;
-			}
-			if (this.queue.size < 1 || this.file_index >= this.queue.size) {
-				return;
-			}
-			if (this.queue.get(this.file_index).approve_id != history_id) {
-				return;
-			}
-			if (file == null) {
+			if (response.error != null
+				|| file == null || this.queue.size < 1
+				|| this.file_index >= this.queue.size
+				|| this.queue.get(this.file_index).approve_id != history_id) {
+				if (response.error != null) {
+					GLib.warning("Failed to decide file: %s", response.error.message);
+				}
+				this.run_decision_deferred();
 				return;
 			}
 			var delete_id = int64.parse(response.msg);
-			if (delete_id > 0) {
-				this.update_diff((Gee.ArrayList<OLLMfiles.FileDiffPart>) response.retval.get_object(),
-					this.file_index);
-				file.delete_id = delete_id;
+			if (delete_id > 0 || file != this.source_view.current_file) {
+				if (delete_id > 0 && file == this.source_view.current_file) {
+					this.update_diff(
+						(Gee.ArrayList<OLLMfiles.FileDiffPart>) response.retval.get_object(),
+						this.file_index);
+					file.delete_id = delete_id;
+				}
 				yield this.source_view.manager.review_files.refresh();
+				this.run_decision_deferred();
 				return;
 			}
 			var ordered = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
@@ -1937,15 +2010,13 @@ namespace OLLMcoder.Diff
 				return b.new_line_start - a.new_line_start;
 			});
 			foreach (var before in ordered) {
-				var write = action == 0 ? before.accepted == -1
-					: (action == -1 ? before.accepted == 0 : false);
-				if (!write) {
+				if (!((action == 0 && before.accepted == -1) || (action == -1 && before.accepted == 0))) {
 					continue;
 				}
 				var add_count = before.new_line_end < before.new_line_start
-					? 0 : before.new_line_end - before.new_line_start + 1;
+					? 0 : (before.new_line_end - before.new_line_start + 1);
 				var remove_count = before.old_line_end < before.old_line_start
-					? 0 : before.old_line_end - before.old_line_start + 1;
+					? 0 : (before.old_line_end - before.old_line_start + 1);
 				var span = before.accepted == -1 ? remove_count : add_count;
 				var want = action == -1 ? before.hunk_remove : before.hunk_add;
 				var buffer = file.buffer as Gtk.TextBuffer;
@@ -1972,6 +2043,7 @@ namespace OLLMcoder.Diff
 			}
 			yield this.source_view.show_pending_diff(file);
 			yield this.source_view.manager.review_files.refresh();
+			this.run_decision_deferred();
 		}
 
 		/**

@@ -176,6 +176,10 @@ namespace OLLMcoder
 					if (this.review_bar.bulk_hold) {
 						return;
 					}
+					if (this.review_bar.decision_hold) {
+						this.review_bar.decision_refresh_pending = true;
+						return;
+					}
 					this.follow_new_change = true;
 					this.manager.review_files.refresh.begin();
 					if (this.current_file == null) {
@@ -212,42 +216,11 @@ namespace OLLMcoder
 					if (this.current_file != file) {
 						return;
 					}
-					var parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
-					foreach (var hunk in file.staged_edits) {
-						var old_n = hunk.end - hunk.start;
-						var new_n = 0;
-						var add_text = hunk.replacement;
-						if (add_text != "") {
-							new_n = add_text.split("\n").length;
-							if (add_text.has_suffix("\n")) {
-								new_n -= 1;
-							}
-						}
-						var at = hunk.start;
-						var part = new OLLMfiles.FileDiffPart() {
-							old_line_start = at,
-							old_line_end = old_n < 1 ? at - 1 : at + old_n - 1,
-							new_line_start = at,
-							new_line_end = new_n < 1 ? at - 1 : at + new_n - 1,
-							hunk_remove = hunk.removed,
-							hunk_add = add_text.has_suffix("\n") ?
-								add_text.substring(0, add_text.length - 1) : add_text
-						};
-						part.update_sum();
-						parts.add(part);
+					if (this.review_bar.decision_hold) {
+						this.review_bar.decision_staged_file = file;
+						return;
 					}
-					for (var i = 0; i < parts.size; i++) {
-						if (i >= file.staged_parts.size) {
-							break;
-						}
-						parts.get(i).accepted = file.staged_parts.get(i).accepted;
-					}
-					file.staged_parts = parts;
-					this.change_view.parts.clear();
-					this.change_view.empty = true;
-					var proposal = this.change_view.proposal(file, parts);
-					this.change_view.apply(proposal);
-					this.review_bar.update_diff(parts, this.review_bar.file_index);
+					this.apply_staged_edits.begin(file);
 				});
 			
 				this.save_button = new Gtk.Button.from_icon_name("media-floppy") {
@@ -261,6 +234,10 @@ namespace OLLMcoder
 
 				this.manager.review_files.refreshed.connect(() => {
 					if (this.review_bar.bulk_hold) {
+						return;
+					}
+					if (this.review_bar.decision_hold) {
+						this.review_bar.decision_refresh_pending = true;
 						return;
 					}
 					var rows = new Gee.ArrayList<OLLMfiles.FileWithHistory>();
@@ -981,6 +958,52 @@ namespace OLLMcoder
 				this.diff_remove_n.clear();
 				this.source_view.show_line_numbers = true;
 				this.diff_active = false;
+			}
+
+			public async void apply_staged_edits(OLLMfiles.File file)
+			{
+				if (this.current_file != file) {
+					return;
+				}
+				var parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+				foreach (var hunk in file.staged_edits) {
+					var old_n = hunk.end - hunk.start;
+					var new_n = 0;
+					var add_text = hunk.replacement;
+					if (add_text != "") {
+						new_n = add_text.split("\n").length;
+						if (add_text.has_suffix("\n")) {
+							new_n -= 1;
+						}
+					}
+					var at = hunk.start;
+					var hunk_add = add_text;
+					if (add_text.has_suffix("\n")) {
+						hunk_add = add_text.substring(0, add_text.length - 1);
+					}
+					var part = new OLLMfiles.FileDiffPart() {
+						old_line_start = at,
+						old_line_end = old_n < 1 ? (at - 1) : (at + old_n - 1),
+						new_line_start = at,
+						new_line_end = new_n < 1 ? (at - 1) : (at + new_n - 1),
+						hunk_remove = hunk.removed,
+						hunk_add = hunk_add
+					};
+					part.update_sum();
+					parts.add(part);
+				}
+				for (var i = 0; i < parts.size; i++) {
+					if (i >= file.staged_parts.size) {
+						break;
+					}
+					parts.get(i).accepted = file.staged_parts.get(i).accepted;
+				}
+				file.staged_parts = parts;
+				this.change_view.parts.clear();
+				this.change_view.empty = true;
+				var proposal = this.change_view.proposal(file, parts);
+				this.change_view.apply(proposal);
+				this.review_bar.update_diff(parts, this.review_bar.file_index);
 			}
 
 			/**

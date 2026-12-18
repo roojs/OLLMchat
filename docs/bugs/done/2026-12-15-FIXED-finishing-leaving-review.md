@@ -1,6 +1,6 @@
 # Finishing and leaving a review does not match spec 4
 
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
@@ -25,6 +25,7 @@
 - 🔷 Signals `retrying` and `lost` on `Session`. Not `notification`. Not `connection_*` names.
 - 🔷 Keep retry logic in `Session.call()` with loops; no trivial helpers; no per-method filter.
 - 🔷 Backing away from app subclasses; modify `OLLMrpc.Client.Session` instead.
+- 🔷 Split spec **4.4** into its own bug report and close this one for **4.1**–**4.3**.
 
 ### Success scenario
 
@@ -39,9 +40,6 @@
 - Leaving with an undecided hunk does not accept or reject it (**4.2**).
 - Any files-daemon `call` that loses the connection retries once automatically and toasts that it is retrying (**4.3**).
 - The next failure on that `call` shows a connection-lost dialog with Retry and Close; Close disables the file connection and switches to the non-file agent (**4.3**).
-- The editor is locked while a decision is in flight (**4.4**).
-- Extra Accept and Reject clicks, and incoming edits, wait until that decision finishes (**4.4**).
-- A late reply for a file that is no longer open updates the queue only (**4.4**).
 
 ### Current behavior
 
@@ -63,10 +61,6 @@
   - A failed hunk, file, undo, or bulk call logs a warning and stops.
   - Bulk also toasts the path.
   - Nothing retries, and nothing offers Close application.
-- In flight
-  - A second hunk click during a send is dropped.
-  - The editor stays editable.
-  - A new write is not held until the decision returns.
 
 ### Codebase observed behavior
 
@@ -90,9 +84,6 @@
 - **4.2** startup. Nothing restores a completion label. `pending_files` starts empty.
 - **4.3** one try. `send_part()`, `decide_file()`, and `undo_file()` warn and return. `bulk()` warns, toasts `rows.get(i).path`, and continues.
 - **4.3** existing dialog. [`ollmapp/Agent/Manager.vala`](../../ollmapp/Agent/Manager.vala) `on_unavailable()` is Retry / Close for a missed desktop probe. It disables the file connection. It is not the decision dialog.
-- **4.4** hunk lock. `part_sending` makes a second `send_part()` return. It does not change `editable`.
-- **4.4** file decision. `decide_file()` has no in-flight flag.
-- **4.4** late paint. `show_pending_diff()` returns when `current_file != file` before `ChangeView.apply`. `paint_span()` and the `decide_file()` buffer edit still run on the `File` captured when the call started.
 
 ### Debugging
 
@@ -106,8 +97,8 @@ None.
 
 ### Proposed fix
 
-- Phase 1 is **4.1** and **4.2**. Phase 2 is **4.3**. Phase 3 is **4.4**.
-- Apply in that order. Phase 1 is applied. Phase 3 has no fences yet. Phase 2 fences are below.
+- Phase 1 is **4.1** and **4.2**. Phase 2 is **4.3**.
+- Both phases are applied. Spec **4.4** is tracked in [review decision in-flight lock](2026-12-18-FIXED-review-decision-in-flight-lock.md).
 - `next()` already stays inside the open file.
 - Leaving with an undecided hunk already does not decide it.
 - Startup already does not load a completion label.
@@ -658,15 +649,6 @@ None.
 			});
 ```
 
-### Phase 3 — Hold the editor while a decision is in flight (4.4)
-
-- [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala) and [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) `file_writing` and `refreshed`.
-- Lock the editor for the in-flight call.
-- Queue another Accept or Reject, and queue an incoming edit, until that call finishes.
-- A late `show_pending_diff()` already returns when the file is no longer current.
-- `paint_span()` and the `decide_file()` buffer edit still run on the `File` the call started on.
-- Fences are written when Phase 2 is applied.
-
 ### LLM
 
 - ℹ️ Spec 4: [`docs/specifications/file-04-finishing-and-leaving-review.md`](../specifications/file-04-finishing-and-leaving-review.md).
@@ -674,9 +656,8 @@ None.
 - ℹ️ An older stacked round of the same file stays on [stacked hunk approval](2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md). “Do not expose another set of old hunks” for that case is that ticket.
 - ℹ️ Spec 2 queue follow (**2.4**) stays on [agent editing does not match spec 2](2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md).
 - ℹ️ Retry of `FileHistory.decide` or `FileDiffPart.apply` can repeat a decision the daemon already stored when the first reply was lost after the write.
-- ℹ️ `show_pending_diff()` already bails when `current_file` changed. The open editor is not repainted by that late call. The hold component is the lock, the queued clicks, and the queued write.
-- ℹ️ Split: Phase 1 is **4.1** and **4.2**, Phase 2 is **4.3**, Phase 3 is **4.4**.
-- ✔️ Phase 1 is applied in [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) and [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala). ✔️ Phase 2 applied in [`libocrpc/Client/Session.vala`](../../libocrpc/Client/Session.vala), [`libocfiles/ProjectManager.vala`](../../libocfiles/ProjectManager.vala), [`ollmapp/Window.vala`](../../ollmapp/Window.vala), [`ollmapp/android/OllmchatWindow.vala`](../../ollmapp/android/OllmchatWindow.vala). Phase 3 open.
+- ℹ️ Spec **4.4** split to [review decision in-flight lock](2026-12-18-FIXED-review-decision-in-flight-lock.md) (2026-12-18).
+- ✔️ Phase 1 in [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) and [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala). ✔️ Phase 2 in [`libocrpc/Client/Session.vala`](../../libocrpc/Client/Session.vala), [`libocfiles/ProjectManager.vala`](../../libocfiles/ProjectManager.vala), [`ollmapp/Window.vala`](../../ollmapp/Window.vala), [`ollmapp/android/OllmchatWindow.vala`](../../ollmapp/android/OllmchatWindow.vala). Report closed for **4.1**–**4.3**.
 - ℹ️ Phase 2: `Session.retries`, signals `retrying` / `lost`, `lost_reply` (`LostReply`). Window **`in_lost_connection`** + **`on_lost_connection()`**. Dialog **Close** disables filesd and switches to **chatter** / **just-ask** (not `quit()`). Session **`lost_open`** is RPC-only. Files daemon clients use `retries = 1` in the session initializer. 🚫 No app `FilesdSession` subclasses.
 - ℹ️ `HttpBin` overrides `call()` and does not enable session retry. `HttpJson` for `http://` filesd URLs inherits `Session.call` if that path stays.
 - 🚫 App extend/wrap/`inner` — user chose library change on `Session` instead.

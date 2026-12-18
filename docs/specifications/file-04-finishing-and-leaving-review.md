@@ -2,7 +2,7 @@
 
 [Specification index](file-approval-review-flow.md) · Draft for review
 
-- ℹ️ **Tracking:** [Finishing and leaving a review](../bugs/2026-12-15-ISSUE-finishing-leaving-review.md).
+- ℹ️ **Tracking:** [**4.1**–**4.3**](../bugs/done/2026-12-15-FIXED-finishing-leaving-review.md) (closed). [**4.4**](../bugs/done/2026-12-18-FIXED-review-decision-in-flight-lock.md) (closed).
 
 What stays visible after a decision, what clears when you leave the file, and what happens if a reply fails, is lost, or arrives after you switch files.
 

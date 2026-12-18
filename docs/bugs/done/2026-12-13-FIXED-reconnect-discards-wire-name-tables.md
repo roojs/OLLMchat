@@ -1,6 +1,6 @@
 # A reconnect discards the per-connection wire name tables, so every client pays to rebuild them
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
@@ -1196,5 +1196,6 @@ Calls already marked `sent` are set back to false when the hello succeeds (§15)
 - ℹ️ HTTP already persists JIT tables. `HttpClient.bin` lives across POSTs. Server `Transport.Session.bin` is keyed by `X-rpc-session` (UUID from `GLib.Uuid.string_random()`). `X-rpc-sequence` must match or be `-1` (replace `session.bin`, counter restarts). Idle expiry 1800s, else 409. Plan `docs/plans/done/RPC-8.2.3.2-DONE-http-bin-session.md` explicitly banned rolling MD5 / `X-rpc-checksum`.
 - ℹ️ The SHA-256 on `HttpServer.on_rpc` is the peer certificate DER, stored on `HttpReply.cert_fingerprint`. It does not select or authorize the session.
 - ℹ️ `Transport.Session` class docblock is corrupted: "idle expiry" is split and a block of unrelated gnome-shell notes is pasted into the comment (around the `i**Stock prove` text). Not part of this bug.
-- ✔️ Phases 1–3 applied. Not user-verified.
+- ✔️ Phases 1–3 applied.
+- ✅ User confirmed done 2026-12-18; archived under **`docs/bugs/done/`**.
 - ℹ️ Paths for the next pass, plain: `libocrpc/Transport/HttpClient.vala`, `libocrpc/Transport/Session.vala`, `libocrpc/Transport/HttpServer.vala`, `libocrpc/Client/Session.vala`, `libocrpc/Client/TlsSession.vala`, `libocrpc/Transport/Connection.vala`.
