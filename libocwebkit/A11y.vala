@@ -181,8 +181,29 @@ public class OLLMwebkit.A11y : GLib.Object
 			}
 
 			if (bus_up && Atspi.init() != 2) {
-				A11y.process_atspi_ready = true;
-				break;
+				var app_on_desktop = false;
+				for (var reg_try = 0; reg_try < 10 && !app_on_desktop; reg_try++) {
+					var desktop = get_desktop(0);
+					for (var j = 0; j < desktop.get_child_count(); j++) {
+						if (desktop.get_child_at_index(j).get_process_id() == (uint) Posix.getpid()) {
+							app_on_desktop = true;
+							break;
+						}
+					}
+					if (!app_on_desktop) {
+						GLib.Timeout.add(500, wait_ready.callback);
+						yield;
+					}
+				}
+				if (app_on_desktop) {
+					A11y.process_atspi_ready = true;
+					break;
+				}
+				Atspi.exit();
+				GLib.debug("a11y wait app not on desktop");
+				GLib.Timeout.add(500, wait_ready.callback);
+				yield;
+				continue;
 			}
 			if (bus_up) {
 				Atspi.exit();
@@ -228,6 +249,7 @@ public class OLLMwebkit.A11y : GLib.Object
 #elif WINDOWS
 		return this.dump_sync(url, title);
 #else
+		GLib.debug("a11y dump start url=%s title=%s", url, title);
 		yield this.wait_ready();
 		GLib.SourceFunc callback = dump.callback;
 		GLib.Error? thread_error = null;
@@ -243,9 +265,67 @@ public class OLLMwebkit.A11y : GLib.Object
 		});
 		yield;
 		if (thread_error != null) {
-			throw thread_error;
+			GLib.debug("a11y dump stop url=%s err=%s", url, thread_error.message);
+			this.nodes = new Gee.ArrayList<A11yNode>();
+			this.press_routes = new Gee.HashMap<int, Gee.ArrayList<int>>();
+			this.press_labels = new Gee.HashMap<int, string>();
+			this.html_names = new Gee.HashMap<string, Gee.ArrayList<int>>();
 		}
-		return result;
+		if (thread_error == null) {
+			GLib.debug("a11y dump stop url=%s nodes=%d", url, this.nodes.size);
+		}
+		if (thread_error == null && this.nodes.size > 0) {
+			return result;
+		}
+		GLib.debug("backup SPI start url=%s title=%s", url, title);
+		var backup_nodes = new Gee.ArrayList<A11yNode>();
+		GLib.Error? backup_error = null;
+		try {
+			var spi = new BackupSpi() {
+				inspector_port = WebDriver.instance.inspector_port,
+				browser_name = WebDriver.instance.browser_name
+			};
+			backup_nodes = yield spi.read();
+		} catch (GLib.Error read_error) {
+			backup_error = read_error;
+		}
+		if (backup_error != null) {
+			GLib.debug("backup SPI stop url=%s title=%s err=%s", url, title, backup_error.message);
+			if (thread_error != null) {
+				throw thread_error;
+			}
+			return result;
+		}
+		GLib.debug("backup SPI stop url=%s title=%s nodes=%u", url, title, backup_nodes.size);
+		if (backup_nodes.size == 0) {
+			if (thread_error != null) {
+				throw thread_error;
+			}
+			return result;
+		}
+		this.nodes = backup_nodes;
+		this.press_routes = new Gee.HashMap<int, Gee.ArrayList<int>>();
+		this.press_labels = new Gee.HashMap<int, string>();
+		foreach (var node in backup_nodes) {
+			if (!node.pressable) {
+				continue;
+			}
+			this.press_labels.set(node.press_id, node.label);
+		}
+		var content_lines = new Gee.ArrayList<string>();
+		var ref_lines = new Gee.ArrayList<string>();
+		foreach (var node in backup_nodes) {
+			content_lines.add(node.to_string());
+			var ref_line = node.to_ref();
+			if (ref_line == "") {
+				continue;
+			}
+			ref_lines.add(ref_line);
+		}
+		var resolved_title = title;
+		return "# Page\n- URL: " + url + "\n- Title: " + resolved_title
+			+ "\n\n## Content\n" + string.joinv("\n", content_lines.to_array())
+			+ "\n\n## References\n" + string.joinv("", ref_lines.to_array());
 #endif
 	}
 
@@ -355,11 +435,26 @@ public class OLLMwebkit.A11y : GLib.Object
 	{
 		walk_route = new Gee.ArrayList<int>();
 		Accessible? app = null;
+#if LINUX
+		for (var attempt = 0; attempt < 10 && app == null; attempt++) {
+			this.pump_dbus();
+			var desktop = get_desktop(0);
+			for (var i = 0; i < desktop.get_child_count(); i++) {
+				this.pump_dbus();
+				var candidate = desktop.get_child_at_index(i);
+				if (candidate.get_process_id() != (uint) Posix.getpid()) {
+					continue;
+				}
+				app = candidate;
+				break;
+			}
+			if (app == null && attempt + 1 < 10) {
+				GLib.Thread.usleep(500000);
+			}
+		}
+#else
 		var desktop = get_desktop(0);
 		for (var i = 0; i < desktop.get_child_count(); i++) {
-#if LINUX
-			this.pump_dbus();
-#endif
 			var candidate = desktop.get_child_at_index(i);
 			if (candidate.get_process_id() != (uint) Posix.getpid()) {
 				continue;
@@ -367,6 +462,7 @@ public class OLLMwebkit.A11y : GLib.Object
 			app = candidate;
 			break;
 		}
+#endif
 		if (app == null) {
 			return new GLib.IOError.FAILED("a11y: no application for pid %u", (uint) Posix.getpid());
 		}
@@ -442,7 +538,7 @@ public class OLLMwebkit.A11y : GLib.Object
 			walk_root = by_url;
 			walk_route = by_url_route;
 		}
-		if (by_title == null && by_url == null && title == "" && first_doc != null) {
+		if (by_title == null && by_url == null && first_doc != null) {
 			walk_root = first_doc;
 			walk_route = first_route;
 		}

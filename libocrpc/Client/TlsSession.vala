@@ -260,7 +260,8 @@ namespace OLLMrpc.Client
 				this.complete_pending(head.request.id, null, e);
 			}
 			this.sending = false;
-			if (head.sent && this.tls_reply_in != null) {
+			var reply_in = this.tls_reply_in;
+			if (head.sent && reply_in != null) {
 				if (this.tls_idle_id != 0) {
 					GLib.Source.remove(this.tls_idle_id);
 					this.tls_idle_id = 0;
@@ -272,24 +273,37 @@ namespace OLLMrpc.Client
 				} else {
 					wait_until += 10 * 1000000;
 				}
-				this.tls_reply_in.wait_until = wait_until;
-				while (head.done_response == null && this.connected) {
+				reply_in.wait_until = wait_until;
+				while (head.done_response == null && this.connected
+					&& this.tls_reply_in == reply_in) {
 					try {
 						var msg = this.bin.parse();
 						this.dispatch_message(msg, null, 0);
 					} catch (GLib.IOError e) {
-						this.tls_reply_in.wait_until = 0;
+						if (this.tls_reply_in == reply_in) {
+							reply_in.wait_until = 0;
+						}
 						GLib.warning("%s", e.message);
-						this.socket_lost.begin();
+						GLib.Idle.add(() => {
+							this.socket_lost.begin();
+							return false;
+						});
 						break;
 					} catch (GLib.Error e) {
-						this.tls_reply_in.wait_until = 0;
+						if (this.tls_reply_in == reply_in) {
+							reply_in.wait_until = 0;
+						}
 						GLib.warning("%s", e.message);
-						this.socket_lost.begin();
+						GLib.Idle.add(() => {
+							this.socket_lost.begin();
+							return false;
+						});
 						break;
 					}
 				}
-				this.tls_reply_in.wait_until = 0;
+				if (this.tls_reply_in == reply_in) {
+					reply_in.wait_until = 0;
+				}
 				if (this.connected && head.done_response == null) {
 					this.complete_pending(
 						head.request.id,

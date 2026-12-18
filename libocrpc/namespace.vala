@@ -379,15 +379,14 @@ namespace OLLMrpc
 	 * Register stock envelope types, and optionally the live stack.
 	 *
 	 * Always registers {@link Request}, {@link Response},
-	 * {@link Notification}, and {@link Error}. When ''live'' is
-	 * ''true'', also registers {@link Live.Invoke} and the live
-	 * handler singletons ({@link Live.Remote},
-	 * {@link Live.Subscribe}, {@link Live.Callback}).
+	 * {@link Notification}, {@link Error}, and {@link Live.Invoke}.
+	 * When ''live'' is ''true'', also registers the live handler
+	 * singletons ({@link Live.Remote}, {@link Live.Subscribe},
+	 * {@link Live.Callback}).
 	 *
-	 * Call once before listen. Clients that construct
-	 * {@link Client} already get envelope types plus
-	 * {@link Live.Invoke}; they must not pass ''live''
-	 * ''true''.
+	 * Call once before listen or before the first client
+	 * {@link Client.Session.connect}. Clients must not pass
+	 * ''live'' ''true''.
 	 *
 	 * == Example ==
 	 *
@@ -404,12 +403,12 @@ namespace OLLMrpc
 		Response.rpc_register();
 		Notification.rpc_register();
 		Error.rpc_register();
+		Live.Invoke.rpc_register();
 		if (!live) {
 			return;
 		}
 		Live.Remote.rpc_register();
 		Live.Subscribe.rpc_register();
-		Live.Invoke.rpc_register();
 		Live.Callback.rpc_register();
 		Request.register_live("RPC-Live-Remote", new Live.Remote());
 		Request.register_live("RPC-Live-Subscribe", new Live.Subscribe());

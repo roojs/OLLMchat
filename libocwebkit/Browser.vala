@@ -131,6 +131,10 @@ public class OLLMwebkit.Browser : Gtk.Box
 	private bool page_load_failed = false;
 	private string page_load_fail_msg = "";
 	private string await_navigation_before_uri = "";
+	private uint nav_gen = 0;
+	private uint block_nav = 0;
+	private bool block_nav_set = false;
+	private uint block_settle_id = 0;
 
 	/**
 	 * @param stack owning {@link BrowserStack} (shares site_cookies)
@@ -147,14 +151,46 @@ public class OLLMwebkit.Browser : Gtk.Box
 		this.web_view = new WebViewAuto(this);
 		this.cloudflare = new OLLMwebkit.Cloudflare(this);
 		this.cloudflare.notify["is-blocked"].connect(() => {
-			if (!this.cloudflare.is_blocked || !this.load_wait_active) {
+			if (!this.cloudflare.is_blocked) {
+				this.block_nav_set = false;
+				return;
+			}
+			this.block_nav = this.nav_gen;
+			this.block_nav_set = true;
+			if (!this.load_wait_active) {
 				return;
 			}
 			this.page_load_timed_out = false;
-			this.load_completed();
+			if (this.block_settle_id != 0) {
+				return;
+			}
+			GLib.debug("load wait cf uri=%s", this.web_view.get_uri() != null ? this.web_view.get_uri() : "");
+			this.block_settle_id = GLib.Timeout.add(4000, () => {
+				if (!this.load_wait_active) {
+					this.block_settle_id = 0;
+					return false;
+				}
+				if (!this.cloudflare.is_blocked) {
+					this.block_settle_id = 0;
+					return false;
+				}
+				if (this.web_view.is_loading) {
+					GLib.debug("load wait cf navigation uri=%s",
+						this.web_view.get_uri() != null ? this.web_view.get_uri() : "");
+					return true;
+				}
+				this.block_settle_id = 0;
+				GLib.debug("load wait cf still blocked uri=%s",
+					this.web_view.get_uri() != null ? this.web_view.get_uri() : "");
+				this.load_completed();
+				return false;
+			});
 		});
 		this.web_view.load_changed.connect((ev) => {
 			var uri = "";
+			if (ev == LoadEvent.STARTED) {
+				this.nav_gen++;
+			}
 			if (ev == LoadEvent.COMMITTED || ev == LoadEvent.FINISHED) {
 				uri = this.web_view.get_uri() != null ? this.web_view.get_uri() : "";
 				this.uri_changed(uri);
@@ -175,7 +211,17 @@ public class OLLMwebkit.Browser : Gtk.Box
 			if (ev != LoadEvent.FINISHED) {
 				return;
 			}
+			if (this.cloudflare.is_blocked && this.block_nav_set
+					&& this.nav_gen != this.block_nav
+					&& uri != "" && !uri.has_prefix("about:")
+					&& !uri.down().contains(".cloudflare.com")) {
+				GLib.debug("cf block cleared uri=%s", uri);
+				this.cloudflare.is_blocked = false;
+			}
 			if (!this.load_wait_active) {
+				return;
+			}
+			if (this.cloudflare.is_blocked) {
 				return;
 			}
 			this.stop_settle();
@@ -405,9 +451,7 @@ public class OLLMwebkit.Browser : Gtk.Box
 			return false;
 		}
 		if (this.cloudflare.is_blocked) {
-			this.page_load_timed_out = false;
-			this.load_completed();
-			return false;
+			return true;
 		}
 		if (!this.web_view.is_loading) {
 			this.page_load_timed_out = false;
@@ -516,6 +560,10 @@ public class OLLMwebkit.Browser : Gtk.Box
 		}
 		this.await_navigation_before_uri = "";
 		this.stop_settle();
+		if (this.block_settle_id != 0) {
+			GLib.Source.remove(this.block_settle_id);
+			this.block_settle_id = 0;
+		}
 		this.load_committed_at = 0;
 		this.load_ready_probed = false;
 		if (this.page_load_timeout_id != 0) {
@@ -766,14 +814,45 @@ public class OLLMwebkit.Browser : Gtk.Box
 	}
 
 	/**
-	 * Activate press-ref via {@link WebDriver}.
+	 * Activate press-ref via {@link WebDriver}, then wait for navigation or load
+	 * to settle before callers dump the page.
 	 *
 	 * @param id press id from the last a11y dump
 	 * @throws GLib.Error when press fails
 	 */
 	public async void press(int id) throws GLib.Error
 	{
+		if (this.get_root() is Gtk.Window) {
+			((Gtk.Window) this.get_root()).present();
+		}
+		var before_uri = this.normalize_uri(this.web_view.get_uri() != null ? this.web_view.get_uri() : "");
 		yield OLLMwebkit.WebDriver.instance.press(this.a11y, this.web_view, id);
+		if (this.web_view.is_loading) {
+			try {
+				yield this.await_load(30);
+			} catch (GLib.Error e) {
+				GLib.debug("press load wait err=%s", e.message);
+			}
+		}
+		if (before_uri != "") {
+			var here = this.normalize_uri(this.web_view.get_uri() != null ? this.web_view.get_uri() : "");
+			if (here == before_uri && !this.web_view.is_loading) {
+				try {
+					yield this.await_load(30, before_uri);
+				} catch (GLib.Error e) {
+					GLib.debug("press navigation wait err=%s uri=%s", e.message,
+						this.web_view.get_uri() != null ? this.web_view.get_uri() : "");
+				}
+			}
+		}
+		if (!this.cloudflare.is_blocked) {
+			yield this.await_stable_uri();
+		}
+		GLib.Timeout.add(2000, () => {
+			GLib.Idle.add(this.press.callback);
+			return GLib.Source.REMOVE;
+		});
+		yield;
 	}
 
 	/**

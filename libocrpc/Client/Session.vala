@@ -141,19 +141,7 @@ namespace OLLMrpc.Client
 
 		private bool lost_open = false;
 
-		static construct
-		{
-			Error.rpc_register();
-			Notification.rpc_register();
-			OLLMrpc.Live.Invoke.rpc_register();
-			Request.rpc_register();
-			Response.rpc_register();
-		}
-
-		public abstract async bool connect(
-			Request hello_request,
-			ClientBoot? boot = null
-		);
+		public abstract async bool connect(Request hello_request, ClientBoot? boot = null);
 
 		public virtual async Response call(Request request) throws GLib.Error
 		{
@@ -242,10 +230,7 @@ namespace OLLMrpc.Client
 			};
 		}
 
-		protected async bool finish_hello(
-			Request hello_request,
-			PendingWrite entry
-		)
+		protected async bool finish_hello(Request hello_request, PendingWrite entry)
 		{
 			Response hello;
 			try {
@@ -254,12 +239,8 @@ namespace OLLMrpc.Client
 				this.connect_error = e.message != ""
 					? e.message
 					: "could not start or reach the filesystem daemon (ollmfilesd)";
-				GLib.critical(
-					"connect hello %s id=%d: %s",
-					hello_request.method,
-					hello_request.id,
-					this.connect_error
-				);
+				GLib.critical("connect hello %s id=%d: %s",
+					hello_request.method, hello_request.id, this.connect_error);
 				if (this.redialing) {
 					return false;
 				}
@@ -268,13 +249,9 @@ namespace OLLMrpc.Client
 			}
 			if (hello.error != null) {
 				this.connect_error = hello.error.message != ""
-					? hello.error.message
-					: "could not start or reach the filesystem daemon (ollmfilesd)";
-				GLib.critical(
-					"hello failed id=%d: %s",
-					hello_request.id,
-					this.connect_error
-				);
+					? hello.error.message : "could not start or reach the filesystem daemon (ollmfilesd)";
+
+				GLib.critical("hello failed id=%d: %s", hello_request.id, this.connect_error);
 				if (this.redialing) {
 					return false;
 				}
@@ -379,22 +356,16 @@ namespace OLLMrpc.Client
 
 		protected virtual async void send_head() {}
 
-		protected async Response wait_response(
-			PendingWrite entry,
-			string method
-		) throws GLib.Error
+		protected async Response wait_response(PendingWrite entry, string method) throws GLib.Error
 		{
 			var timeout_id = 0U;
-			if (this.call_timeout_seconds > 0) {
+			if (this.call_timeout_seconds > 0 && !(this is TlsSession)) {
 				timeout_id = GLib.Timeout.add_seconds(
 					this.call_timeout_seconds,
 					() => {
-						GLib.warning(
-							"call timed out %s id=%d after %u s",
-							entry.request.method,
-							entry.request.id,
-							this.call_timeout_seconds
-						);
+						GLib.warning("call timed out %s id=%d after %u s",
+							entry.request.method, entry.request.id,
+							this.call_timeout_seconds);
 						this.complete_pending(
 							entry.request.id,
 							null,
@@ -419,14 +390,14 @@ namespace OLLMrpc.Client
 			int poll_depth
 		)
 		{
-			while (poll_depth > 0 && buffer_stream != null
-				&& buffer_stream.socket != null) {
+			while (poll_depth > 0 && buffer_stream != null &&
+				buffer_stream.socket != null) {
 				var buffer_poll = GLib.PollFD();
 				buffer_poll.fd = buffer_stream.socket.get_fd();
 				buffer_poll.events = GLib.IOCondition.IN;
 				var buffer_fds = new GLib.PollFD[] { buffer_poll };
-				if (GLib.poll(buffer_fds, 0) <= 0
-					|| (buffer_fds[0].revents & GLib.IOCondition.IN) == 0) {
+				if (GLib.poll(buffer_fds, 0) <= 0 ||
+					(buffer_fds[0].revents & GLib.IOCondition.IN) == 0) {
 					break;
 				}
 				try {
@@ -459,11 +430,7 @@ namespace OLLMrpc.Client
 					response.buffer = buffer_stream.take_pending();
 				}
 				if (response.error != null) {
-					GLib.debug(
-						"replied id=%d error=%s",
-						response.id,
-						response.error.message
-					);
+					GLib.debug("replied id=%d error=%s", response.id, response.error.message);
 				}
 				if (response.error == null) {
 					GLib.debug("replied id=%d", response.id);
@@ -478,17 +445,13 @@ namespace OLLMrpc.Client
 			}
 			var notif = msg as Notification;
 			if (notif != null) {
-				GLib.debug(
-					"notification method=%s object_type=%s",
-					notif.method,
-					notif.object_type
-				);
+				GLib.debug("notification method=%s object_type=%s",
+					notif.method, notif.object_type);
 				if (buffer_stream != null) {
 					buffer_stream.attach(notif);
 				}
-				if (this.live_handles && notif.method.has_prefix("notify::")
-					&& this.proxies.has_key(notif.id)
-					&& notif.args.size > 0)
+				if (this.live_handles && notif.method.has_prefix("notify::") &&
+					this.proxies.has_key(notif.id) && notif.args.size > 0)
 				{
 					var prop_name = notif.method.substring(8);
 					var helper = OLLMrpc.Bin.TypeOverride.lookup(

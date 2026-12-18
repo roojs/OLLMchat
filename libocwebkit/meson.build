@@ -93,6 +93,7 @@ elif is_android_cross
   )
 else
   ocwebkit_src += files(
+    'linux/BackupSpi.vala',
     'linux/WebDriver.vala',
     'linux/WebViewAuto.vala',
   )

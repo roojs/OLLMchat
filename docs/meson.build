@@ -288,6 +288,7 @@ valadoc_docs = custom_target('valadoc',
     # libocwebkit (browser tool — depends on libollmchat Tool.BaseTool)
     '../libocwebkit/namespace.vala',
     '../libocwebkit/A11y.vala',
+    '../libocwebkit/linux/BackupSpi.vala',
     '../libocwebkit/A11yParse.vala',
     '../libocwebkit/Browser.vala',
     '../libocwebkit/BrowserStack.vala',
