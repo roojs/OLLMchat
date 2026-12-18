@@ -714,6 +714,10 @@ namespace OLLMapp
 				}
 				this.history_manager.tools.get(entry.key).active = entry.value.enabled;
 			}
+			if (this.history_manager.tools.has_key("edit_mode")) {
+				this.history_manager.tools.get("edit_mode").active =
+					this.history_manager.get_active_agent().has_editor;
+			}
 
 			// Register CodeAssistant agent
 			var code_assistant = new OLLMcoder.AgentFactory(

@@ -30,12 +30,16 @@ using Atspi;
  * Platform tree via ''using'' ({@link Atspi} / {@link Win32Atspi} /
  * {@link AndroidAtspi}) — same shape as {@link A11yParse}. Dump stays
  * a11y. Linux offsloads AT-SPI dump to a GLib worker (main-thread AT-SPI
- * deadlocks; set ''GTK_A11Y=atspi'' before GTK init). Windows dump stays
- * on the UI thread (COM). Android yields {@link AndroidAtspi.refresh_async}
- * first so the host walk runs on the Android UI thread without GTK
- * sync-waiting (IME ''blockForMain'' ANR — webkitgtk-android
- * ''2026-07-23-a11y-walk-gtk-thread-anr''). Fill and press go through
- * {@link WebDriver} on every platform. No page JavaScript.
+ * deadlocks; set ''GTK_A11Y=atspi'' before GTK init). On Linux
+ * {@link wait_ready} runs ''Atspi.init'' on the GTK thread before the
+ * worker; the worker binds libatspi D-Bus watches to a thread-local
+ * {@link dump_context} via ''Atspi.set_main_context'' so GTK does not
+ * dispatch AT-SPI concurrently (Snappr 2026-09-03 / 2026-09-21). Windows
+ * dump stays on the UI thread (COM). Android yields
+ * {@link AndroidAtspi.refresh_async} first so the host walk runs on the
+ * Android UI thread without GTK sync-waiting (IME ''blockForMain'' ANR).
+ * Fill and press go through {@link WebDriver} on every platform. No page
+ * JavaScript.
  *
  * == Example ==
  *
@@ -79,7 +83,134 @@ public class OLLMwebkit.A11y : GLib.Object
 	 */
 	public Gtk.Widget host { get; set; }
 
-	static bool atspi_ready = false;
+	/**
+	 * True after session AT-SPI init succeeded ({@link wait_ready}).
+	 */
+	public bool ready {
+		get {
+			return A11y.process_atspi_ready;
+		}
+	}
+
+	internal static bool process_atspi_ready = false;
+	static GLib.Mutex dump_serial = GLib.Mutex();
+#if LINUX
+	static bool bus_restarted = false;
+	GLib.MainContext? dump_context;
+	GLib.Mutex scroll_wait_lock;
+	GLib.Cond scroll_wait_cond;
+	bool scroll_wait_done;
+#endif
+
+	public A11y()
+	{
+		base();
+#if LINUX
+		this.scroll_wait_lock = GLib.Mutex();
+		this.scroll_wait_cond = GLib.Cond();
+#endif
+	}
+
+#if LINUX
+	private void bind_worker_atspi()
+	{
+		if (this.dump_context != null) {
+			return;
+		}
+		this.dump_context = new GLib.MainContext();
+		this.dump_context.push_thread_default();
+		Atspi.set_main_context(this.dump_context);
+	}
+
+	private void unbind_worker_atspi()
+	{
+		if (this.dump_context == null) {
+			return;
+		}
+		Atspi.set_main_context(GLib.MainContext.default());
+		this.dump_context.pop_thread_default();
+		this.dump_context = null;
+	}
+
+	/**
+	 * Drain worker AT-SPI context then GTK main context so WebKit can answer
+	 * without main-thread libatspi dispatch.
+	 */
+	internal void pump_dbus()
+	{
+		if (this.dump_context != null) {
+			while (this.dump_context.pending()) {
+				this.dump_context.iteration(false);
+			}
+		}
+		var main = GLib.MainContext.default();
+		while (main.pending()) {
+			main.iteration(false);
+		}
+	}
+#endif
+
+	/**
+	 * Block until AT-SPI init succeeds. No-op once it has.
+	 *
+	 * Linux: if the session a11y bus socket is dead, restart
+	 * ''at-spi-dbus-bus'' once, then retry ''Atspi.init''.
+	 * ''Atspi.exit'' after a miss so a late bus can still connect.
+	 * GTK thread only.
+	 */
+	public async void wait_ready()
+	{
+		if (A11y.process_atspi_ready) {
+			return;
+		}
+#if LINUX
+		while (!A11y.process_atspi_ready) {
+			var bus_up = false;
+			try {
+				var session = GLib.Bus.get_sync(GLib.BusType.SESSION);
+				var reply = session.call_sync("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus",
+					"GetAddress", null, new GLib.VariantType("(s)"), GLib.DBusCallFlags.NONE, 3000);
+				var addr = reply.get_child_value(0).get_string();
+				var a11y = new GLib.DBusConnection.for_address_sync(addr,
+					GLib.DBusConnectionFlags.AUTHENTICATION_CLIENT
+						| GLib.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
+				a11y.close_sync();
+				bus_up = true;
+			} catch (GLib.Error e) {
+				GLib.debug("a11y bus probe err=%s", e.message);
+			}
+
+			if (bus_up && Atspi.init() != 2) {
+				A11y.process_atspi_ready = true;
+				break;
+			}
+			if (bus_up) {
+				Atspi.exit();
+				GLib.debug("a11y wait init miss");
+				GLib.Timeout.add(500, wait_ready.callback);
+				yield;
+				continue;
+			}
+
+			if (!A11y.bus_restarted) {
+				A11y.bus_restarted = true;
+				try {
+					GLib.Process.spawn_command_line_sync(
+						"systemctl --user restart at-spi-dbus-bus.service");
+					GLib.debug("a11y restarted at-spi-dbus-bus");
+				} catch (GLib.Error e) {
+					GLib.debug("a11y restart bus err=%s", e.message);
+				}
+			}
+			GLib.debug("a11y wait bus not ready");
+			GLib.Timeout.add(500, wait_ready.callback);
+			yield;
+		}
+#else
+		Atspi.init();
+		A11y.process_atspi_ready = true;
+#endif
+	}
 
 	/**
 	 * Project the page accessibility tree to a11y markdown.
@@ -97,6 +228,7 @@ public class OLLMwebkit.A11y : GLib.Object
 #elif WINDOWS
 		return this.dump_sync(url, title);
 #else
+		yield this.wait_ready();
 		GLib.SourceFunc callback = dump.callback;
 		GLib.Error? thread_error = null;
 		var result = "";
@@ -127,53 +259,73 @@ public class OLLMwebkit.A11y : GLib.Object
 	 */
 	private string dump_sync(string url, string title) throws GLib.Error
 	{
-		if (!A11y.atspi_ready) {
-			init();
-			A11y.atspi_ready = true;
+#if LINUX
+		Accessible walk_root;
+		Gee.ArrayList<int> walk_route;
+		A11y.dump_serial.lock();
+		this.bind_worker_atspi();
+		var locate_err = this.locate_document(url, title, out walk_root, out walk_route);
+		if (locate_err != null) {
+			this.unbind_worker_atspi();
+			A11y.dump_serial.unlock();
+			throw locate_err;
 		}
 
-		Accessible? app = null;
-		var desktop = get_desktop(0);
-		for (var i = 0; i < desktop.get_child_count(); i++) {
-			var candidate = desktop.get_child_at_index(i);
-			if (candidate.get_process_id() != (uint) Posix.getpid()) {
-				continue;
+		this.unbind_worker_atspi();
+		this.pump_dbus();
+
+		this.scroll_wait_lock.lock();
+		this.scroll_wait_done = false;
+		this.scroll_wait_lock.unlock();
+		Idle.add(() => {
+			try {
+				walk_root.scroll_to(ScrollType.BOTTOM_EDGE);
+				walk_root.scroll_to(ScrollType.TOP_EDGE);
+			} catch (GLib.Error e) {
+				GLib.debug("a11y scroll skip err=%s", e.message);
 			}
-			app = candidate;
-			break;
+			this.scroll_wait_lock.lock();
+			this.scroll_wait_done = true;
+			this.scroll_wait_cond.signal();
+			this.scroll_wait_lock.unlock();
+			return false;
+		});
+		this.scroll_wait_lock.lock();
+		while (!this.scroll_wait_done) {
+			this.scroll_wait_lock.unlock();
+			this.pump_dbus();
+			this.scroll_wait_lock.lock();
 		}
-		if (app == null) {
-			throw new GLib.IOError.FAILED("a11y: no application for pid %u", (uint) Posix.getpid());
+		this.scroll_wait_lock.unlock();
+
+		this.pump_dbus();
+		this.bind_worker_atspi();
+		var parse = new A11yParse(walk_root, walk_route, this);
+		parse.walk();
+		this.press_routes = parse.press_routes;
+		this.press_labels = parse.press_labels;
+		this.html_names = parse.html_names;
+		this.nodes = parse.nodes;
+		var resolved_title = title;
+		if (resolved_title == "") {
+			resolved_title = walk_root.get_name() != null ? walk_root.get_name() : "";
+		}
+		this.unbind_worker_atspi();
+		A11y.dump_serial.unlock();
+		return "# Page\n- URL: " + url + "\n- Title: " + resolved_title
+			+ "\n\n## Content\n" + parse.content
+			+ "\n## References\n" + parse.refs;
+#else
+		if (!A11y.process_atspi_ready) {
+			Atspi.init();
+			A11y.process_atspi_ready = true;
 		}
 
-		var walk_root = app;
-		var walk_route = new Gee.ArrayList<int>();
-		var find_acc = new Gee.ArrayList<Accessible>();
-		var find_route = new Gee.ArrayList<Gee.ArrayList<int>>();
-		find_acc.add(app);
-		find_route.add(walk_route);
-		while (find_acc.size > 0) {
-			var cur = find_acc.remove_at(find_acc.size - 1);
-			var cur_route = find_route.remove_at(find_route.size - 1);
-			var role_name = cur.get_role_name();
-			if (role_name == "document text" || role_name == "document frame") {
-				walk_root = cur;
-				walk_route = cur_route;
-				break;
-			}
-			var child_count = cur.get_child_count();
-			if (child_count <= 0) {
-				continue;
-			}
-			for (var j = 0; j < child_count; j++) {
-				find_acc.add(cur.get_child_at_index(j));
-				var next_route = new Gee.ArrayList<int>();
-				foreach (var part in cur_route) {
-					next_route.add(part);
-				}
-				next_route.add(j);
-				find_route.add(next_route);
-			}
+		Accessible walk_root;
+		Gee.ArrayList<int> walk_route;
+		var locate_err = this.locate_document(url, title, out walk_root, out walk_route);
+		if (locate_err != null) {
+			throw locate_err;
 		}
 
 		var parse = new A11yParse(walk_root, walk_route);
@@ -189,5 +341,115 @@ public class OLLMwebkit.A11y : GLib.Object
 		return "# Page\n- URL: " + url + "\n- Title: " + title
 			+ "\n\n## Content\n" + parse.content
 			+ "\n## References\n" + parse.refs;
+#endif
+	}
+
+	/**
+	 * Find the document root to walk. On Linux caller holds {@link dump_serial}
+	 * and has bound the worker AT-SPI context.
+	 *
+	 * @return null on success, or the error to throw after unlock
+	 */
+	private GLib.Error? locate_document(string url, string title,
+		out Accessible walk_root, out Gee.ArrayList<int> walk_route)
+	{
+		walk_route = new Gee.ArrayList<int>();
+		Accessible? app = null;
+		var desktop = get_desktop(0);
+		for (var i = 0; i < desktop.get_child_count(); i++) {
+#if LINUX
+			this.pump_dbus();
+#endif
+			var candidate = desktop.get_child_at_index(i);
+			if (candidate.get_process_id() != (uint) Posix.getpid()) {
+				continue;
+			}
+			app = candidate;
+			break;
+		}
+		if (app == null) {
+			return new GLib.IOError.FAILED("a11y: no application for pid %u", (uint) Posix.getpid());
+		}
+
+		Accessible? by_title = null;
+		Accessible? by_url = null;
+		Accessible? first_doc = null;
+		var by_title_route = new Gee.ArrayList<int>();
+		var by_url_route = new Gee.ArrayList<int>();
+		var first_route = new Gee.ArrayList<int>();
+		var find_acc = new Gee.ArrayList<Accessible>();
+		var find_route = new Gee.ArrayList<Gee.ArrayList<int>>();
+		find_acc.add(app);
+		find_route.add(new Gee.ArrayList<int>());
+		while (find_acc.size > 0) {
+#if LINUX
+			this.pump_dbus();
+#endif
+			var cur = find_acc.remove_at(find_acc.size - 1);
+			var cur_route = find_route.remove_at(find_route.size - 1);
+			var role_name = cur.get_role_name();
+			if (role_name != "document text" && role_name != "document frame") {
+				var child_count = cur.get_child_count();
+				if (child_count <= 0) {
+					continue;
+				}
+				for (var j = 0; j < child_count; j++) {
+					find_acc.add(cur.get_child_at_index(j));
+					var next_route = new Gee.ArrayList<int>();
+					foreach (var part in cur_route) {
+						next_route.add(part);
+					}
+					next_route.add(j);
+					find_route.add(next_route);
+				}
+				continue;
+			}
+
+			var doc_name = cur.get_name() != null ? cur.get_name() : "";
+			var doc_uri = "";
+			var hl = cur.get_hyperlink();
+			if (hl != null && hl.get_n_anchors() > 0) {
+				doc_uri = hl.get_uri(0);
+			}
+			if (first_doc == null) {
+				first_doc = cur;
+				first_route = cur_route;
+			}
+			var title_hit = title != "" && doc_name != ""
+				&& (doc_name == title || doc_name.contains(title) || title.contains(doc_name));
+			if (title_hit && by_title == null) {
+				by_title = cur;
+				by_title_route = cur_route;
+			}
+			var url_hit = url != "" && doc_uri != ""
+				&& (doc_uri == url || doc_uri.has_prefix(url) || url.has_prefix(doc_uri));
+			if (url_hit && by_url == null) {
+				by_url = cur;
+				by_url_route = cur_route;
+			}
+			if (by_title != null) {
+				break;
+			}
+		}
+
+		walk_root = app;
+		walk_route = new Gee.ArrayList<int>();
+		if (by_title != null) {
+			walk_root = by_title;
+			walk_route = by_title_route;
+		}
+		if (by_title == null && by_url != null) {
+			walk_root = by_url;
+			walk_route = by_url_route;
+		}
+		if (by_title == null && by_url == null && title == "" && first_doc != null) {
+			walk_root = first_doc;
+			walk_route = first_route;
+		}
+		if (walk_root == app) {
+			return new GLib.IOError.FAILED(
+				"a11y: no document matching title=%s url=%s", title, url);
+		}
+		return null;
 	}
 }

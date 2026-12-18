@@ -130,6 +130,9 @@ namespace OLLMapp
 
 	int main(string[] args)
 	{
+#if LINUX
+		GLib.Environment.set_variable("GTK_A11Y", "atspi", false);
+#endif
 		OLLMwebkit.WebDriver.instance = new OLLMwebkit.WebDriver();
 		try {
 			OLLMwebkit.WebDriver.instance.prepare();

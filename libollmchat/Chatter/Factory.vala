@@ -35,6 +35,18 @@ namespace OLLMchat.Chatter
 			return new Agent(this, session);
 		}
 
+		public override void register_config(
+			OLLMchat.Settings.Config2 config,
+			Gee.Map<string, OLLMchat.Tool.BaseTool> tools
+		)
+		{
+			if (!config.agents.has_key(this.name)) {
+				config.agents.set(this.name, new OLLMchat.Settings.AgentConfig() {
+					forbid = "write,read,write_file,edit_mode"
+				});
+			}
+		}
+
 		/**
 		 * Loads a prompt template from the chat-prompts gresource prefix.
 		 *

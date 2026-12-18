@@ -307,6 +307,9 @@ namespace OLLMchat.History
 
 			this.session_activated(loaded_session);
 			this.agent_status_change();
+			if (this.tools.has_key("edit_mode")) {
+				this.tools.get("edit_mode").active = this.get_active_agent().has_editor;
+			}
 
 			// After load(), loaded_session is only Session or EmptySession (SessionPlaceholder.load returns Session).
 			// restore_messages is on Session only; EmptySession has nothing to replay.

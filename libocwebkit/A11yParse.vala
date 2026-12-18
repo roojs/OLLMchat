@@ -165,15 +165,22 @@ public class OLLMwebkit.A11yParse : GLib.Object
 	public string refs { get; private set; default = ""; }
 
 	public Gee.ArrayList<A11yNode> nodes { get; set; default = new Gee.ArrayList<A11yNode>(); }
+
+	/**
+	 * Linux dump worker: pump D-Bus between tree steps ({@link A11y.pump_dbus}).
+	 */
+	public A11y? dbus_pump { get; construct; default = null; }
+
 	private int next_press = 1;
 
 	/**
 	 * @param root document (or app) accessible to start from
 	 * @param route child-index path from the application root to ''root''
+	 * @param dbus_pump optional {@link A11y} for Linux worker context pumps
 	 */
-	public A11yParse(Accessible root, Gee.ArrayList<int> route)
+	public A11yParse(Accessible root, Gee.ArrayList<int> route, A11y? dbus_pump = null)
 	{
-		GLib.Object(root: root, route: route);
+		GLib.Object(root: root, route: route, dbus_pump: dbus_pump);
 	}
 
 	/**
@@ -181,13 +188,11 @@ public class OLLMwebkit.A11yParse : GLib.Object
 	 */
 	public void walk()
 	{
-		// One bottom→top pass so below-fold names fill in (no per-step jumping).
-		try {
-			this.root.scroll_to(ScrollType.BOTTOM_EDGE);
-			this.root.scroll_to(ScrollType.TOP_EDGE);
-		} catch (GLib.Error e) {
+#if LINUX
+		if (this.dbus_pump != null) {
+			this.dbus_pump.pump_dbus();
 		}
-
+#endif
 		var name = this.root.get_name();
 		var role_name = this.root.get_role_name();
 		this.walk_node(
@@ -432,6 +437,11 @@ public class OLLMwebkit.A11yParse : GLib.Object
 		}
 
 		for (var j = 0; j < child_count; j++) {
+#if LINUX
+			if (this.dbus_pump != null) {
+				this.dbus_pump.pump_dbus();
+			}
+#endif
 			var child = acc.get_child_at_index(j);
 			var next_route = new Gee.ArrayList<int>();
 			foreach (var part in node_route) {

@@ -727,8 +727,19 @@ public class OLLMwebkit.Browser : Gtk.Box
 	{
 		switch (format) {
 			case "a11y":
-				return yield this.a11y.dump(this.current_uri, this.web_view.get_title() != null
-					? this.web_view.get_title() : "");
+				var dump_title = this.web_view.get_title() != null ? this.web_view.get_title() : "";
+#if LINUX
+				if (this.a11y.ready) {
+					return yield this.a11y.dump(this.current_uri, dump_title);
+				}
+				this.show_freeze("", "<b>Waiting for accessibility…</b>");
+				try {
+					yield this.a11y.wait_ready();
+				} finally {
+					this.hide_freeze();
+				}
+#endif
+				return yield this.a11y.dump(this.current_uri, dump_title);
 
 			case "html":
 			case "markdown":

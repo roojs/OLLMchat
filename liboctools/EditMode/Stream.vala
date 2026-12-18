@@ -125,6 +125,9 @@ namespace OLLMtools.EditMode
 			if (!this.watch_actions) {
 				return;
 			}
+			if (!this.apply_tool.active) {
+				return;
+			}
 			if (!is_start) {
 				if (this.phase != Phase.OFF) {
 					if (this.state == State.BUSY || this.phase == Phase.CHECK) {

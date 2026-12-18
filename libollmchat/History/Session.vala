@@ -604,6 +604,9 @@ namespace OLLMchat.History
 				this.agent = agent;
 
 				this.manager.agent_activated(factory);
+				if (this.manager.tools.has_key("edit_mode")) {
+					this.manager.tools.get("edit_mode").active = factory.has_editor;
+				}
 			} catch (GLib.Error e) {
 				GLib.warning("Failed to activate agent '%s': %s", agent_name, e.message);
 			}
