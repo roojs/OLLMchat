@@ -69,6 +69,8 @@ namespace OLLMapp
 		 */
 		public bool reconnecting = false;
 
+		private bool in_lost_connection = false;
+
 		public OLLMchat.Agent.Base? session_agent()
 		{
 			return this.history_manager.session.agent;
@@ -376,6 +378,49 @@ namespace OLLMapp
 			this.load_config_and_initialize.begin();
 		}
 
+		private void on_lost_connection()
+		{
+			if (this.in_lost_connection) {
+				return;
+			}
+			if (this.project_manager == null) {
+				return;
+			}
+			this.in_lost_connection = true;
+			var alert = new Adw.AlertDialog(
+				"Connection lost",
+				"The connection to the filesystem daemon has been lost."
+			);
+			alert.add_response("close", "Close");
+			alert.add_response("retry", "Retry");
+			alert.set_response_appearance(
+				"retry", Adw.ResponseAppearance.SUGGESTED
+			);
+			alert.set_close_response("close");
+			alert.set_default_response("retry");
+			alert.choose.begin(this, null, (obj, res) => {
+				this.in_lost_connection = false;
+				var response = alert.choose.end(res);
+				if (response == "retry") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.RETRY;
+					return;
+				}
+				if (response == "close") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.CLOSE;
+					this.history_manager.config.filesd_client.state =
+						FilesdClient.State.DISABLED;
+					this.history_manager.config.save();
+					var empty = this.history_manager.create_new_session();
+					empty.project_path =
+						this.history_manager.session.project_path;
+					empty.agent_name = "chatter";
+					this.chat_widget.switch_to_session.begin(empty);
+				}
+			});
+		}
+
 		/**
 		 * Loads configuration and initializes the client.
 		 * Shows bootstrap dialog if config is missing or connection fails.
@@ -539,12 +584,18 @@ namespace OLLMapp
 					|| config.filesd_client.state == FilesdClient.State.SOCKET)) {
 				OLLMrpc.Client.Session rpc;
 #if ANDROID
-				rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
+				rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url) {
+					retries = 1
+				};
 #else
 				if (config.filesd_client.url.has_prefix("http://") || config.filesd_client.url.has_prefix("https://")) {
-					rpc = new OLLMrpc.Client.HttpJson(config.filesd_client.url);
+					rpc = new OLLMrpc.Client.HttpJson(config.filesd_client.url) {
+						retries = 1
+					};
 				} else {
-					rpc = new OLLMrpc.Client.SocketSession("", "", config.filesd_client.url);
+					rpc = new OLLMrpc.Client.SocketSession("", "", config.filesd_client.url) {
+						retries = 1
+					};
 				}
 #endif
 				this.project_manager.replace_rpc(rpc);
@@ -605,6 +656,12 @@ namespace OLLMapp
 					this.notification(notif);
 					return false;
 				});
+			});
+			this.project_manager.retrying.connect(() => {
+				this.toast_overlay.add_toast(new Adw.Toast("Retrying…"));
+			});
+			this.project_manager.lost.connect(() => {
+				this.on_lost_connection();
 			});
 
 			// Bind file change banner button signals to project manager methods

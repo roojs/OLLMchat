@@ -59,6 +59,9 @@ namespace OLLMapp
 		 * Agent UI uses this to avoid a transient unavailable dialog.
 		 */
 		public bool reconnecting = false;
+
+		private bool in_lost_connection = false;
+
 		/**
 		 * Last hello {@link OLLMrpc.RpcErrorCode}. Zero when the probe
 		 * got no RPC error.
@@ -517,6 +520,12 @@ namespace OLLMapp
 					return false;
 				});
 			});
+			this.project_manager.retrying.connect(() => {
+				this.toast_overlay.add_toast(new Adw.Toast("Retrying…"));
+			});
+			this.project_manager.lost.connect(() => {
+				this.on_lost_connection();
+			});
 
 			if (is_desktop_available) {
 				/* Android stores credentials in one directory per paired server.
@@ -531,7 +540,9 @@ namespace OLLMapp
 					cn = "ollmchat-device",
 				};
 				persistent_tls.ensure();
-				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url) {
+					retries = 1
+				};
 				rpc.configure_tls.connect((connection) => {
 					connection.certificate = persistent_tls.certificate;
 					connection.database = persistent_tls.trust;
@@ -771,6 +782,60 @@ namespace OLLMapp
 		 *   the switch off and does not open Retry or Close.
 		 * @since 1.0
 		 */
+		private void on_lost_connection()
+		{
+			if (this.in_lost_connection) {
+				return;
+			}
+			if (this.project_manager == null) {
+				return;
+			}
+			this.in_lost_connection = true;
+			var alert = new Adw.AlertDialog(
+				"Connection lost",
+				"The connection to the filesystem daemon has been lost."
+			);
+			alert.add_response("close", "Close");
+			alert.add_response("retry", "Retry");
+			alert.set_response_appearance(
+				"retry", Adw.ResponseAppearance.SUGGESTED
+			);
+			alert.set_close_response("close");
+			alert.set_default_response("retry");
+			alert.choose.begin(this, null, (obj, res) => {
+				this.in_lost_connection = false;
+				var response = alert.choose.end(res);
+				if (response == "retry") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.RETRY;
+					return;
+				}
+				if (response == "close") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.CLOSE;
+					this.history_manager.config.filesd_client.state =
+						FilesdClient.State.DISABLED;
+					this.history_manager.config.save();
+					this.project_manager.replace_rpc(
+						new OLLMrpc.Client.SocketSession(
+							GLib.Path.build_filename(
+								GLib.Environment.get_user_data_dir(),
+								"ollmchat"),
+							"ollmfilesd.pid",
+							"ollmfilesd.sock"
+						) {
+							retries = 1
+						}
+					);
+					var empty = this.history_manager.create_new_session();
+					empty.project_path =
+						this.history_manager.session.project_path;
+					empty.agent_name = "just-ask";
+					this.chat_widget.switch_to_session.begin(empty);
+				}
+			});
+		}
+
 		public async void reconnect(bool report_give_up = true)
 		{
 			this.unavailable_notice = false;
@@ -800,7 +865,9 @@ namespace OLLMapp
 					cn = "ollmchat-device",
 				};
 				persistent_tls.ensure();
-				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url) {
+					retries = 1
+				};
 				rpc.configure_tls.connect((connection) => {
 					connection.certificate = persistent_tls.certificate;
 					connection.database = persistent_tls.trust;

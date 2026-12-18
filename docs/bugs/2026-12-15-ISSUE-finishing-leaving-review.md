@@ -4,7 +4,7 @@
 
 ### User decisions required
 
-- 💩 Approve **Phase 2** before it is applied.
+- None.
 
 ### User reported
 
@@ -19,9 +19,12 @@
 - 🔷 Remove the Phase 1 code blocks and propose the Phase 2 code.
 - 🔷 A disconnect should be handled lower in the API flow, not in the review bar.
 - 🔷 Connection-lost dialog on the window.
-- 🔷 App session wraps the transport `OLLMrpc.Client.Session`, Argus-style, not retry logic inside `libocrpc`.
-- 🔷 No unbounded `while (true)` retry loop on `call`.
-- 🔷 Wrapper emits signals for review-decision retry and connection lost. Do not use `notification` for those.
+- 🔷 No unbounded automatic retry loop on `call`.
+- 🔷 Retry belongs in [`libocrpc/Client/Session`](../../libocrpc/Client/Session.vala), not app subclasses, not an `inner` wrapper.
+- 🔷 `retries` on the session (construct, default **0**). Files daemon clients pass **1** for **4.3**.
+- 🔷 Signals `retrying` and `lost` on `Session`. Not `notification`. Not `connection_*` names.
+- 🔷 Keep retry logic in `Session.call()` with loops; no trivial helpers; no per-method filter.
+- 🔷 Backing away from app subclasses; modify `OLLMrpc.Client.Session` instead.
 
 ### Success scenario
 
@@ -34,8 +37,8 @@
 - Closing or switching away clears the selected hunk (**4.2**).
 - The completion marker is gone after leaving, and it is not shown on the next file or at startup (**4.2**).
 - Leaving with an undecided hunk does not accept or reject it (**4.2**).
-- The first failed or lost decision retries once and toasts that it is retrying (**4.3**).
-- The second failure shows a connection-lost dialog with Retry and Close application (**4.3**).
+- Any files-daemon `call` that loses the connection retries once automatically and toasts that it is retrying (**4.3**).
+- The next failure on that `call` shows a connection-lost dialog with Retry and Close; Close disables the file connection and switches to the non-file agent (**4.3**).
 - The editor is locked while a decision is in flight (**4.4**).
 - Extra Accept and Reject clicks, and incoming edits, wait until that decision finishes (**4.4**).
 - A late reply for a file that is no longer open updates the queue only (**4.4**).
@@ -121,334 +124,539 @@ None.
 - Closing, or opening a path that is not queued, clears the selected hunk and hides that finished bar.
 - Applied in [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) and [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala).
 
-### Phase 2 — Retry a failed decision (4.3)
+### ✔️ Phase 2 — Retry when the connection is lost (4.3)
 
-- Review-decision retry lives in new [`libocfiles/FilesdSession.vala`](../../libocfiles/FilesdSession.vala).
-- That class wraps a transport [`OLLMrpc.Client.Session`](../../libocrpc/Client/Session.vala) (socket, TLS, or HTTP). Same separation as Argus `controller/Session.vala`: app-owned session on top of the library transport, not policy inside `libocrpc`.
-- [`libocrpc`](../../libocrpc/Client/Session.vala) is unchanged. No retry loop in `Session.call` or [`HttpBin.call`](../../libocrpc/Client/HttpBin.vala).
-- Only `FileDiffPart.apply` and `FileHistory.decide` use the wrapper path. Everything else is `yield inner.call(request)`.
-- Lost connection: one `inner.call`, then `decision_retrying` and one automatic `inner.call`, then `decision_connection_lost` and a dialog wait. User **Retry** runs the same bounded path again. There is no `while (true)` on automatic retries.
-- `resolve_connection_lost` on the wrapper unblocks the waiting `call`. Close throws and the app quits from the window.
-- A daemon `response.error` is not a lost connection. It still throws with no retry.
-- [`libocfiles/ProjectManager.vala`](../../libocfiles/ProjectManager.vala) always stores a `FilesdSession` in `rpc` (constructor and `replace_rpc` wrap the transport).
-- The review bar does not add a dialog. It keeps its existing catch after `rpc.call`.
-- [`ollmapp/Agent/Manager.vala`](../../ollmapp/Agent/Manager.vala) desktop-probe dialog is unchanged.
+- Retry lives in [`libocrpc/Client/Session.vala`](../../libocrpc/Client/Session.vala) `call()`. **`retries`** on the session (0 everywhere else; files daemon passes 1 for one automatic resend, then **`lost`** — **4.3**).
+- Signals **`retrying`** and **`lost`**. Public **`lost_reply`** (`LostReply` enum) is what the window sets from **`on_lost_connection()`** (like **`on_unavailable`**).
+- When **`retries == 0`**, `call()` is only `yield this.issue_call(request)` (unchanged for HF **`HttpBin`**, tests, and Argus pins).
+- When **`retries > 0`**, the loop uses `attempt` and `lost_error`; each lost send does `attempt++`; while `attempt <= retries` emit **`retrying`** and `continue`; else **`lost`**, then poll **`lost_reply`** once per second until it changes or **one minute** passes, then fail the call. 🚫 **`IdleSource`** or sub-second polls.
+- [`HttpBin`](../../libocrpc/Client/HttpBin.vala) still overrides `call()`; leave **`retries` at 0**. Socket, TLS, and **`HttpJson`** use inherited `Session.call()` → `issue_call` / `send_head`.
+- Desktop still builds **`HttpJson`** for `http://` file-server URLs; treat that path as legacy unless product drops it. Android remote uses **`TlsSession`** only.
+- [`libocfiles/ProjectManager.vala`](../../libocfiles/ProjectManager.vala) and [`ollmapp/Window.vala`](../../ollmapp/Window.vala) / Android set **`retries = 1`** on files-daemon sessions only.
+- The review bar does not add a dialog. [`ollmapp/Agent/Manager.vala`](../../ollmapp/Agent/Manager.vala) desktop-probe dialog is unchanged.
+- 🚫 No [`FilesdSession`](../../libocfiles/FilesdSession.vala) app subclasses.
 
-### 1. `libocfiles/FilesdSession.vala` — new wrapper session
+### 1. `libocrpc/Client/Session.vala`
 
-**Why:** **4.3** is OLLMchat policy. The RPC library should not own review retry or GTK dialog coupling.
+**Why:** Lost-connection retry is generic session behaviour. Default zero keeps other callers unchanged.
 
-**Where:** new file; add to [`libocfiles/meson.build`](../../libocfiles/meson.build) `ocfiles_gir_src` before `ProjectManager.vala`.
+**Where:** `LostReply` enum before `Session`; members after `allow_reconnect`, `failed`, and `sending`; `call()` body.
 
 **Depends on:** none.
 
-#### Add — whole file (forwarding trimmed; see **LLM** for full delegate list)
-
-`inner` owns the socket. Wire `notification`, `failed`, and `invoke` are re-emitted from `inner`. `connected`, `connect_error`, `connect`, and `disconnect` delegate to `inner`.
+#### Add — in `namespace OLLMrpc.Client` immediately before `public abstract class Session`
 
 ```vala
-namespace OLLMfiles
-{
-	/**
-	 * Files daemon RPC with review-decision retry (**4.3**).
-	 *
-	 * Wraps a transport {@link OLLMrpc.Client.Session}. The
-	 * project manager always uses this type for {@link rpc}.
-	 */
-	public class FilesdSession : OLLMrpc.Client.Session
-	{
-		public OLLMrpc.Client.Session inner { get; construct; }
-
-		public signal void decision_retrying();
-		public signal void decision_connection_lost();
-
-		private GLib.Promise<bool>? connection_lost_wait = null;
-
-		public FilesdSession(OLLMrpc.Client.Session transport)
-		{
-			Object(inner: transport);
-			transport.notification.connect((notif) => {
-				this.notification(notif);
-			});
-			transport.failed.connect((request, error) => {
-				this.failed(request, error);
-			});
-			transport.invoke.connect((call) => {
-				this.invoke(call);
-			});
-		}
-
-		public bool connected {
-			get { return this.inner.connected; }
-		}
-
-		public string connect_error {
-			get { return this.inner.connect_error; }
-		}
-
-		public override async bool connect(
-			OLLMrpc.Request hello_request,
-			OLLMrpc.ClientBoot? boot = null
-		) {
-			return yield this.inner.connect(hello_request, boot);
-		}
-
-		public override void disconnect()
-		{
-			this.inner.disconnect();
-		}
-
-		public void resolve_connection_lost(bool retry)
-		{
-			if (this.connection_lost_wait == null) {
-				return;
-			}
-			var wait = this.connection_lost_wait;
-			this.connection_lost_wait = null;
-			wait.set_value(retry);
-		}
-
-		public override async OLLMrpc.Response call(
-			OLLMrpc.Request request
-		) throws GLib.Error {
-			if (request.method != "FileDiffPart.apply" &&
-				request.method != "FileHistory.decide") {
-				return yield this.inner.call(request);
-			}
-			return yield this.call_review_decision(request);
-		}
-
-		private async OLLMrpc.Response call_review_decision(
-			OLLMrpc.Request request
-		) throws GLib.Error {
-			try {
-				return yield this.inner.call(request);
-			} catch (GLib.Error e) {
-				if (!this.lost_connection(e)) {
-					throw e;
-				}
-				this.decision_retrying();
-				try {
-					return yield this.inner.call(request);
-				} catch (GLib.Error e2) {
-					if (!this.lost_connection(e2)) {
-						throw e2;
-					}
-					if (!(yield this.wait_connection_lost())) {
-						throw new OLLMrpc.RpcErrorCode.NOT_CONNECTED(
-							"Connection lost");
-					}
-					return yield this.call_review_decision(request);
-				}
-			}
-		}
-
-		private bool lost_connection(GLib.Error e)
-		{
-			return e.code == (int) OLLMrpc.RpcErrorCode.NOT_CONNECTED
-				|| e.message.contains("disconnected");
-		}
-
-		private async bool wait_connection_lost()
-		{
-			if (this.connection_lost_wait == null) {
-				this.connection_lost_wait = new GLib.Promise<bool>();
-				this.decision_connection_lost();
-			}
-			return yield this.connection_lost_wait.future.wait_async();
-		}
+	public enum LostReply {
+		UNSET,
+		RETRY,
+		CLOSE
 	}
-}
 ```
 
-### 2. `libocfiles/ProjectManager.vala` — wrap transport; forward signals
+#### Add — after `public bool allow_reconnect { get; set; default = false; }`
 
-**Why:** Callers keep `manager.rpc.call`. They always hit `FilesdSession` without choosing the wrapper.
+```vala
+		public uint retries { get; construct set; }
+```
 
-**Where:** `ProjectManager()` `rpc = …`; `replace_rpc`; signals after `notification`.
+#### Add — after `public signal void failed`
+
+```vala
+		public signal void retrying();
+		public signal void lost();
+```
+
+#### Add — after `protected bool sending { get; set; default = false; }`
+
+```vala
+		public LostReply lost_reply { get; set; }
+
+		private bool lost_open = false;
+```
+
+#### Remove
+
+```vala
+		public virtual async Response call(Request request) throws GLib.Error
+		{
+			return yield this.issue_call(request);
+		}
+```
+
+#### Replace with — lost-connection retry, dialog wait, one-minute cap; give up after `while (true)`
+
+```vala
+		public virtual async Response call(Request request) throws GLib.Error
+		{
+			if (this.retries < 1) {
+				return yield this.issue_call(request);
+			}
+			GLib.Error? lost_error = null;
+			var attempt = 0;
+			while (true) {
+				try {
+					var response = yield this.issue_call(request);
+					this.lost_reply = LostReply.UNSET;
+					this.lost_open = false;
+					return response;
+				} catch (GLib.Error e) {
+					if (e.code != (int) OLLMrpc.RpcErrorCode.NOT_CONNECTED &&
+						!e.message.contains("disconnected")) {
+						throw e;
+					}
+					lost_error = e;
+				}
+				attempt++;
+				if (attempt <= this.retries) {
+					this.retrying();
+					continue;
+				}
+				if (this.lost_reply == LostReply.RETRY) {
+					this.lost_reply = LostReply.UNSET;
+					this.lost_open = false;
+				}
+				if (!this.lost_open) {
+					this.lost_open = true;
+					this.lost();
+				}
+				/* Wait every second for lost_reply to change; up to one minute. */
+				for (var second = 0; second < 60; second++) {
+					if (this.lost_reply != LostReply.UNSET) {
+						break;
+					}
+					var tick = new Gee.Promise<bool>();
+					GLib.Timeout.add_seconds(1, () => {
+						tick.set_value(true);
+						return false;
+					});
+					yield tick.future.wait_async();
+				}
+				switch (this.lost_reply) {
+					case LostReply.RETRY:
+						attempt = 0;
+						lost_error = null;
+						continue;
+
+					default:
+						break;
+				}
+			}
+			this.lost_reply = LostReply.UNSET;
+			this.lost_open = false;
+			if (lost_error != null) {
+				throw lost_error;
+			}
+			throw new RpcErrorCode.NOT_CONNECTED("Connection lost");
+		}
+```
+
+### 2. `libocfiles/ProjectManager.vala`
+
+**Why:** Local default client enables **4.3** without a subclass.
+
+**Where:** signals after `notification`; `ProjectManager()`; `replace_rpc`.
 
 **Depends on:** `### 1`.
 
-#### Add — after `public signal void notification`
+#### Add — immediately after `public signal void notification(OLLMrpc.Notification notif);`
 
 ```vala
-		public signal void decision_retrying();
-		public signal void decision_connection_lost();
+		public signal void retrying();
+
+		public signal void lost();
 ```
 
-#### Replace — constructor `this.rpc = new OLLMrpc.Client.SocketSession(…)`
-
-Wrap the socket session:
+#### Remove — `ProjectManager()` as in tree today
 
 ```vala
-			this.rpc = new FilesdSession(
-				new OLLMrpc.Client.SocketSession(
-					GLib.Path.build_filename(
-						GLib.Environment.get_user_data_dir(),
-						"ollmchat"
-					),
-					"ollmfilesd.pid",
-					"ollmfilesd.sock"
-				));
-```
-
-#### Add — private `wire_filesd_session`
-
-Connect `notification`, `failed`, `decision_retrying`, and `decision_connection_lost` from `rpc` (the `FilesdSession`) to the manager signals. Call from constructor after `this.rpc = …` and from `replace_rpc` after `this.rpc = new FilesdSession(transport)` instead of assigning `transport` directly.
-
-#### Add — after `wire_filesd_session` definition
-
-```vala
-		public void resolve_decision_connection_lost(bool retry)
+		public ProjectManager()
 		{
-			var wrapped = this.rpc as FilesdSession;
-			if (wrapped == null) {
-				return;
-			}
-			wrapped.resolve_connection_lost(retry);
+			Object();
+			this.rpc = new OLLMrpc.Client.SocketSession(
+				GLib.Path.build_filename(
+					GLib.Environment.get_user_data_dir(),
+					"ollmchat"
+				),
+				"ollmfilesd.pid",
+				"ollmfilesd.sock"
+			);
+			this.delete_manager = new DeleteManager(this);
+			this.review_files = new ReviewFiles(this);
+			this.rpc.notification.connect((notif) => {
+				this.notification(notif);
+			});
+			this.rpc.failed.connect((request, error) => {
+				if (this.rpc.connected) {
+					return;
+				}
+				this.notification(new OLLMrpc.Notification() {
+					method = "client.filesd.unreachable",
+					id = error.code
+				});
+			});
 		}
 ```
 
-#### Replace — `replace_rpc` parameter use
-
-Assign `this.rpc = new FilesdSession(rpc);` then `wire_filesd_session()` instead of `this.rpc = rpc`.
-
-### 3. `ollmapp/Window.vala` — guard and `choose_rpc_connection_lost`
-
-**Why:** The desktop window already forwards `project_manager.notification` into `this.notification`.
-
-**Where:** field after `reconnecting`; method before `load_config_and_initialize`.
-
-**Depends on:** `### 2`.
-
-##### Part 1 — field
-
-#### Remove
+#### Replace with — `retries = 1` on default socket; forward `retrying` / `lost`
 
 ```vala
-		public bool reconnecting = false;
-```
-
-#### Replace with
-
-```vala
-		public bool reconnecting = false;
-		private bool rpc_connection_lost_open = false;
-```
-
-##### Part 2 — dialog handler
-
-#### Add — immediately before `load_config_and_initialize`
-
-Shows the spec 4.3 dialog and calls `project_manager.resolve_decision_connection_lost`.
-
-```vala
-		private async void choose_rpc_connection_lost()
+		public ProjectManager()
 		{
-			if (this.rpc_connection_lost_open || this.project_manager == null) {
+			Object();
+			this.rpc = new OLLMrpc.Client.SocketSession(
+				GLib.Path.build_filename(
+					GLib.Environment.get_user_data_dir(),
+					"ollmchat"
+				),
+				"ollmfilesd.pid",
+				"ollmfilesd.sock"
+			) {
+				retries = 1
+			};
+			this.delete_manager = new DeleteManager(this);
+			this.review_files = new ReviewFiles(this);
+			this.rpc.notification.connect((notif) => {
+				this.notification(notif);
+			});
+			this.rpc.failed.connect((request, error) => {
+				if (this.rpc.connected) {
+					return;
+				}
+				this.notification(new OLLMrpc.Notification() {
+					method = "client.filesd.unreachable",
+					id = error.code
+				});
+			});
+			this.rpc.retrying.connect(() => {
+				this.retrying();
+			});
+			this.rpc.lost.connect(() => {
+				this.lost();
+			});
+		}
+```
+
+#### Remove — `replace_rpc` as in tree today
+
+```vala
+		public void replace_rpc(OLLMrpc.Client.Session rpc)
+		{
+			if (this.rpc.connected) {
+				this.rpc.disconnect();
+			}
+			if (this.active_file != null) {
+				this.active_file.is_active = false;
+				this.active_file = null;
+				this.active_file_changed(null);
+			}
+			if (this.active_project != null) {
+				this.active_project.is_active = false;
+				this.active_project = null;
+				this.active_project_changed(null);
+			}
+			while (this.projects.get_n_items() > 0) {
+				this.projects.remove((Folder) this.projects.get_item(0));
+			}
+			this.file_cache.clear();
+			this.review_files.clear();
+			this.rpc = rpc;
+			this.rpc.notification.connect((notif) => {
+				this.notification(notif);
+			});
+			this.rpc.failed.connect((request, error) => {
+				if (this.rpc.connected) {
+					return;
+				}
+				this.notification(new OLLMrpc.Notification() {
+					method = "client.filesd.unreachable",
+					id = error.code
+				});
+			});
+		}
+```
+
+#### Replace with — same method; forward `retrying` / `lost` on new `rpc`
+
+```vala
+		public void replace_rpc(OLLMrpc.Client.Session rpc)
+		{
+			if (this.rpc.connected) {
+				this.rpc.disconnect();
+			}
+			if (this.active_file != null) {
+				this.active_file.is_active = false;
+				this.active_file = null;
+				this.active_file_changed(null);
+			}
+			if (this.active_project != null) {
+				this.active_project.is_active = false;
+				this.active_project = null;
+				this.active_project_changed(null);
+			}
+			while (this.projects.get_n_items() > 0) {
+				this.projects.remove((Folder) this.projects.get_item(0));
+			}
+			this.file_cache.clear();
+			this.review_files.clear();
+			this.rpc = rpc;
+			this.rpc.notification.connect((notif) => {
+				this.notification(notif);
+			});
+			this.rpc.failed.connect((request, error) => {
+				if (this.rpc.connected) {
+					return;
+				}
+				this.notification(new OLLMrpc.Notification() {
+					method = "client.filesd.unreachable",
+					id = error.code
+				});
+			});
+			this.rpc.retrying.connect(() => {
+				this.retrying();
+			});
+			this.rpc.lost.connect(() => {
+				this.lost();
+			});
+		}
+```
+
+### 3. `ollmapp/Window.vala`
+
+**Where:** `in_lost_connection` after `reconnecting`; **`on_lost_connection()`**; signal hooks in `initialize_client`.
+
+**Depends on:** `### 1` and `### 2`.
+
+#### Add — immediately after `public bool reconnecting = false;`
+
+```vala
+		private bool in_lost_connection = false;
+```
+
+#### Add — immediately before `private async void load_config_and_initialize()`
+
+```vala
+		private void on_lost_connection()
+		{
+			if (this.in_lost_connection) {
 				return;
 			}
-			this.rpc_connection_lost_open = true;
+			if (this.project_manager == null) {
+				return;
+			}
+			this.in_lost_connection = true;
 			var alert = new Adw.AlertDialog(
 				"Connection lost",
-				"The connection has been lost.");
-			alert.add_response("close", "Close application");
+				"The connection to the filesystem daemon has been lost."
+			);
+			alert.add_response("close", "Close");
 			alert.add_response("retry", "Retry");
 			alert.set_response_appearance(
-				"retry", Adw.ResponseAppearance.SUGGESTED);
+				"retry", Adw.ResponseAppearance.SUGGESTED
+			);
 			alert.set_close_response("close");
 			alert.set_default_response("retry");
-			var response = yield alert.choose(this, null);
-			this.rpc_connection_lost_open = false;
-			if (response == "retry") {
-				this.project_manager.resolve_decision_connection_lost(true);
-				return;
-			}
-			this.project_manager.resolve_decision_connection_lost(false);
-			(this.app as Gtk.Application).quit();
+			alert.choose.begin(this, null, (obj, res) => {
+				this.in_lost_connection = false;
+				var response = alert.choose.end(res);
+				if (response == "retry") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.RETRY;
+					return;
+				}
+				if (response == "close") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.CLOSE;
+					this.history_manager.config.filesd_client.state =
+						FilesdClient.State.DISABLED;
+					this.history_manager.config.save();
+					var empty = this.history_manager.create_new_session();
+					empty.project_path =
+						this.history_manager.session.project_path;
+					empty.agent_name = "chatter";
+					this.chat_widget.switch_to_session.begin(empty);
+				}
+			});
 		}
-
 ```
 
-### 4. `ollmapp/Window.vala` — connect `decision_retrying` and `decision_connection_lost`
-
-**Why:** Toasts and dialogs stay in the shell. `FilesdSession` only signals.
-
-**Where:** `load_config_and_initialize`, after `project_manager.notification.connect`.
-
-**Depends on:** `### 2` and `### 3` Part 2.
-
-#### Add — after `this.project_manager.notification.connect` block
+#### Remove — in `initialize_client`, remote files-daemon `rpc` construction
 
 ```vala
-			this.project_manager.decision_retrying.connect(() => {
+				OLLMrpc.Client.Session rpc;
+#if ANDROID
+				rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
+#else
+				if (config.filesd_client.url.has_prefix("http://") || config.filesd_client.url.has_prefix("https://")) {
+					rpc = new OLLMrpc.Client.HttpJson(config.filesd_client.url);
+				} else {
+					rpc = new OLLMrpc.Client.SocketSession("", "", config.filesd_client.url);
+				}
+#endif
+				this.project_manager.replace_rpc(rpc);
+```
+
+#### Replace with — `retries = 1` on each remote session type
+
+```vala
+				OLLMrpc.Client.Session rpc;
+#if ANDROID
+				rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url) {
+					retries = 1
+				};
+#else
+				if (config.filesd_client.url.has_prefix("http://") || config.filesd_client.url.has_prefix("https://")) {
+					rpc = new OLLMrpc.Client.HttpJson(config.filesd_client.url) {
+						retries = 1
+					};
+				} else {
+					rpc = new OLLMrpc.Client.SocketSession("", "", config.filesd_client.url) {
+						retries = 1
+					};
+				}
+#endif
+				this.project_manager.replace_rpc(rpc);
+```
+
+#### Add — in `initialize_client`, immediately after the `this.project_manager.notification.connect` block (before file-change banner connects)
+
+```vala
+			this.project_manager.retrying.connect(() => {
 				this.toast_overlay.add_toast(new Adw.Toast("Retrying…"));
 			});
-			this.project_manager.decision_connection_lost.connect(() => {
-				this.choose_rpc_connection_lost.begin();
+			this.project_manager.lost.connect(() => {
+				this.on_lost_connection();
 			});
 ```
 
-### 5. `ollmapp/android/OllmchatWindow.vala` — same dialog on Android
+### 4. `ollmapp/android/OllmchatWindow.vala`
 
-**Why:** Android forwards `project_manager.notification` the same way.
+**Where:** same **`on_lost_connection()`** as `### 3`; `TlsSession` in `initialize_client` and `reconnect`.
 
-**Where:** field after `reconnecting`; method before `load_config_and_initialize`.
+**Depends on:** `### 1`–`### 3`.
 
-**Depends on:** `### 3` and `### 4` (same behavior on Android).
-
-##### Part 1 — field
-
-#### Remove
+#### Add — immediately after `public bool reconnecting = false;`
 
 ```vala
-		public bool reconnecting = false;
+		private bool in_lost_connection = false;
 ```
 
-#### Replace with
+#### Add — immediately before `public async void reconnect(bool report_give_up = true)`
 
 ```vala
-		public bool reconnecting = false;
-		private bool rpc_connection_lost_open = false;
-```
-
-##### Part 2 — dialog handler
-
-#### Add — immediately before `load_config_and_initialize`
-
-Same handler as desktop `Window.vala` `### 5` Part 2.
-
-```vala
-		private async void choose_rpc_connection_lost()
+		private void on_lost_connection()
 		{
-			if (this.rpc_connection_lost_open || this.project_manager == null) {
+			if (this.in_lost_connection) {
 				return;
 			}
-			this.rpc_connection_lost_open = true;
+			if (this.project_manager == null) {
+				return;
+			}
+			this.in_lost_connection = true;
 			var alert = new Adw.AlertDialog(
 				"Connection lost",
-				"The connection has been lost.");
-			alert.add_response("close", "Close application");
+				"The connection to the filesystem daemon has been lost."
+			);
+			alert.add_response("close", "Close");
 			alert.add_response("retry", "Retry");
 			alert.set_response_appearance(
-				"retry", Adw.ResponseAppearance.SUGGESTED);
+				"retry", Adw.ResponseAppearance.SUGGESTED
+			);
 			alert.set_close_response("close");
 			alert.set_default_response("retry");
-			var response = yield alert.choose(this, null);
-			this.rpc_connection_lost_open = false;
-			if (response == "retry") {
-				this.project_manager.resolve_decision_connection_lost(true);
-				return;
-			}
-			this.project_manager.resolve_decision_connection_lost(false);
-			(this.app as Gtk.Application).quit();
+			alert.choose.begin(this, null, (obj, res) => {
+				this.in_lost_connection = false;
+				var response = alert.choose.end(res);
+				if (response == "retry") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.RETRY;
+					return;
+				}
+				if (response == "close") {
+					this.project_manager.rpc.lost_reply =
+						OLLMrpc.Client.LostReply.CLOSE;
+					this.history_manager.config.filesd_client.state =
+						FilesdClient.State.DISABLED;
+					this.history_manager.config.save();
+					this.project_manager.replace_rpc(
+						new OLLMrpc.Client.SocketSession(
+							GLib.Path.build_filename(
+								GLib.Environment.get_user_data_dir(),
+								"ollmchat"),
+							"ollmfilesd.pid",
+							"ollmfilesd.sock"
+						) {
+							retries = 1
+						}
+					);
+					var empty = this.history_manager.create_new_session();
+					empty.project_path =
+						this.history_manager.session.project_path;
+					empty.agent_name = "just-ask";
+					this.chat_widget.switch_to_session.begin(empty);
+				}
+			});
 		}
-
 ```
 
-##### Part 3 — session signal connects
+#### Remove — in `initialize_client`, `TlsSession` when desktop is available
 
-Same `decision_retrying` and `decision_connection_lost` connects as `### 4`, after `project_manager.notification.connect` in `load_config_and_initialize`.
+```vala
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
+				rpc.configure_tls.connect((connection) => {
+					connection.certificate = persistent_tls.certificate;
+					connection.database = persistent_tls.trust;
+				});
+				this.project_manager.replace_rpc(rpc);
+```
+
+#### Replace with — `retries = 1`
+
+```vala
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url) {
+					retries = 1
+				};
+				rpc.configure_tls.connect((connection) => {
+					connection.certificate = persistent_tls.certificate;
+					connection.database = persistent_tls.trust;
+				});
+				this.project_manager.replace_rpc(rpc);
+```
+
+#### Remove — in `reconnect`, `TlsSession` after `persistent_tls.ensure()`
+
+```vala
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url);
+				rpc.configure_tls.connect((connection) => {
+					connection.certificate = persistent_tls.certificate;
+					connection.database = persistent_tls.trust;
+				});
+				this.project_manager.replace_rpc(rpc);
+```
+
+#### Replace with — `retries = 1`
+
+```vala
+				var rpc = new OLLMrpc.Client.TlsSession(config.filesd_client.url) {
+					retries = 1
+				};
+				rpc.configure_tls.connect((connection) => {
+					connection.certificate = persistent_tls.certificate;
+					connection.database = persistent_tls.trust;
+				});
+				this.project_manager.replace_rpc(rpc);
+```
+
+#### Add — in `initialize_client`, immediately after the `this.project_manager.notification.connect` block
+
+```vala
+			this.project_manager.retrying.connect(() => {
+				this.toast_overlay.add_toast(new Adw.Toast("Retrying…"));
+			});
+			this.project_manager.lost.connect(() => {
+				this.on_lost_connection();
+			});
+```
 
 ### Phase 3 — Hold the editor while a decision is in flight (4.4)
 
@@ -468,10 +676,10 @@ Same `decision_retrying` and `decision_connection_lost` connects as `### 4`, aft
 - ℹ️ Retry of `FileHistory.decide` or `FileDiffPart.apply` can repeat a decision the daemon already stored when the first reply was lost after the write.
 - ℹ️ `show_pending_diff()` already bails when `current_file` changed. The open editor is not repainted by that late call. The hold component is the lock, the queued clicks, and the queued write.
 - ℹ️ Split: Phase 1 is **4.1** and **4.2**, Phase 2 is **4.3**, Phase 3 is **4.4**.
-- ✔️ Phase 1 is applied in [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) and [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala). Phases 2 and 3 are still open.
-- ℹ️ Phase 2: [`FilesdSession`](../../libocfiles/FilesdSession.vala) wraps the transport session. One automatic retry, then dialog; user **Retry** re-enters `call_review_decision`. 🚫 No `while (true)` in `libocrpc`. 🚫 No retry in base `Session.call`.
-- ℹ️ Argus reference: `argusrm/controller/Session.vala` subclasses `TlsSession` for reconnect policy; OLLMchat uses composition so socket, TLS, and HTTP transports share one wrapper.
-- ℹ️ `FilesdSession` may need extra forwards (`call_timeout_seconds`, `allow_resume`, …) if a caller sets them on `manager.rpc` before connect; grep before apply.
+- ✔️ Phase 1 is applied in [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) and [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala). ✔️ Phase 2 applied in [`libocrpc/Client/Session.vala`](../../libocrpc/Client/Session.vala), [`libocfiles/ProjectManager.vala`](../../libocfiles/ProjectManager.vala), [`ollmapp/Window.vala`](../../ollmapp/Window.vala), [`ollmapp/android/OllmchatWindow.vala`](../../ollmapp/android/OllmchatWindow.vala). Phase 3 open.
+- ℹ️ Phase 2: `Session.retries`, signals `retrying` / `lost`, `lost_reply` (`LostReply`). Window **`in_lost_connection`** + **`on_lost_connection()`**. Dialog **Close** disables filesd and switches to **chatter** / **just-ask** (not `quit()`). Session **`lost_open`** is RPC-only. Files daemon clients use `retries = 1` in the session initializer. 🚫 No app `FilesdSession` subclasses.
+- ℹ️ `HttpBin` overrides `call()` and does not enable session retry. `HttpJson` for `http://` filesd URLs inherits `Session.call` if that path stays.
+- 🚫 App extend/wrap/`inner` — user chose library change on `Session` instead.
 - ℹ️ A retry can repeat a decision the daemon already stored when the first reply was lost after the write.
 - ℹ️ `next()`, undecided leave, and startup stay as they are. `close_file()` is covered by `update_diff` clearing `active`.
 - ℹ️ Toast rule: the file control (left, right, “File N of M”) is the indicator while `review_bar.visible` is already true, including the finished-squares bar. The toast runs only when a new queue path is what changes that flag from false to true. `SourceView` constructs the bar with `visible = false`.

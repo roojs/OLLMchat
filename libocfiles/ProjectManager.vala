@@ -103,7 +103,11 @@ namespace OLLMfiles
 		 * @param notif the notification as received
 		 */
 		public signal void notification(OLLMrpc.Notification notif);
-		
+
+		public signal void retrying();
+
+		public signal void lost();
+
 		/**
 		 * When true, {@link activate_project} tells the daemon to skip initial scan.
 		 */
@@ -133,7 +137,9 @@ namespace OLLMfiles
 				),
 				"ollmfilesd.pid",
 				"ollmfilesd.sock"
-			);
+			) {
+				retries = 1
+			};
 			this.delete_manager = new DeleteManager(this);
 			this.review_files = new ReviewFiles(this);
 			this.rpc.notification.connect((notif) => {
@@ -147,6 +153,12 @@ namespace OLLMfiles
 					method = "client.filesd.unreachable",
 					id = error.code
 				});
+			});
+			this.rpc.retrying.connect(() => {
+				this.retrying();
+			});
+			this.rpc.lost.connect(() => {
+				this.lost();
 			});
 		}
 
@@ -204,6 +216,12 @@ namespace OLLMfiles
 					method = "client.filesd.unreachable",
 					id = error.code
 				});
+			});
+			this.rpc.retrying.connect(() => {
+				this.retrying();
+			});
+			this.rpc.lost.connect(() => {
+				this.lost();
 			});
 		}
 		

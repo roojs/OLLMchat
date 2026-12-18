@@ -18,6 +18,12 @@
 
 namespace OLLMrpc.Client
 {
+	public enum LostReply {
+		UNSET,
+		RETRY,
+		CLOSE
+	}
+
 	/**
 	 * Shared outbound session API for {@link SocketSession},
 	 * {@link TlsSession}, {@link HttpBin}, and {@link HttpJson}.
@@ -53,6 +59,8 @@ namespace OLLMrpc.Client
 		 * this when constructing the session. Default is off.
 		 */
 		public bool allow_reconnect { get; set; default = false; }
+
+		public uint retries { get; construct set; }
 
 		/**
 		 * Session UUID from the last RPC-Daemon.resume reply,
@@ -117,6 +125,10 @@ namespace OLLMrpc.Client
 		 */
 		public signal void failed(Request request, Error error);
 
+		public signal void retrying();
+
+		public signal void lost();
+
 		protected Bin.Stream? bin { get; set; }
 		protected int next_id { get; set; default = 1; }
 		protected Gee.ArrayList<PendingWrite> pending {
@@ -124,6 +136,10 @@ namespace OLLMrpc.Client
 		}
 		protected bool closing { get; set; default = false; }
 		protected bool sending { get; set; default = false; }
+
+		public LostReply lost_reply { get; set; }
+
+		private bool lost_open = false;
 
 		static construct
 		{
@@ -141,7 +157,66 @@ namespace OLLMrpc.Client
 
 		public virtual async Response call(Request request) throws GLib.Error
 		{
-			return yield this.issue_call(request);
+			if (this.retries < 1) {
+				return yield this.issue_call(request);
+			}
+			GLib.Error? lost_error = null;
+			var attempt = 0;
+			while (true) {
+				try {
+					var response = yield this.issue_call(request);
+					this.lost_reply = LostReply.UNSET;
+					this.lost_open = false;
+					return response;
+				} catch (GLib.Error e) {
+					if (e.code != (int) OLLMrpc.RpcErrorCode.NOT_CONNECTED &&
+						!e.message.contains("disconnected")) {
+						throw e;
+					}
+					lost_error = e;
+				}
+				attempt++;
+				if (attempt <= this.retries) {
+					this.retrying();
+					continue;
+				}
+				if (this.lost_reply == LostReply.RETRY) {
+					this.lost_reply = LostReply.UNSET;
+					this.lost_open = false;
+				}
+				if (!this.lost_open) {
+					this.lost_open = true;
+					this.lost();
+				}
+				/* Wait every second for lost_reply to change; up to one minute. */
+				for (var second = 0; second < 60; second++) {
+					if (this.lost_reply != LostReply.UNSET) {
+						break;
+					}
+					var tick = new Gee.Promise<bool>();
+					GLib.Timeout.add_seconds(1, () => {
+						tick.set_value(true);
+						return false;
+					});
+					yield tick.future.wait_async();
+				}
+				switch (this.lost_reply) {
+					case LostReply.RETRY:
+						attempt = 0;
+						lost_error = null;
+						continue;
+
+					default:
+						break;
+				}
+				break;
+			}
+			this.lost_reply = LostReply.UNSET;
+			this.lost_open = false;
+			if (lost_error != null) {
+				throw lost_error;
+			}
+			throw new RpcErrorCode.NOT_CONNECTED("Connection lost");
 		}
 
 		public abstract void disconnect();
