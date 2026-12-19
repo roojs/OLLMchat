@@ -59,6 +59,13 @@ namespace OLLMfiles
 		public bool pending_update = false;
 
 		/**
+		 * Always-on ''<<write>>'' is streaming a new file into
+		 * this path. Local only. While true, the editor must not
+		 * ''read()'' over the live buffer on invalidate.
+		 */
+		public bool writing_live = false;
+
+		/**
 		 * Hunks staged onto this file during the current response.
 		 * Cleared when the model reply is sent.
 		 */

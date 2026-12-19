@@ -196,6 +196,9 @@ namespace OLLMcoder
 							this.show_pending_diff.begin(file);
 							return;
 						}
+						if (file.writing_live) {
+							return;
+						}
 						file.read.begin((read_obj, read_res) => {
 							file.read.end(read_res);
 							if (this.current_file != file) {

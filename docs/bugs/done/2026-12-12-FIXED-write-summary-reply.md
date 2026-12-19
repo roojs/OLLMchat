@@ -427,7 +427,7 @@ After `execute_tools`. The end-of-message job for a turn that did not run tools.
 - ℹ️ Reverted from [save existing files at response end](2026-12-12-FIXED-save-existing-files-at-response-end.md). That report still owns the end-of-response save.
 - ℹ️ Removed `BaseTool.finish_writes`, `EditMode.Tool.finish_writes`, and `have_capture`. Their only caller was the reverted `toolsReply` summary.
 - ℹ️ `flush()` still skips `send_response()` when the turn has tool calls, so that path does not also `send_append`.
-- ℹ️ Spec 2.3: [`docs/specifications/file-02-agent-editing-flow.md`](../../specifications/file-02-agent-editing-flow.md). Gap list: [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md).
+- ℹ️ Spec 2.3: [`docs/specifications/file-02-agent-editing-flow.md`](../../specifications/file-02-agent-editing-flow.md). Umbrella: [agent editing spec 2](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md).
 - ✔️ Applied. `reply_holds` and `replies` have docblocks, and `execute_tools`'s docblock mentions the wait. `flush`'s docblock now points at `want_reply`.
 - ℹ️ 2026-12-12: The end of the message is an agent job. The tool calls `hold_reply` and `want_reply`.
 - ℹ️ `AgentPi.execute_tools` calls `base.execute_tools` first, so the wait and the append happen there. That override is unchanged.

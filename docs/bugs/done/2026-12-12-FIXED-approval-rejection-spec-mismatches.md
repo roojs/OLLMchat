@@ -537,7 +537,7 @@ Plain text just written into the span is not highlighted.
 
 - ℹ️ Spec 3: [`docs/specifications/file-03-approval-and-rejection.md`](../../specifications/file-03-approval-and-rejection.md).
 - ℹ️ Spec 2 reply is user-confirmed in [who sends the write summary](2026-12-12-FIXED-write-summary-reply.md).
-- ℹ️ Spec 2 queue follow (**2.4**) is still open in [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). It is not part of this report.
+- ℹ️ Spec 2 **2.4** queue follow closed in [finishing and leaving review](2026-12-15-FIXED-finishing-leaving-review.md). Umbrella: [agent editing spec 2](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md). Not part of this report.
 - ℹ️ **3.1** added and deleted files, and a deletion with nothing to restore, stay on the closed bugs named from [the spec index](../../specifications/file-approval-review-flow.md). Not re-opened here.
 - ℹ️ Phase 1 and Phase 2 are in the tree. `commit()` returns before a file accept or file reject touches a hunk whose `accepted` is already set. `send_part()` calls `paint_span()` and does not call `show_pending_diff()`.
 - ℹ️ Phases 3 and 4 are [closed](2026-12-12-FIXED-approval-review-refresh-and-bulk.md). Phases 5 and 6 are [closed](2026-12-13-FIXED-approval-full-file-undo.md).

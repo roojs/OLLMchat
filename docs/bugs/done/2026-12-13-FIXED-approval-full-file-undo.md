@@ -537,7 +537,7 @@ Uses the agent snapshot when it is set. Writes the checkpoint text only when eve
 - ℹ️ Spec 3: [`docs/specifications/file-03-approval-and-rejection.md`](../specifications/file-03-approval-and-rejection.md).
 - ℹ️ Phases 3 and 4 are user-closed in [review refresh and bulk decide](done/2026-12-12-FIXED-approval-review-refresh-and-bulk.md).
 - ℹ️ Phases 1 and 2 are user-closed in [file approval and rejection](done/2026-12-12-FIXED-approval-rejection-spec-mismatches.md).
-- ℹ️ Spec 2 queue follow (**2.4**) is still open in [agent editing does not match spec 2](2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). It is not part of this report.
+- ℹ️ Spec 2 **2.4** queue follow closed in [finishing and leaving review](2026-12-15-FIXED-finishing-leaving-review.md). Umbrella: [agent editing spec 2](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md). Not part of this report.
 - ℹ️ The older stacked round stays on [stacked hunk approval](2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
 - ℹ️ Phase sizes from the code as it stood before phases 3 and 4: Phase 5 ~150, Phase 6 ~180.
 - ℹ️ Accept undo does not write the file again. A second write of the same text would diff against itself. `FileHistory.decide` action 0 reopens that history. Reject undo writes the checkpoint text, which is the **3.9** save.

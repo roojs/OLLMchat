@@ -137,6 +137,8 @@ namespace OLLMtools.EditMode
 					this.state = State.CLOSED;
 					if (this.phase == Phase.HOLD && this.held.length > 0) {
 						this.push_stream.begin();
+					} else if (this.new_file != null) {
+						this.new_file.writing_live = false;
 					}
 					return;
 				}
@@ -184,6 +186,7 @@ namespace OLLMtools.EditMode
 					GLib.warning("Could not check whether %s exists: %s", file.path, e.message);
 				}
 				if (!missing) {
+					file.writing_live = false;
 					this.phase = Phase.OFF;
 					this.new_file = null;
 					if (this.state == State.CLOSED) {
@@ -192,6 +195,7 @@ namespace OLLMtools.EditMode
 					return;
 				}
 				this.apply_tool.project_manager.buffer_provider.create_buffer(file);
+				file.writing_live = true;
 				this.phase = Phase.HOLD;
 				if (this.held.length > 0) {
 					this.push_stream.begin();
@@ -250,6 +254,7 @@ namespace OLLMtools.EditMode
 				if (this.new_file == file && this.state == State.BUSY) {
 					this.state = was_closed ? State.CLOSED : State.OPEN;
 				}
+				file.writing_live = false;
 				return;
 			}
 			if (this.new_file != file) {
@@ -276,6 +281,9 @@ namespace OLLMtools.EditMode
 			}
 			if (this.held != snap) {
 				yield this.push_stream();
+			}
+			if (file.writing_live && this.held == snap && this.state == State.CLOSED) {
+				file.writing_live = false;
 			}
 		}
 

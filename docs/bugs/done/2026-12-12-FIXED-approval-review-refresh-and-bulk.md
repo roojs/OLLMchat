@@ -532,7 +532,7 @@ Immediately after `this.bulk_menu_popover = new Gtk.PopoverMenu.from_model(bulk_
 - ℹ️ Spec 3: [`docs/specifications/file-03-approval-and-rejection.md`](../../specifications/file-03-approval-and-rejection.md).
 - ℹ️ Phases 1 and 2 are user-closed in [file approval and rejection](2026-12-12-FIXED-approval-rejection-spec-mismatches.md).
 - ℹ️ Phases 5 and 6 are [closed](2026-12-13-FIXED-approval-full-file-undo.md).
-- ℹ️ Spec 2 queue follow (**2.4**) is still open in [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md). It is not part of this report.
+- ℹ️ Spec 2 **2.4** queue follow closed in [finishing and leaving review](2026-12-15-FIXED-finishing-leaving-review.md). Umbrella: [agent editing spec 2](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md). Not part of this report.
 - ℹ️ The older stacked round stays on [stacked hunk approval](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
 - ✔️ Phase 3 and Phase 4 compiled in `liboccoder`. `place_kept` restores the hunk and scroll. `bulk()` decides the snapshotted queue one row at a time.
 - ✔️ Accept All and Reject All use `OLLMcoder.HoldButton`. A short click still toasts the hold hint. `confirmed` runs `bulk()`.

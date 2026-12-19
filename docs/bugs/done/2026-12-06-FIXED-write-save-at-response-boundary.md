@@ -336,7 +336,7 @@ On [`libocfiles/DummyFileBuffer.vala`](../../../libocfiles/DummyFileBuffer.vala)
 ### LLM
 
 - ℹ️ Split from the completed [SEARCH/REPLACE matching fix](2026-12-05-FIXED-write-search-replace-matching.md).
-- ℹ️ Spec 2: [`docs/specifications/file-02-agent-editing-flow.md`](../../specifications/file-02-agent-editing-flow.md). Gap list: [agent editing does not match spec 2](../2026-12-12-ISSUE-agent-editing-flow-spec-mismatches.md).
+- ℹ️ Spec 2: [`docs/specifications/file-02-agent-editing-flow.md`](../../specifications/file-02-agent-editing-flow.md). Umbrella: [agent editing spec 2](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md).
 - ℹ️ The daemon save and local Accept/Reject are [save existing files at response end](2026-12-12-FIXED-save-existing-files-at-response-end.md). This report stops at the working copy and the open buffer.
 - 🚫 Dropped "keep staging separate from the live editor". Spec 2.3 updates the open buffer on each successful block.
 - ✅ Archived 2026-12-12. The active folder keeps the open save report. `apply_action` does not call `rpc_write`. The open buffer shows the staged text. `flush()` sends the model reply and clears `staged`, `baseline`, `pending_update`, and `staged_edits`. It does not save.
