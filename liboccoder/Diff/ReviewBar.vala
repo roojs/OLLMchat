@@ -1185,6 +1185,7 @@ namespace OLLMcoder.Diff
 					this.visible.to_string(), this.file_count);
 				return;
 			}
+			var had_parts = this.parts.size > 0;
 			var same_file = this.parts.size > 0 && parts.size > 0
 				&& this.parts.get(0).file_history_id == parts.get(0).file_history_id;
 			int64 keep_id = 0;
@@ -1289,7 +1290,7 @@ namespace OLLMcoder.Diff
 					editor_is_bar = true;
 				}
 			}
-			if (editor_is_bar && !this.place_kept && this.active >= 0) {
+			if (editor_is_bar && !this.place_kept && !had_parts && this.active >= 0) {
 				this.source_view.navigate_to_line(this.buffer_line(this.active), true);
 			}
 			var pending = this.active >= 0

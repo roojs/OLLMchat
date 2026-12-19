@@ -198,6 +198,9 @@ replacement lines
 			capture.staged.set(file.path, edit.source_text);
 			if (this.project_manager.active_file == file) {
 				file.pending_update = true;
+				if (file.staged_before == "") {
+					file.staged_before = before;
+				}
 				if (edit.edits.size == 0) {
 					file.staged_edits.clear();
 					file.buffer.replace_text(edit.source_text);

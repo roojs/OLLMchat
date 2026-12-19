@@ -969,28 +969,16 @@ namespace OLLMcoder
 					return;
 				}
 				var parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
-				foreach (var hunk in file.staged_edits) {
-					var old_n = hunk.end - hunk.start;
-					var new_n = 0;
-					var add_text = hunk.replacement;
-					if (add_text != "") {
-						new_n = add_text.split("\n").length;
-						if (add_text.has_suffix("\n")) {
-							new_n -= 1;
-						}
-					}
-					var at = hunk.start;
-					var hunk_add = add_text;
-					if (add_text.has_suffix("\n")) {
-						hunk_add = add_text.substring(0, add_text.length - 1);
-					}
+				var differ = new OLLMfiles.Diff.Differ(file.staged_before, file.buffer.contents());
+				differ.diff();
+				foreach (var patch in differ.patches) {
 					var part = new OLLMfiles.FileDiffPart() {
-						old_line_start = at,
-						old_line_end = old_n < 1 ? (at - 1) : (at + old_n - 1),
-						new_line_start = at,
-						new_line_end = new_n < 1 ? (at - 1) : (at + new_n - 1),
-						hunk_remove = hunk.removed,
-						hunk_add = hunk_add
+						hunk_remove = string.joinv("\n", patch.old_lines()),
+						hunk_add = string.joinv("\n", patch.new_lines()),
+						old_line_start = patch.old_line_start,
+						old_line_end = patch.old_line_end,
+						new_line_start = patch.new_line_start,
+						new_line_end = patch.new_line_end
 					};
 					part.update_sum();
 					parts.add(part);
@@ -1002,7 +990,64 @@ namespace OLLMcoder
 					parts.get(i).accepted = file.staged_parts.get(i).accepted;
 				}
 				file.staged_parts = parts;
+				var gtk = file.buffer as GtkSource.Buffer;
+				var remove_tag = gtk.tag_table.lookup("diff-remove");
+				Gtk.TextIter cursor;
+				gtk.get_start_iter(out cursor);
+				while (!cursor.is_end()) {
+					if (cursor.has_tag(remove_tag)) {
+						var line_end = cursor;
+						if (!line_end.ends_line()) {
+							line_end.forward_to_line_end();
+						}
+						if (!line_end.is_end()) {
+							line_end.forward_char();
+						}
+						gtk.delete(ref cursor, ref line_end);
+						continue;
+					}
+					if (!cursor.forward_line()) {
+						break;
+					}
+				}
+				var add_tag = gtk.tag_table.lookup("diff-add");
+				Gtk.TextIter tag_start;
+				Gtk.TextIter tag_end;
+				gtk.get_start_iter(out tag_start);
+				gtk.get_end_iter(out tag_end);
+				gtk.remove_tag(add_tag, tag_start, tag_end);
+				gtk.remove_tag(remove_tag, tag_start, tag_end);
+				gtk.remove_source_marks(tag_start, tag_end, "diff-add");
+				gtk.remove_source_marks(tag_start, tag_end, "diff-remove");
 				var proposal = this.change_view.proposal(file, parts);
+				if (this.change_view.parts.size < 1) {
+					this.change_view.apply(proposal);
+					this.review_bar.update_diff(parts, this.review_bar.file_index);
+					return;
+				}
+				var kept = this.change_view.proposal(file,
+					new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+				var lines = kept.parts.get(0).hunk_add.split("\n");
+				this.change_view.parts.clear();
+				for (var i = 0; i < proposal.parts.size; i++) {
+					var inc = proposal.parts.get(i);
+					var add = "";
+					if (inc.new_line_end >= inc.new_line_start &&
+						inc.new_line_start >= 1 &&
+						inc.new_line_end <= lines.length) {
+						add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+					}
+					var live = new OLLMfiles.FileDiffPart() {
+						unchanged = true,
+						old_line_start = inc.old_line_start,
+						old_line_end = inc.old_line_end,
+						new_line_start = inc.new_line_start,
+						new_line_end = inc.new_line_end,
+						hunk_add = add
+					};
+					live.update_sum();
+					this.change_view.parts.add(live);
+				}
 				this.change_view.apply(proposal);
 				this.review_bar.update_diff(parts, this.review_bar.file_index);
 			}
@@ -1024,7 +1069,10 @@ namespace OLLMcoder
 			public async void show_pending_diff(OLLMfiles.File file)
 			{
 				var parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
-				if (this.manager.review_files.file_map.has_key(file.path)) {
+				if (file.pending_update && file.staged_parts.size > 0) {
+					parts = file.staged_parts;
+				}
+				if (!file.pending_update && this.manager.review_files.file_map.has_key(file.path)) {
 					OLLMrpc.Response response;
 					try {
 						response = yield this.manager.rpc.call(new OLLMrpc.Request() {

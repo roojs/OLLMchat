@@ -83,6 +83,13 @@ namespace OLLMfiles
 		}
 
 		/**
+		 * Source text from before the first staged block of this response.
+		 *
+		 * Empty when this file is not pending an update.
+		 */
+		public string staged_before = "";
+
+		/**
 		 * Checkpoint taken when this file was opened for review.
 		 *
 		 * Null until {@link keep_review} stores one.

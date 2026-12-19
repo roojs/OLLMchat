@@ -966,6 +966,7 @@ namespace OLLMtools.EditMode
 				staged_file.pending_update = false;
 				staged_file.staged_edits.clear();
 				staged_file.staged_parts.clear();
+				staged_file.staged_before = "";
 			}
 			this.staged.clear();
 			this.baseline.clear();

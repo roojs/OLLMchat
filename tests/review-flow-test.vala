@@ -244,6 +244,11 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		var path_case = remaining_args.length > 1 ? remaining_args[1] : "";
 		this.stream_failed = path_case != "";
 		Gtk.init();
+		if (path_case == "offline-review") {
+			yield this.offline(command_line);
+			this.stream_failed = false;
+			return;
+		}
 		OLLMfiles.rpc_register();
 		OLLMrpc.Request.register_mock(this);
 		var sock = GLib.Path.build_filename(GLib.Environment.get_tmp_dir(),
@@ -416,6 +421,2078 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 	}
 
 	/**
+	 * Drive review paint and SEARCH/REPLACE on a GtkSource buffer.
+	 *
+	 * No daemon and no RPC. Paint the pending hunk, match the four
+	 * contextual hunks against ''contents()'', apply the ranges, then
+	 * paint the staged hunks from ''staged_before'' the same way
+	 * {@link OLLMcoder.SourceView} does.
+	 *
+	 * @param command_line test output and exit status
+	 */
+	private async void offline(ApplicationCommandLine command_line) throws Error
+	{
+		this.manager = new OLLMfiles.ProjectManager();
+		this.manager.buffer_provider = new OLLMcoder.BufferProvider();
+		var file = new OLLMfiles.File(this.manager) {
+			path = "/tmp/ollm-offline-review.txt",
+			is_text = true
+		};
+		this.manager.buffer_provider.create_buffer(file);
+		var source = "π\nseparate\nparagraph\n    before\n    old\n        inside\n    after\n\n" +
+			"\toldish\n\t\tinside\n\tOld\n\t\tinside\n\told \n\t\tinside\n\told\n\t\tinside";
+		file.buffer.replace_text(source);
+		var view = new OLLMcoder.ChangeView((GtkSource.Buffer) file.buffer);
+		var hunks = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		hunks.add(this.hunk(1, "    old", "    old"));
+		hunks.get(0).old_line_start = 5;
+		hunks.get(0).old_line_end = 5;
+		hunks.get(0).new_line_start = 5;
+		hunks.get(0).new_line_end = 5;
+		view.apply(view.proposal(file, hunks));
+		command_line.print("paint contents=%s text=%s parts=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(), view.parts.size);
+		var buffer = (GtkSource.Buffer) file.buffer;
+		var start = Gtk.TextIter();
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		var end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+
+		var rows = new Gee.ArrayList<OLLMfiles.FileChangePart>();
+		rows.add(new OLLMfiles.FileChangePart(0, "before\nold\ninside\n"));
+		rows.add(new OLLMfiles.FileChangePart(1, ""));
+		rows.add(new OLLMfiles.FileChangePart(2, "before\nnew\n\n    nested\n"));
+		rows.add(new OLLMfiles.FileChangePart(0, "new\n"));
+		rows.add(new OLLMfiles.FileChangePart(1, ""));
+		rows.add(new OLLMfiles.FileChangePart(2, "updated  \n"));
+		rows.add(new OLLMfiles.FileChangePart(0, "after\n"));
+		rows.add(new OLLMfiles.FileChangePart(1, ""));
+		rows.add(new OLLMfiles.FileChangePart(2, ""));
+		rows.add(new OLLMfiles.FileChangePart(0, "old\ninside\n"));
+		rows.add(new OLLMfiles.FileChangePart(1, ""));
+		rows.add(new OLLMfiles.FileChangePart(2, "last\n  child"));
+		var edit = new OLLMfiles.FileChange.with_changes(file, rows);
+		edit.from_source = true;
+		edit.source_text = file.buffer.contents();
+		yield edit.apply_changes();
+		command_line.print("match result=%s staged=%s edits=%d\n",
+			edit.result, edit.source_text.escape(), edit.edits.size);
+		for (var i = 0; i < edit.edits.size; i++) {
+			command_line.print("edit %d start=%d end=%d replace=%s remove=%s\n",
+				i, edit.edits.get(i).start, edit.edits.get(i).end,
+				edit.edits.get(i).replacement.escape(), edit.edits.get(i).removed.escape());
+		}
+		this.check(command_line, edit.result == "applied", "offline-review: match failed " + edit.result);
+
+		file.staged_before = file.buffer.contents();
+		var first_before = file.staged_before;
+		file.buffer.apply_ranges(edit.edits, edit.source_text);
+		command_line.print("ranges contents=%s text=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape());
+		this.check(command_line, buffer.get_selection_bounds(out start, out end) &&
+			buffer.get_text(start, end, true) == "oldish",
+			"offline-review: ranges cleared an unrelated selection");
+		var ranged_text = file.buffer.get_text();
+		command_line.print("ranges newline=%s gtk_lines=%d source_lines=%d\n",
+			ranged_text.has_suffix("\n").to_string(),
+			buffer.get_line_count(), (int) file.buffer.contents().split("\n").length);
+		var saved_parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		saved_parts.add_all(view.parts);
+		command_line.print("saved parts=%d\n", saved_parts.size);
+		for (var i = 0; i < saved_parts.size; i++) {
+			command_line.print("saved part %d unchanged=%s old=%d-%d new=%d-%d add=%s\n",
+				i, saved_parts.get(i).unchanged.to_string(),
+				saved_parts.get(i).old_line_start, saved_parts.get(i).old_line_end,
+				saved_parts.get(i).new_line_start, saved_parts.get(i).new_line_end,
+				saved_parts.get(i).hunk_add.escape());
+		}
+
+		file.staged_edits.clear();
+		foreach (var hunk in edit.edits) {
+			file.staged_edits.add(hunk);
+		}
+		var parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		var differ = new OLLMfiles.Diff.Differ(file.staged_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		for (var i = 0; i < parts.size; i++) {
+			command_line.print("staged part %d old=%d-%d new=%d-%d remove=%s add=%s\n",
+				i, parts.get(i).old_line_start, parts.get(i).old_line_end,
+				parts.get(i).new_line_start, parts.get(i).new_line_end,
+				parts.get(i).hunk_remove.escape(), parts.get(i).hunk_add.escape());
+		}
+		file.staged_parts = parts;
+		var first_parts = parts;
+		var next = view.proposal(file, parts);
+		command_line.print("C live parts=%d next parts=%d\n", view.parts.size, next.parts.size);
+		if (view.parts.size > 0 && next.parts.size > 0) {
+			command_line.print("C compare0=%d\n", view.parts.get(0).compare(next.parts.get(0)));
+		}
+		view.apply(next);
+		command_line.print("C contents=%s text=%s parts=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(), view.parts.size);
+		var has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("C select=%s text=%s\n", has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("C mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.empty = true;
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("D contents=%s select=%s text=%s\n",
+			file.buffer.contents().escape(), has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("D mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		command_line.print("B live parts=%d next parts=%d\n", view.parts.size, next.parts.size);
+		for (var i = 0; i < view.parts.size; i++) {
+			command_line.print("B live part %d unchanged=%s old=%d-%d new=%d-%d add=%s compare=%d\n",
+				i, view.parts.get(i).unchanged.to_string(),
+				view.parts.get(i).old_line_start, view.parts.get(i).old_line_end,
+				view.parts.get(i).new_line_start, view.parts.get(i).new_line_end,
+				view.parts.get(i).hunk_add.escape(),
+				view.parts.get(i).compare(next.parts.get(i)));
+		}
+		view.apply(next);
+		command_line.print("B contents=%s text=%s parts=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(), view.parts.size);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("B select=%s text=%s\n", has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("B mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+		view.apply(view.proposal(file, parts));
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("B refresh contents=%s select=%s text=%s\n",
+			file.buffer.contents().escape(), has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("B refresh mark=%d line=%d text=%s gtk_lines=%d source_lines=%d\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape(),
+			buffer.get_line_count(), (int) file.buffer.contents().split("\n").length);
+		var second = new Gee.ArrayList<OLLMfiles.FileChange>();
+		second.add(new OLLMfiles.FileChange() {
+			start = 2,
+			end = 3,
+			replacement = "SEPARATE\n",
+			removed = "separate\n"
+		});
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		command_line.print("E ranges contents=%s text=%s select=%s gtk_lines=%d source_lines=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_selection_bounds(out start, out end).to_string(),
+			buffer.get_line_count(), (int) file.buffer.contents().split("\n").length);
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		for (var i = 0; i < parts.size; i++) {
+			command_line.print("E staged part %d old=%d-%d new=%d-%d remove=%s add=%s\n",
+				i, parts.get(i).old_line_start, parts.get(i).old_line_end,
+				parts.get(i).new_line_start, parts.get(i).new_line_end,
+				parts.get(i).hunk_remove.escape(), parts.get(i).hunk_add.escape());
+		}
+		next = view.proposal(file, parts);
+		command_line.print("E painted parts=%d next parts=%d\n", view.parts.size, next.parts.size);
+		if (view.parts.size > 0 && next.parts.size > 0) {
+			command_line.print("E painted compare0=%d\n", view.parts.get(0).compare(next.parts.get(0)));
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("G contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("G mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var live = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			view.parts.clear();
+			view.parts.add_all(live.parts);
+		}
+		command_line.print("F live parts=%d next parts=%d\n", view.parts.size, next.parts.size);
+		if (view.parts.size > 0) {
+			command_line.print("F live part 0 unchanged=%s old=%d-%d new=%d-%d add=%s\n",
+				view.parts.get(0).unchanged.to_string(),
+				view.parts.get(0).old_line_start, view.parts.get(0).old_line_end,
+				view.parts.get(0).new_line_start, view.parts.get(0).new_line_end,
+				view.parts.get(0).hunk_add.escape());
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("F contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("F mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		command_line.print("E live parts=%d next parts=%d\n", view.parts.size, next.parts.size);
+		for (var i = 0; i < view.parts.size && i < next.parts.size; i++) {
+			command_line.print("E live part %d unchanged=%s old=%d-%d new=%d-%d add=%s compare=%d\n",
+				i, view.parts.get(i).unchanged.to_string(),
+				view.parts.get(i).old_line_start, view.parts.get(i).old_line_end,
+				view.parts.get(i).new_line_start, view.parts.get(i).new_line_end,
+				view.parts.get(i).hunk_add.escape(),
+				view.parts.get(i).compare(next.parts.get(i)));
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("E contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("E mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		var before_second = file.buffer.contents();
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(before_second, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		for (var i = 0; i < parts.size; i++) {
+			command_line.print("L staged part %d old=%d-%d new=%d-%d remove=%s add=%s\n",
+				i, parts.get(i).old_line_start, parts.get(i).old_line_end,
+				parts.get(i).new_line_start, parts.get(i).new_line_end,
+				parts.get(i).hunk_remove.escape(), parts.get(i).hunk_add.escape());
+		}
+		next = view.proposal(file, parts);
+		command_line.print("L painted parts=%d next parts=%d gtk_lines=%d source_lines=%d\n",
+			view.parts.size, next.parts.size, buffer.get_line_count(),
+			(int) file.buffer.contents().split("\n").length);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < view.parts.size && i < next.parts.size; i++) {
+			command_line.print("L live part %d unchanged=%s old=%d-%d new=%d-%d add=%s compare=%d\n",
+				i, view.parts.get(i).unchanged.to_string(),
+				view.parts.get(i).old_line_start, view.parts.get(i).old_line_end,
+				view.parts.get(i).new_line_start, view.parts.get(i).new_line_end,
+				view.parts.get(i).hunk_add.escape(),
+				view.parts.get(i).compare(next.parts.get(i)));
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("L contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("L mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		next = view.proposal(file, parts);
+		command_line.print("M painted parts=%d next parts=%d compare0=%d\n",
+			view.parts.size, next.parts.size,
+			view.parts.get(0).compare(next.parts.get(0)));
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("M contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("M mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		file.buffer.replace_text(file.buffer.contents());
+		view.parts.clear();
+		view.empty = true;
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("H contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("H mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		var remove_tag = buffer.tag_table.lookup("diff-remove");
+		Gtk.TextIter cursor;
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("N strip contents=%s text=%s select=%s textsel=%s gtk_lines=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape(),
+			buffer.get_line_count());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("N strip mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("N contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("N mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		var add_tag = buffer.tag_table.lookup("diff-add");
+		Gtk.TextIter tag_start;
+		Gtk.TextIter tag_end;
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		command_line.print("O strip contents=%s text=%s gtk_lines=%d source_lines=%d parts=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_line_count(), (int) file.buffer.contents().split("\n").length,
+			view.parts.size);
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		command_line.print("O next parts=%d kept lines=%d\n",
+			next.parts.size, (int) view.proposal(file,
+				new Gee.ArrayList<OLLMfiles.FileDiffPart>()).parts.get(0).hunk_add.split("\n").length);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < view.parts.size && i < next.parts.size; i++) {
+			command_line.print("O live part %d unchanged=%s old=%d-%d new=%d-%d add=%s compare=%d\n",
+				i, view.parts.get(i).unchanged.to_string(),
+				view.parts.get(i).old_line_start, view.parts.get(i).old_line_end,
+				view.parts.get(i).new_line_start, view.parts.get(i).new_line_end,
+				view.parts.get(i).hunk_add.escape(),
+				view.parts.get(i).compare(next.parts.get(i)));
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("O contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("O mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		if (!file.buffer.get_text().has_suffix("\n")) {
+			buffer.get_end_iter(out end);
+			buffer.insert(ref end, "\n", -1);
+		}
+		command_line.print("R ranges contents=%s text=%s gtk_lines=%d source_lines=%d select=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_line_count(), (int) file.buffer.contents().split("\n").length,
+			buffer.get_selection_bounds(out start, out end).to_string());
+		next = view.proposal(file, first_parts);
+		command_line.print("R kept lines=%d next parts=%d\n",
+			(int) view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>()).parts.get(0).hunk_add.split("\n").length,
+			next.parts.size);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("R contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("R mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		add_tag = buffer.tag_table.lookup("diff-add");
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		if (file.buffer.get_text().has_suffix("\n")) {
+			buffer.get_end_iter(out end);
+			start = end;
+			start.backward_char();
+			buffer.delete(ref start, ref end);
+		}
+		command_line.print("T strip contents=%s text=%s gtk_lines=%d source_lines=%d select=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_line_count(), (int) file.buffer.contents().split("\n").length,
+			buffer.get_selection_bounds(out start, out end).to_string());
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		command_line.print("T kept lines=%d next parts=%d\n",
+			(int) view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>()).parts.get(0).hunk_add.split("\n").length,
+			next.parts.size);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < next.parts.size; i++) {
+			command_line.print("T next part %d unchanged=%s old=%d-%d new=%d-%d remove=%s add=%s\n",
+				i, next.parts.get(i).unchanged.to_string(),
+				next.parts.get(i).old_line_start, next.parts.get(i).old_line_end,
+				next.parts.get(i).new_line_start, next.parts.get(i).new_line_end,
+				next.parts.get(i).hunk_remove.escape(),
+				next.parts.get(i).hunk_add.escape());
+		}
+		for (var i = 0; i < view.parts.size && i < next.parts.size; i++) {
+			command_line.print("T live part %d unchanged=%s old=%d-%d new=%d-%d add=%s compare=%d\n",
+				i, view.parts.get(i).unchanged.to_string(),
+				view.parts.get(i).old_line_start, view.parts.get(i).old_line_end,
+				view.parts.get(i).new_line_start, view.parts.get(i).new_line_end,
+				view.parts.get(i).hunk_add.escape(),
+				view.parts.get(i).compare(next.parts.get(i)));
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("T contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("T mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		add_tag = buffer.tag_table.lookup("diff-add");
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		if (file.buffer.get_text().has_suffix("\n")) {
+			buffer.get_end_iter(out end);
+			start = end;
+			start.backward_char();
+			buffer.delete(ref start, ref end);
+		}
+		view.parts.clear();
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		command_line.print("U strip contents=%s text=%s gtk_lines=%d parts=%d next=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_line_count(), view.parts.size, next.parts.size);
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("U contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("U mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		command_line.print("X ranges contents=%s text=%s select=%s gtk_lines=%d source_lines=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_selection_bounds(out start, out end).to_string(),
+			buffer.get_line_count(), (int) file.buffer.contents().split("\n").length);
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		command_line.print("X kept lines=%d next parts=%d live parts=%d\n",
+			(int) view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>()).parts.get(0).hunk_add.split("\n").length,
+			next.parts.size, view.parts.size);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < view.parts.size && i < next.parts.size; i++) {
+			command_line.print("X live part %d unchanged=%s old=%d-%d new=%d-%d add=%s compare=%d\n",
+				i, view.parts.get(i).unchanged.to_string(),
+				view.parts.get(i).old_line_start, view.parts.get(i).old_line_end,
+				view.parts.get(i).new_line_start, view.parts.get(i).new_line_end,
+				view.parts.get(i).hunk_add.escape(),
+				view.parts.get(i).compare(next.parts.get(i)));
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("X contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("X mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text("aaa\nbbb\nccc");
+		view.parts.clear();
+		var whole = new OLLMfiles.FileDiffPart() {
+			unchanged = true,
+			old_line_start = 1,
+			old_line_end = 3,
+			new_line_start = 1,
+			new_line_end = 3,
+			hunk_add = "aaa\nbbb\nccc"
+		};
+		whole.update_sum();
+		view.parts.add(whole);
+		next = new OLLMcoder.ChangeView(null);
+		var y0 = new OLLMfiles.FileDiffPart() {
+			unchanged = true,
+			old_line_start = 1,
+			old_line_end = 1,
+			new_line_start = 1,
+			new_line_end = 1,
+			hunk_add = "aaa"
+		};
+		y0.update_sum();
+		next.parts.add(y0);
+		var y1 = new OLLMfiles.FileDiffPart() {
+			old_line_start = 2,
+			old_line_end = 1,
+			new_line_start = 2,
+			new_line_end = 3,
+			hunk_add = "INS\n"
+		};
+		y1.update_sum();
+		next.parts.add(y1);
+		var y2 = new OLLMfiles.FileDiffPart() {
+			unchanged = true,
+			old_line_start = 2,
+			old_line_end = 3,
+			new_line_start = 4,
+			new_line_end = 5,
+			hunk_add = "bbb\nccc"
+		};
+		y2.update_sum();
+		next.parts.add(y2);
+		view.apply(next);
+		command_line.print("Y contents=%s text=%s gtk_lines=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_line_count());
+
+		file.buffer.replace_text("aaa\nbbb\nccc");
+		view.parts.clear();
+		whole = new OLLMfiles.FileDiffPart() {
+			unchanged = true,
+			old_line_start = 1,
+			old_line_end = 3,
+			new_line_start = 1,
+			new_line_end = 3,
+			hunk_add = "aaa\nbbb\nccc"
+		};
+		whole.update_sum();
+		view.parts.add(whole);
+		next = new OLLMcoder.ChangeView(null);
+		var z0 = new OLLMfiles.FileDiffPart() {
+			unchanged = true,
+			old_line_start = 1,
+			old_line_end = 1,
+			new_line_start = 1,
+			new_line_end = 1,
+			hunk_add = "aaa"
+		};
+		z0.update_sum();
+		next.parts.add(z0);
+		var z1 = new OLLMfiles.FileDiffPart() {
+			old_line_start = 2,
+			old_line_end = 1,
+			new_line_start = 2,
+			new_line_end = 2,
+			hunk_add = "INS"
+		};
+		z1.update_sum();
+		next.parts.add(z1);
+		var z2 = new OLLMfiles.FileDiffPart() {
+			unchanged = true,
+			old_line_start = 2,
+			old_line_end = 3,
+			new_line_start = 3,
+			new_line_end = 4,
+			hunk_add = "bbb\nccc"
+		};
+		z2.update_sum();
+		next.parts.add(z2);
+		view.apply(next);
+		command_line.print("Z contents=%s text=%s gtk_lines=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			buffer.get_line_count());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < next.parts.size; i++) {
+			if (!next.parts.get(i).hunk_add.has_suffix("\n")) {
+				continue;
+			}
+			command_line.print("W trailing part %d add=%s\n",
+				i, next.parts.get(i).hunk_add.escape());
+			next.parts.get(i).hunk_add = next.parts.get(i).hunk_add + "\n";
+			next.parts.get(i).update_sum();
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("W contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("W mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		add_tag = buffer.tag_table.lookup("diff-add");
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < next.parts.size; i++) {
+			if (!next.parts.get(i).hunk_add.has_suffix("\n")) {
+				continue;
+			}
+			next.parts.get(i).hunk_add = next.parts.get(i).hunk_add + "\n";
+			next.parts.get(i).update_sum();
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("P contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("P mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+		view.apply(view.proposal(file, parts));
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("P refresh contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < next.parts.size; i++) {
+			if (!next.parts.get(i).hunk_add.has_suffix("\n")) {
+				continue;
+			}
+			next.parts.get(i).hunk_add = next.parts.get(i).hunk_add + "\n";
+			next.parts.get(i).update_sum();
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("Q contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("Q mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		add_tag = buffer.tag_table.lookup("diff-add");
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < next.parts.size; i++) {
+			if (!next.parts.get(i).hunk_add.has_suffix("\n")) {
+				continue;
+			}
+			next.parts.get(i).hunk_add = next.parts.get(i).hunk_add + "\n";
+			next.parts.get(i).update_sum();
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("V first contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("V first mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		for (var i = 0; i < next.parts.size; i++) {
+			if (!next.parts.get(i).hunk_add.has_suffix("\n")) {
+				continue;
+			}
+			next.parts.get(i).hunk_add = next.parts.get(i).hunk_add + "\n";
+			next.parts.get(i).update_sum();
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("V second contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("V second mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+		view.apply(view.proposal(file, parts));
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("V refresh contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		add_tag = buffer.tag_table.lookup("diff-add");
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		next = view.proposal(file, first_parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("S first contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("S first mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+		file.buffer.apply_ranges(second, file.buffer.contents());
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (!cursor.has_tag(remove_tag)) {
+				if (!cursor.forward_line()) {
+					break;
+				}
+				continue;
+			}
+			var line_end = cursor;
+			if (!line_end.ends_line()) {
+				line_end.forward_to_line_end();
+			}
+			if (!line_end.is_end()) {
+				line_end.forward_char();
+			}
+			buffer.delete(ref cursor, ref line_end);
+		}
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		differ = new OLLMfiles.Diff.Differ(first_before, file.buffer.contents());
+		differ.diff();
+		foreach (var patch in differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			parts.add(part);
+		}
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		view.apply(next);
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("S second contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		end = start;
+		end.forward_chars(6);
+		command_line.print("S second mark=%d line=%d text=%s\n",
+			start.get_offset(), start.get_line(), buffer.get_text(start, end, true).escape());
+		view.apply(view.proposal(file, parts));
+		has_select = buffer.get_selection_bounds(out start, out end);
+		command_line.print("S refresh contents=%s text=%s select=%s textsel=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			has_select.to_string(),
+			(has_select ? buffer.get_text(start, end, true) : "").escape());
+
+		file.buffer.replace_text(ranged_text);
+		view.parts.clear();
+		view.parts.add_all(saved_parts);
+		parts = first_parts;
+		buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+			file.buffer.get_text().index_of("oldish")));
+		end = start;
+		end.forward_chars("oldish".length);
+		buffer.select_range(start, end);
+		buffer.create_mark("untouched", start, true);
+
+		remove_tag = buffer.tag_table.lookup("diff-remove");
+		buffer.get_start_iter(out cursor);
+		while (!cursor.is_end()) {
+			if (cursor.has_tag(remove_tag)) {
+				var line_end = cursor;
+				if (!line_end.ends_line()) {
+					line_end.forward_to_line_end();
+				}
+				if (!line_end.is_end()) {
+					line_end.forward_char();
+				}
+				buffer.delete(ref cursor, ref line_end);
+				continue;
+			}
+			if (!cursor.forward_line()) {
+				break;
+			}
+		}
+		add_tag = buffer.tag_table.lookup("diff-add");
+		buffer.get_start_iter(out tag_start);
+		buffer.get_end_iter(out tag_end);
+		buffer.remove_tag(add_tag, tag_start, tag_end);
+		buffer.remove_tag(remove_tag, tag_start, tag_end);
+		buffer.remove_source_marks(tag_start, tag_end, "diff-add");
+		buffer.remove_source_marks(tag_start, tag_end, "diff-remove");
+		next = view.proposal(file, parts);
+		if (view.parts.size > 0) {
+			var kept = view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+			var lines = kept.parts.get(0).hunk_add.split("\n");
+			view.parts.clear();
+			for (var i = 0; i < next.parts.size; i++) {
+				var inc = next.parts.get(i);
+				var add = "";
+				if (inc.new_line_end >= inc.new_line_start &&
+					inc.new_line_start >= 1 &&
+					inc.new_line_end <= lines.length) {
+					add = string.joinv("\n", lines[inc.new_line_start - 1:inc.new_line_end]);
+				}
+				var live = new OLLMfiles.FileDiffPart() {
+					unchanged = true,
+					old_line_start = inc.old_line_start,
+					old_line_end = inc.old_line_end,
+					new_line_start = inc.new_line_start,
+					new_line_end = inc.new_line_end,
+					hunk_add = add
+				};
+				live.update_sum();
+				view.parts.add(live);
+			}
+		}
+		command_line.print("A live parts=%d next parts=%d\n", view.parts.size, next.parts.size);
+		view.apply(next);
+		command_line.print("staged contents=%s text=%s parts=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(), view.parts.size);
+
+		var expected = "π\nseparate\nparagraph\n    before\n    updated  \n\n        nested\n\n" +
+			"\toldish\n\t\tinside\n\tOld\n\t\tinside\n\told \n\t\tinside\n\tlast\n\t  child";
+		var painted = file.buffer.get_text();
+		var staged_ok = file.buffer.contents() == expected;
+		var getter_ok = file.buffer.get_text() == painted;
+		var review_ok = painted != expected;
+		has_select = buffer.get_selection_bounds(out start, out end);
+		var selected = has_select ? buffer.get_text(start, end, true) : "";
+		command_line.print("staged select=%s text=%s\n", has_select.to_string(), selected.escape());
+		buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+		command_line.print("staged mark=%d line=%d\n", start.get_offset(), start.get_line());
+		var select_ok = has_select && selected == "oldish";
+
+		file.pending_update = true;
+		view.apply(view.proposal(file, parts));
+		command_line.print("pending refresh contents=%s text=%s parts=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(), view.parts.size);
+		var pending_ok = file.buffer.contents() == expected;
+
+		var save_text = file.buffer.contents();
+		file.pending_update = false;
+		file.buffer.replace_text(save_text);
+		view.parts.clear();
+		view.empty = true;
+		view.apply(view.proposal(file, parts));
+		command_line.print("readback contents=%s text=%s parts=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(), view.parts.size);
+		var readback_ok = file.buffer.contents() == expected;
+
+		this.check(command_line, staged_ok, "offline-review: staged paint left the wrong source text");
+		this.check(command_line, getter_ok, "offline-review: contents() changed the painted review buffer");
+		this.check(command_line, review_ok, "offline-review: staged paint left no review lines");
+		this.check(command_line, select_ok, "offline-review: staged paint cleared an unrelated selection");
+		this.check(command_line, pending_ok, "offline-review: pending refresh left the wrong source text");
+		this.check(command_line, readback_ok, "offline-review: readback paint left the wrong source text");
+	}
+
+	/**
 	 * Replay one write block without a live model or file daemon.
 	 *
 	 * @param command_line test output and exit status
@@ -515,6 +2592,47 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 					end.forward_chars("oldish".length);
 					buffer.select_range(start, end);
 					buffer.create_mark("untouched", start, true);
+					var before_select = buffer.get_selection_bounds(out start, out end);
+					command_line.print("remote-review before write select=%s textsel=%s same_buffer=%s bar_parts=%d bar_id=%s bar_history=%s\n",
+						before_select.to_string(),
+						(before_select ? buffer.get_text(start, end, true) : "").escape(),
+						(this.editor.source_view.buffer == (Gtk.TextBuffer) file.buffer).to_string(),
+						this.bar.parts.size,
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).id.to_string() : "none",
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).file_history_id.to_string() : "none");
+					buffer.end_user_action.connect(() => {
+						var range_select = buffer.get_selection_bounds(out start, out end);
+						buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+						command_line.print("remote-review after ranges select=%s mark=%d line=%d contents=%s\n",
+							range_select.to_string(), start.get_offset(), start.get_line(),
+							file.buffer.contents().escape());
+					});
+					this.manager.file_staged.connect((staged) => {
+						if (staged != file) {
+							return;
+						}
+						var staged_select = buffer.get_selection_bounds(out start, out end);
+						var selected = staged_select ? buffer.get_text(start, end, true) : "";
+						buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
+						var mark_offset = start.get_offset();
+						var mark_line = start.get_line();
+						buffer.get_iter_at_mark(out start, buffer.get_insert());
+						command_line.print("remote-review file_staged pending=%s contents=%s text=%s select=%s textsel=%s mark=%d mark_line=%d cursor=%d cursor_line=%d bar_parts=%d bar_id=%s bar_history=%s hunk0_new=%d\n",
+							file.pending_update.to_string(), file.buffer.contents().escape(),
+							file.buffer.get_text().escape(), staged_select.to_string(), selected.escape(),
+							mark_offset, mark_line, start.get_offset(), start.get_line(),
+						this.bar.parts.size,
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).id.to_string() : "none",
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).file_history_id.to_string() : "none",
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).new_line_start : -1);
+					if (tool.capture.changes.size > 0) {
+						var last = tool.capture.changes.get(tool.capture.changes.size - 1);
+						command_line.print("remote-review file_staged change edits=%d source=%s replace=%s result=%s active=%s staged_before=%s\n",
+							last.edits.size, last.source_text.escape(), last.replacement.escape(),
+							last.result, (this.manager.active_file == file).to_string(),
+							file.staged_before.escape());
+					}
+					});
 					tool.capture.turn_done = true;
 				}
 
@@ -536,6 +2654,21 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 					"<<<<<<< SEARCH\nold\ninside\n=======\nlast\n  child\n>>>>>>> REPLACE\n" +
 					"<</write>>\n", true);
 				tool.capture.parser.flush();
+				if (path_case == "remote-review") {
+					var staged_expected = "π\nseparate\nparagraph\n    before\n    updated  \n\n        nested\n\n" +
+						"\toldish\n\t\tinside\n\tOld\n\t\tinside\n\told \n\t\tinside\n\tlast\n\t  child";
+					yield this.wait_until(() => file.buffer.contents() == staged_expected);
+					var staged_buffer = (GtkSource.Buffer) file.buffer;
+					var staged_start = Gtk.TextIter();
+					var staged_end = Gtk.TextIter();
+					var staged_select = staged_buffer.get_selection_bounds(out staged_start, out staged_end);
+					command_line.print("remote-review staged pending=%s applying=%d contents=%s text=%s select=%s textsel=%s writes=%d\n",
+						file.pending_update.to_string(), tool.capture.applying,
+						file.buffer.contents().escape(), file.buffer.get_text().escape(),
+						staged_select.to_string(),
+						(staged_select ? staged_buffer.get_text(staged_start, staged_end, true) : "").escape(),
+						this.writes);
+				}
 				yield this.wait_until(() => this.writes == 1 && tool.capture.applying == 0);
 				var expected = prefix + "    before\r\n    updated  \r\n\r\n        nested\r\n\r\n" +
 					decoys + "\tlast\n\t  child";
@@ -543,6 +2676,24 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 				if (path_case == "remote-review") {
 					shown = file.buffer.contents();
 					expected = expected.replace("\r\n", "\n").replace("\r", "\n").replace("\u2029", "\n");
+				}
+				if (path_case == "remote-review") {
+					var after_buffer = (GtkSource.Buffer) file.buffer;
+					var after_start = Gtk.TextIter();
+					var after_end = Gtk.TextIter();
+					var after_select = after_buffer.get_selection_bounds(out after_start, out after_end);
+					var after_textsel = after_select ? after_buffer.get_text(after_start, after_end, true) : "";
+					after_buffer.get_iter_at_mark(out after_start, after_buffer.get_mark("untouched"));
+					var after_mark = after_start.get_offset();
+					var after_mark_line = after_start.get_line();
+					after_buffer.get_iter_at_mark(out after_start, after_buffer.get_insert());
+					command_line.print("remote-review writes=%d bodies=%s shown=%s expected=%s text=%s before=%s pending=%s select=%s textsel=%s mark=%d mark_line=%d cursor=%d cursor_line=%d bar_parts=%d hunk0_new=%d\n",
+						this.writes, this.bodies.get(path).escape(), shown.escape(), expected.escape(),
+						file.buffer.get_text().escape(), file.staged_before.escape(),
+						file.pending_update.to_string(), after_select.to_string(), after_textsel.escape(),
+						after_mark, after_mark_line, after_start.get_offset(), after_start.get_line(),
+						this.bar.parts.size,
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).new_line_start : -1);
 				}
 				this.check(command_line, this.writes == 1 && this.bodies.get(path) == expected &&
 					shown == expected, path_case + ": wrong contextual replacement");
@@ -570,10 +2721,24 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 						"Review write cleared an unrelated selection");
 				}
 
+				if (path_case == "remote-review") {
+					tool.capture.turn_done = true;
+					var watch = (GtkSource.Buffer) file.buffer;
+					watch.changed.connect(() => {
+						command_line.print("remote-review second changed contents=%s text=%s\n",
+							file.buffer.contents().escape(), file.buffer.get_text().escape());
+					});
+				}
 				tool.capture.parser.start();
 				tool.capture.parser.add("<<write file=\"sample.txt\">>\n    new\n<</write>>\n", true);
 				tool.capture.parser.flush();
 				yield this.wait_until(() => this.writes == 2 && tool.capture.applying == 0);
+				if (path_case == "remote-review") {
+					command_line.print("remote-review second writes=%d bodies=%s contents=%s text=%s pending=%s\n",
+						this.writes, this.bodies.get(path).escape(),
+						file.buffer.contents().escape(), file.buffer.get_text().escape(),
+						file.pending_update.to_string());
+				}
 				this.check(command_line, this.writes == 2, path_case + ": edit did not save to daemon");
 				this.check(command_line, this.bodies.get(path) == "    new\n",
 					path_case + ": wrong saved text: " + this.bodies.get(path).escape());

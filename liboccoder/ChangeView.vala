@@ -425,7 +425,7 @@ namespace OLLMcoder
 					}
 					text = string.nfill(blanks, '\n');
 				}
-				if (text != "" && !at_end && !text.has_suffix("\n")) {
+				if (text != "" && !at_end) {
 					text = text + "\n";
 				}
 				if (text != "") {
