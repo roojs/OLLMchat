@@ -77,14 +77,12 @@ namespace OLLMchat.Settings
 		public async void refresh()
 		{
 			// Get existing connections and copy them
-			var connections_to_remove = new Gee.ArrayList<string>();
-			connections_to_remove.add_all(this.connection_map.keys);
+			var remove = new Gee.ArrayList<string>();
+			remove.add_all(this.connection_map.keys);
 			
 			// Process each working connection
-			foreach (var connection_url in this.config.connections.keys) {
-				var connection = this.config.connections.get(connection_url);
-				
-				// Remove from connections_to_remove as we process (connection still exists)
+			foreach (var connection in this.config.connections.items) {
+				// Drop from remove as we process (connection still exists)
 				
 				// Remove models from non-working connections
 				if (!connection.is_working) {
@@ -94,14 +92,14 @@ namespace OLLMchat.Settings
 				
 				try {
 					yield this.refresh_connection(connection);
-					connections_to_remove.remove(connection_url);
+					remove.remove(connection.url);
 				} catch (GLib.Error e) {
 					GLib.warning("Failed to fetch models from connection %s: %s", connection.name, e.message);
 				}
 			}
 			
-			// Remove models from connections that are still in connections_to_remove
-			foreach (var connection_url in connections_to_remove) {
+			// Remove models from connections that are still in remove
+			foreach (var connection_url in remove) {
 				this.remove_connection(connection_url);
 			}
 		}

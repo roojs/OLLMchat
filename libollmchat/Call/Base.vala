@@ -69,8 +69,8 @@ namespace OLLMchat.Call
 			if (!base_url.has_suffix("/")) {
 				base_url += "/";
 			}
-			if (this.is_openai && base_url.has_suffix("api/")) {
-				// OpenAI-compatible v1 endpoints live at host/v1/..., not host/api/v1/...
+			if (this.is_openai && this.connection.ollama_native == 1 &&
+				base_url.has_suffix("api/")) {
 				base_url = base_url.substring(0, base_url.length - 4);
 			}
 			return base_url + this.url_endpoint;
@@ -82,6 +82,9 @@ namespace OLLMchat.Call
 				throw new OllmError.INVALID_ARGUMENT("Connection is null");
 			}
 
+			if (this.is_openai) {
+				yield this.connection.detect_ollama();
+			}
 			var url = this.build_url();
 			
 			// Soup is initialized when Connection is created, never null

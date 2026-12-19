@@ -412,8 +412,7 @@ so the next token is not consumed as the image path (e.g. avoid: --image --model
 			if (opt_model != "") {
 				// --model only: search all connections for the model
 				bool found = false;
-				foreach (var entry in this.config.connections.entries) {
-					var conn = entry.value;
+				foreach (var conn in this.config.connections.items) {
 					try {
 						yield conn.load_models();
 					} catch (GLib.Error e) {
@@ -422,7 +421,7 @@ so the next token is not consumed as the image path (e.g. avoid: --image --model
 					if (!conn.models.has_key(opt_model)) {
 						continue;
 					}
-					usage.connection = entry.key;
+					usage.connection = conn.url;
 					usage.model = opt_model;
 					found = true;
 					break;
@@ -735,8 +734,8 @@ so the next token is not consumed as the image path (e.g. avoid: --image --model
 			// Build list of connections to query
 			var connections_to_query = new Gee.ArrayList<OLLMchat.Settings.Connection>();
 			if (this.config.loaded && this.config.connections.size > 0) {
-				foreach (var entry in this.config.connections.entries) {
-					connections_to_query.add(entry.value);
+				foreach (var connection in this.config.connections.items) {
+					connections_to_query.add(connection);
 				}
 			} else {
 				// Config not loaded or empty - use --url if provided

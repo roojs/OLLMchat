@@ -32,7 +32,7 @@ namespace OLLMchat.Settings
 	 * var config = Config2.load();
 	 *
 	 * // Access connections
-	 * foreach (var conn in config.connections.values) {
+	 * foreach (var conn in config.connections.items) {
 	 *     print(@"Connection: $(conn.name) - $(conn.url)");
 	 * }
 	 *
@@ -59,9 +59,9 @@ namespace OLLMchat.Settings
 		public signal void changed();
 		
 		/**
-		 * Map of connection URL → Connection objects
+		 * Configured connections. {@link ConnectionList} is the ListModel and the URL lookup.
 		 */
-		public Gee.Map<string, Connection> connections { get; set; default = new Gee.HashMap<string, Connection>(); }
+		public ConnectionList connections { get; set; default = new ConnectionList(); }
 		
 		/**
 		 * Map of model name → Call.Options (per-model option overrides)
@@ -253,11 +253,9 @@ namespace OLLMchat.Settings
 				case "connections":
 					// Serialize connections map as a JSON object (key-value pairs)
 					var obj = new Json.Object();
-					foreach (var entry in this.connections.entries) {
-						var key = entry.key;
-						var connection = entry.value;
+					foreach (var connection in this.connections.items) {
 						var node = Json.gobject_serialize(connection);
-						obj.set_member(key, node);
+						obj.set_member(connection.url, node);
 					}
 					var result = new Json.Node(Json.NodeType.OBJECT);
 					result.set_object(obj);
@@ -388,8 +386,8 @@ namespace OLLMchat.Settings
 						}
 					});
 					
-					// Return the connections map as the value
-					value = Value(typeof(Gee.Map));
+					// Return the connections list as the value
+					value = Value(typeof(ConnectionList));
 					value.set_object(this.connections);
 					return true;
 					
@@ -592,27 +590,11 @@ namespace OLLMchat.Settings
 		}
 
 		/**
-		 * Gets the default connection from the connections map.
-		 *
-		 * @return The default connection, or null if no default connection is found
-		 */
-		public Connection? default_connection()
-		{
-			foreach (var entry in this.connections.entries) {
-				if (entry.value.is_default) {
-					return entry.value;
-				}
-			}
-			return null;
-		}
-
-		/**
 		 * Checks version on all connections and updates is_working flag.
 		 */
 		public async void check_connections()
 		{
-			foreach (var entry in this.connections.entries) {
-				var connection = entry.value;
+			foreach (var connection in this.connections.items) {
 				// Test connection by calling models endpoint directly with short timeout
 				var original_timeout = connection.timeout;
 				connection.timeout = 5;  // 5 seconds - connection check should be quick
@@ -637,9 +619,9 @@ namespace OLLMchat.Settings
 		 */
 		public Connection? working_connection()
 		{
-			foreach (var entry in this.connections.entries) {
-				if (entry.value.is_working) {
-					return entry.value;
+			foreach (var connection in this.connections.items) {
+				if (connection.is_working) {
+					return connection;
 				}
 			}
 			return null;

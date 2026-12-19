@@ -205,7 +205,8 @@ namespace OLLMapp.SettingsDialog
 			
 			this.search_results = new OLLMchat.Settings.SearchResults(this.dialog.app.data_dir);
 #if ANDROID
-			Android.ConnectionTls.apply_to_session(this.search_results.session.soup);
+			var search_tls = new Android.ConnectionTls(this.search_results.session.soup);
+			search_tls.apply();
 #endif
 			this.closed.connect(() => {
 				this.search_results.cancel();
@@ -236,30 +237,21 @@ namespace OLLMapp.SettingsDialog
 			// Create new StringList (StringList doesn't have remove_all)
 			this.connection_list = new Gtk.StringList(null);
 			
-			int default_index = 0;
-			int index = 0;
-			foreach (var entry in this.dialog.app.config.connections.entries) {
-				this.connection_urls.add(entry.key);
-				var display_name = entry.key;
-				if (entry.value.name != ""
-				    && entry.value.name != entry.key
-				    && entry.value.name != entry.value.url) {
-					display_name = entry.value.name + " (" + entry.key + ")";
+			foreach (var connection in this.dialog.app.config.connections.items) {
+				this.connection_urls.add(connection.url);
+				var display_name = connection.url;
+				if (connection.name != ""
+				    && connection.name != connection.url) {
+					display_name = connection.name + " (" + connection.url + ")";
 				}
 				this.connection_list.append(display_name);
-				
-				// Track default connection index
-				if (entry.value.is_default) {
-					default_index = index;
-				}
-				index++;
 			}
 			
 			// Update dropdown model
 			this.connection_dropdown.model = this.connection_list;
 			
 			// Set default to 'default' connection
-			this.connection_dropdown.selected = default_index;
+			this.connection_dropdown.selected = this.dialog.app.config.connections.default_index;
 			this.loading_connections = false;
 		}
 
@@ -481,6 +473,26 @@ namespace OLLMapp.SettingsDialog
 				}
 				this.model_pulldown.placeholder_text = model.name;
 				this.update_size_dropdown();
+				if (model.tags.size == 0) {
+					var queue = this.search_results.session.refine_queue;
+					for (var i = 0; i < queue.size; i++) {
+						if (queue.get(i) != model.slug) {
+							continue;
+						}
+						queue.remove_at(i);
+						break;
+					}
+					queue.insert(0, model.slug);
+					if (!this.search_results.session.enriching) {
+						this.search_results.session.refine.begin();
+					}
+				}
+				model.notify["list_markup"].connect(() => {
+					if (this.selected_model.slug != model.slug) {
+						return;
+					}
+					this.update_size_dropdown();
+				});
 			});
 		}
 		

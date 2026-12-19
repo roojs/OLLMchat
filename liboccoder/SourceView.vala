@@ -1002,8 +1002,6 @@ namespace OLLMcoder
 					parts.get(i).accepted = file.staged_parts.get(i).accepted;
 				}
 				file.staged_parts = parts;
-				this.change_view.parts.clear();
-				this.change_view.empty = true;
 				var proposal = this.change_view.proposal(file, parts);
 				this.change_view.apply(proposal);
 				this.review_bar.update_diff(parts, this.review_bar.file_index);
@@ -1065,9 +1063,11 @@ namespace OLLMcoder
 					this.clear_diff();
 				}
 				var repaint = this.change_view.parts.size > 0;
-				this.change_view.parts.clear();
-				this.change_view.empty = true;
-				if (repaint && !this.deleted_banner.visible) {
+				if (!file.pending_update) {
+					this.change_view.parts.clear();
+					this.change_view.empty = true;
+				}
+				if (repaint && !this.deleted_banner.visible && !file.pending_update) {
 					try {
 						yield file.read();
 					} catch (GLib.Error e) {

@@ -1,0 +1,53 @@
+# Compile-only smoke on Apple Silicon. Prefer a later report for .dmg / Release attach.
+# Iterate with: gh workflow run macos-build.yml --ref <branch>
+# Release calls this with continue-on-error, so a failure does not skip Publish.
+name: X - Native macOS Homebrew compile
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Native macOS Homebrew compile
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Homebrew dependencies
+        run: |
+          brew install \
+            vala \
+            meson \
+            ninja \
+            pkg-config \
+            gtk4 \
+            libadwaita \
+            gtksourceview5 \
+            libgee \
+            libsoup \
+            gnutls \
+            faiss \
+            libomp \
+            tree-sitter \
+            libgit2-glib \
+            json-glib \
+            gobject-introspection \
+            sqlite \
+            libxml2 \
+            libffi \
+            glib \
+            gettext
+
+      - name: Build OLLMchat
+        run: |
+          eval "$(brew shellenv)"
+          export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig:$(brew --prefix)/share/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export LDFLAGS="-L$(brew --prefix libomp)/lib ${LDFLAGS:-}"
+          export CPPFLAGS="-I$(brew --prefix libomp)/include ${CPPFLAGS:-}"
+          meson setup build -Dtests=false -Ddocs=false -Dexamples=false -Dlocal_gguf=disabled
+          ninja -C build ollmapp/ollmchat ollmapp/ollmchat-cli ollmfilesd/ollmfilesd

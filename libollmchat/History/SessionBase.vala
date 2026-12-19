@@ -271,7 +271,7 @@ namespace OLLMchat.History
 			}
 			
 			// Model not found, create new ModelUsage with default connection
-			var default_connection = this.manager.config.default_connection();
+			var default_connection = this.manager.config.connections.default;
 			var usage = new Settings.ModelUsage() {
 				connection = default_connection != null ? default_connection.url : "",
 				model = this.model_usage_model

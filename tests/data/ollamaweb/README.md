@@ -10,6 +10,7 @@ Offline HTML snapshots for parser tests. **No network** in CI.
 | `search-newest.html` | `https://ollama.com/search?o=newest` (fixture only) |
 | `search-double-merge.expected.json` | Merged output of popular + newest (`oc-test-ollamaweb --merge`) |
 | `search-q-gemini.html` | `https://ollama.com/search?q=gemini` |
+| `search-q-xenia.html` | `https://ollama.com/search?q=xenia` (namespaced `user/model` rows) |
 | `search-c-embedding.html` | `https://ollama.com/search?c=embedding` |
 | `tags-library-gemma3.html` | Library tags page |
 | `tags-derivative-sample.html` | Namespaced derivative tags page |

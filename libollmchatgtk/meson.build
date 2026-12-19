@@ -28,6 +28,7 @@ ollmchatgtk_src = files([
   'ChatInput.vala',
   'MessageQueueView.vala',
   'ScrolledView.vala',
+  'ModelPopover.vala',
   'ChatBar.vala',
   'ChatPermission.vala',
   # TODO: Clipboard feature needs proper design - see TODO.md

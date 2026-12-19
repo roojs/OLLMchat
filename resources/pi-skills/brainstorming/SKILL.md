@@ -42,7 +42,7 @@ Display a progress gauge before each major phase:
 
 Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and get user approval.
 
-**Tools:** Agent Pi `read` / `write` / `edit` / `bash` / `codebase_search` as needed. Ask clarifying questions in chat (one at a time).
+**Tools:** Agent Pi `read` / `bash` / `codebase_search` as needed. File creates and edits use `<<write>>` blocks. Ask clarifying questions in chat (one at a time).
 
 <HARD-GATE>
 Present a design and get user approval before writing code, scaffolding, or other implementation work. This applies even when the project looks simple.
@@ -111,7 +111,7 @@ digraph brainstorming {
 ## After the Design
 
 **Documentation:**
-- Write the validated design to `docs/plans/YYYY-MM-DD-<topic>-design.md` with `write` / `edit`
+- Write the validated design to `docs/plans/YYYY-MM-DD-<topic>-design.md` with a `<<write>>` block
 - Commit only if the user wants a git commit
 
 **Implementation:**

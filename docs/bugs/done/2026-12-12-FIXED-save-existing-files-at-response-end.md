@@ -728,7 +728,7 @@ The send after a successful `rpc_write` is the `pending_update` loop inside `flu
 ### LLM
 
 - ℹ️ Split out of [stage existing-file edits](done/2026-12-06-FIXED-write-save-at-response-boundary.md) so that applied report is not also the open proposal.
-- ℹ️ Spec 2: [`docs/specifications/file-02-agent-editing-flow.md`](../specifications/file-02-agent-editing-flow.md). Umbrella: [agent editing spec 2](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md). This report was the **2.3** save; remaining **2.4** gaps are [live write readback](../2026-12-19-ISSUE-live-write-invalidate-readback.md) and [stacked rounds](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
+- ℹ️ Spec 2: [`docs/specifications/file-02-agent-editing-flow.md`](../specifications/file-02-agent-editing-flow.md). Umbrella: [agent editing spec 2](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md). This report was the **2.3** save; [live write readback](2026-12-19-FIXED-live-write-invalidate-readback.md) is closed; remaining **2.4** is [stacked rounds](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
 - ℹ️ `rpc_write` replies `msg = "ok"` and does not return the new history id. `flush()` loads the new row from `review_files` after `refresh()`.
 - ✔️ Applied. `libocfiles`, `libollmchat`, `liboctools`, and `liboccoder` built.
 - ℹ️ `decide_file` declares `file` once at the start. The old second declaration was dropped so the method compiles. The null check below the RPC stays.

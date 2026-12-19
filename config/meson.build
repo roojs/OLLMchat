@@ -72,6 +72,9 @@ lapack_dep = dependency('lapack', required: false)
 openblas_lib = cc.find_library('openblas', dirs: openblas_dirs, required: false)
 lapack_openblas_lib = cc.find_library('lapack', dirs: openblas_dirs, required: false)
 ocvector_link_libs = ['-lgomp']
+if host_machine.system() == 'darwin'
+  ocvector_link_libs = ['-lomp']
+endif
 using_openblas_dirs = false
 if bundle_using_sysroot and openblas_lib.found()
   using_openblas_dirs = true
@@ -105,6 +108,11 @@ if using_openblas_dirs
     ocvector_link_dirs += ['-L' + d, '-Wl,-rpath-link,' + d]
   endforeach
 endif
+if host_machine.system() == 'darwin'
+  foreach omp_dir : ['/opt/homebrew/opt/libomp/lib', '/usr/local/opt/libomp/lib']
+    ocvector_link_dirs += ['-L' + omp_dir]
+  endforeach
+endif
 ocvector_link_dep = declare_dependency(link_args: ocvector_link_dirs + ocvector_link_libs)
 
 # --- libseccomp (libocbwrap, Linux only) ---
@@ -112,7 +120,7 @@ ocvector_link_dep = declare_dependency(link_args: ocvector_link_dirs + ocvector_
 # --pkg libseccomp, and there is no system vapi (we use vapi/seccomp.vapi).
 # pkg-config is still required for C flags: openSUSE installs seccomp.h under
 # /usr/include/libseccomp/, not /usr/include/.
-if host_machine.system() != 'windows'
+if host_machine.system() == 'linux'
   if bundle_using_sysroot and bundle_lib_dirs.length() > 0
     libseccomp_dep = declare_dependency(
       dependencies: [cc.find_library('seccomp', dirs: bundle_lib_dirs, required: true)],

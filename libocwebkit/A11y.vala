@@ -228,7 +228,7 @@ public class OLLMwebkit.A11y : GLib.Object
 			yield;
 		}
 #else
-		Atspi.init();
+		init();
 		A11y.process_atspi_ready = true;
 #endif
 	}
@@ -397,7 +397,7 @@ public class OLLMwebkit.A11y : GLib.Object
 			+ "\n## References\n" + parse.refs;
 #else
 		if (!A11y.process_atspi_ready) {
-			Atspi.init();
+			init();
 			A11y.process_atspi_ready = true;
 		}
 

@@ -602,7 +602,7 @@ oc_vector_search = executable('oc-vector-search',
 # does not pass --pkg libseccomp to valac. Vala: user-notify supervisor + bwrap;
 # link vapi/seccomp-fd-pass.c for SCM_RIGHTS (see Seccomp.pass_unix_fd).
 seccomp_vapi = valac.find_library('seccomp', dirs: meson.current_source_dir() / '../vapi', required: false)
-if host_machine.system() != 'windows' and seccomp_vapi.found()
+if host_machine.system() == 'linux' and seccomp_vapi.found()
   executable('oc-test-seccomp-spike',
     dependencies: [
       dependency('gio-2.0'),

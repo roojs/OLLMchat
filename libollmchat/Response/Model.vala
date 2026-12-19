@@ -99,6 +99,13 @@ namespace OLLMchat.Response
 		public Gee.ArrayList<string> capabilities { get;  set; default = new Gee.ArrayList<string>(); }
 
 		/**
+		 * Chat parameters this model accepts, from the list API.
+		 *
+		 * OpenRouter fills this on ''/v1/models''. Empty when the list omitted the array.
+		 */
+		public Gee.ArrayList<string> supported_parameters { get; set; default = new Gee.ArrayList<string>(); }
+
+		/**
 		 * Model size in VRAM (runtime, from ps() API).
 		 *
 		 * Available from the ps() API when a model is currently loaded/running.
@@ -341,16 +348,16 @@ namespace OLLMchat.Response
 					// These are computed properties or internal references, skip serialization
 					return null;
 				case "capabilities":
-					// Serialize capabilities as JSON array
-					var capabilities = value.get_object() as Gee.ArrayList<string>;
-					if (capabilities == null) {
+				case "supported-parameters":
+					var names = value.get_object() as Gee.ArrayList<string>;
+					if (names == null) {
 						return null;
 					}
 					var array_node = new Json.Node(Json.NodeType.ARRAY);
 					array_node.init_array(new Json.Array());
 					var json_array = array_node.get_array();
-					foreach (var cap in capabilities) {
-						json_array.add_string_element(cap);
+					foreach (var name in names) {
+						json_array.add_string_element(name);
 					}
 					return array_node;
 				default:
@@ -372,15 +379,15 @@ namespace OLLMchat.Response
 					value = Value(pspec.value_type);
 					return true;
 				case "capabilities":
-					// Handle capabilities as string array
-					var capabilities = new Gee.ArrayList<string>();
+				case "supported-parameters":
+					var names = new Gee.ArrayList<string>();
 					var array = property_node.get_array();
 					for (int i = 0; i < array.get_length(); i++) {
 						var element = array.get_element(i);
-						capabilities.add(element.get_string());
+						names.add(element.get_string());
 					}
 					value = Value(typeof(Gee.ArrayList));
-					value.set_object(capabilities);
+					value.set_object(names);
 					return true;
 				default:
 					// Let default handler process other properties
@@ -420,6 +427,13 @@ namespace OLLMchat.Response
 				this.capabilities.clear();
 				foreach (var cap in source.capabilities) {
 					this.capabilities.add(cap);
+				}
+			}
+
+			if (source.supported_parameters.size > 0) {
+				this.supported_parameters.clear();
+				foreach (var param in source.supported_parameters) {
+					this.supported_parameters.add(param);
 				}
 			}
 			

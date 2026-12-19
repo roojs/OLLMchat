@@ -203,8 +203,9 @@ valadoc_docs = custom_target('valadoc',
     '../libollmchat/Settings/Window.vala',  # Before Config2 (Config2.windows uses Window)
     '../libollmchat/Settings/Filesd.vala',  # Before Config2 (Config2.filesd)
     '../libollmchat/Settings/FilesdClient.vala',  # Before Config2 (Config2.filesd_client)
-    '../libollmchat/Settings/Config2.vala',
     '../libollmchat/Settings/Connection.vala',
+    '../libollmchat/Settings/ConnectionList.vala',  # Before Config2 (Config2.connections)
+    '../libollmchat/Settings/Config2.vala',
     '../libollmchat/Settings/ConnectionModels.vala',
     '../libollmchat/Settings/SearchFault.vala',
     '../libollmchat/Settings/ModelUsage.vala',
@@ -419,6 +420,7 @@ valadoc_docs = custom_target('valadoc',
     '../libollmchatgtk/ChatInput.vala',
     '../libollmchatgtk/MessageQueueView.vala',
     '../libollmchatgtk/ScrolledView.vala',
+    '../libollmchatgtk/ModelPopover.vala',
     '../libollmchatgtk/ChatBar.vala',
     '../libollmchatgtk/Sudo.vala',
     '../libollmchatgtk/ChatPermission.vala',

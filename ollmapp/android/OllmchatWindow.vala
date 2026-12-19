@@ -356,7 +356,8 @@ namespace OLLMapp
 		private async void load_config_and_initialize()
 		{
 			this.app.config = (this.app as Android.Application).load_config();
-			Android.ConnectionConfigTls.apply_to_config(this.app.config);
+			var connection_tls = new Android.ConnectionConfigTls.for_config(this.app.config);
+			connection_tls.apply();
 			Android.ToolsRegistration.setup_config_defaults(this.app.config);
 
 			if (this.app.config.connections.size == 0) {

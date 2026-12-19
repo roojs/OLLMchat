@@ -7,6 +7,12 @@
 
 
 
+
+
+
+
+
+
 <!doctype html>
 <html class="h-full overflow-y-scroll">
   <head>
@@ -22,6 +28,7 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="628" />
+    <meta property="og:image:alt" content="Ollama's black-and-white logo" />
     <meta property="og:type" content="website" />
 
     <meta name="robots" content="index, follow" />
@@ -34,6 +41,7 @@
     <meta property="twitter:image:src" content="https://ollama.com/public/og-twitter.png" />
     <meta property="twitter:image:width" content="1200" />
     <meta property="twitter:image:height" content="628" />
+    <meta property="twitter:image:alt" content="Ollama's black-and-white logo" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 
@@ -48,14 +56,29 @@
     
     
 
-    <link href="/public/tailwind.css?v=267d5e50943500ae2b5dff017d271b1a" rel="stylesheet" />
-    <link href="/public/vendor/prism/prism.css?v=267d5e50943500ae2b5dff017d271b1a" rel="stylesheet" />
+    <link href="/public/tailwind.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
+    <link href="/public/vendor/prism/prism.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "Ollama",
-        "url": "https://ollama.com"
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://ollama.com/#organization",
+            "name": "Ollama",
+            "legalName": "Ollama Inc.",
+            "url": "https://ollama.com",
+            "logo": "https://ollama.com/public/ollama.png",
+            "sameAs": ["https://github.com/ollama/ollama", "https://twitter.com/ollama"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://ollama.com/#website",
+            "name": "Ollama",
+            "url": "https://ollama.com",
+            "publisher": { "@id": "https://ollama.com/#organization" }
+          }
+        ]
       }
     </script>
 
@@ -132,6 +155,7 @@
   <body
     class="
       antialiased
+      bg-white
       min-h-screen
       w-full
       m-0
@@ -144,126 +168,88 @@
         return;
       }
       if ((event.metaKey && event.key === 'k') || event.key === '/') {
-        event.preventDefault();
-        const sp = htmx.find('#search') || htmx.find('#navbar-input');
-        sp.focus();
+        const sp = htmx.find('#search') || htmx.find('#form-input') || htmx.find('#filter');
+        if (sp) {
+          event.preventDefault();
+          sp.focus();
+        }
       }
     "
   >
     
-        
-<header class="sticky top-0 z-40 bg-white underline-offset-4 lg:static">
-  <nav class="flex w-full items-center justify-between px-6 py-[9px]">
-    <a href="/" class="z-50">
-      <img src="/public/ollama.png" class="w-8" alt="Ollama" />
-    </a>
-    
-    
-    <div class="hidden lg:flex xl:flex-1 items-center space-x-6 ml-6 mr-6 xl:mr-0 text-lg">
-      <a class="hover:underline focus:underline focus:outline-none focus:ring-0" href="/search">Models</a>
-      <a class="hover:underline focus:underline focus:outline-none focus:ring-0" href="/docs">Docs</a>
-      <a class="hover:underline focus:underline focus:outline-none focus:ring-0" href="/pricing">Pricing</a>
-    </div>
-
-    
-    <div class="flex-grow justify-center items-center hidden lg:flex">
-      <div class="relative w-full xl:max-w-[28rem]">
-        
-<div class="relative flex w-full appearance-none bg-black/5 border border-neutral-100 items-center rounded-full">
-<span id="searchIcon" class="pl-2 text-2xl text-neutral-500">
-  <svg class="mt-0.25 ml-1.5 h-5 w-5 fill-current" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-    <path d="m8.5 3c3.0375661 0 5.5 2.46243388 5.5 5.5 0 1.24832096-.4158777 2.3995085-1.1166416 3.3225711l4.1469717 4.1470988c.2928932.2928932.2928932.767767 0 1.0606602-.2662666.2662665-.6829303.2904726-.9765418.0726181l-.0841184-.0726181-4.1470988-4.1469717c-.9230626.7007639-2.07425014 1.1166416-3.3225711 1.1166416-3.03756612 0-5.5-2.4624339-5.5-5.5 0-3.03756612 2.46243388-5.5 5.5-5.5zm0 1.5c-2.209139 0-4 1.790861-4 4s1.790861 4 4 4 4-1.790861 4-4-1.790861-4-4-4z" />
-  </svg>
-</span>
-  <input
-    id="navbar-input"
-    name="q"
-    hx-on:input="
-      htmx.trigger('#form-input', 'update', {value: this.value});
-      document.getElementById('form-input').setAttribute('disabled', 'disabled');
-      this.removeAttribute('disabled');
-    "
-    hx-on:update="
-      this.value = event.detail.value;
-      this.setAttribute('disabled', 'disabled');
-      document.getElementById('form-input').removeAttribute('disabled');
-    "
-    type="text"
-    value=""
-    placeholder="Search models"
-    autofocus
-    autocomplete="off"
-    hx-swap="none"
-    class="resize-none rounded-full border-0 py-2.5 bg-transparent text-sm w-full placeholder:text-neutral-500 focus:outline-none focus:ring-0"
-  />
-</div>
-
+      
+<header class="group/header sticky top-0 z-40 flex h-header shrink-0 items-center gap-6 whitespace-nowrap bg-white px-5 text-lg leading-6 tracking-tight text-black sm:px-8 md:max-lg:gap-4 md:max-lg:text-sm lg:max-xl:has-[#search]:gap-4 lg:max-xl:has-[#search]:text-sm">
+  <a href="/" aria-label="Ollama home" class="flex-none"><img src="/public/ollama-nav.png" alt="Ollama" width="37" height="43" class="h-auto w-[37px]" /></a>
+  <nav aria-label="Main navigation" class="ml-3 hidden items-center gap-7 md:flex md:max-lg:gap-5 max-lg:group-has-[#search]/header:hidden">
+    <details name="nav-menu" class="group relative">
+      <summary class="inline-flex cursor-pointer list-none items-center gap-2 underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+        Meet Ollama
+        <svg class="size-3" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l5 5 5-5" /></svg>
+      </summary>
+      <div class="absolute -left-3 top-8 flex min-w-48 flex-col rounded-2xl border border-warm-ink/15 bg-white p-2 shadow-menu">
+        <a href="/use-cases/coding" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Coding</a>
+        <a href="/use-cases/security" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Security</a>
       </div>
-    </div>
-
+    </details>
     
-    <div class="hidden lg:flex xl:flex-1 items-center space-x-2 justify-end ml-6 xl:ml-0">
-      
-        <a class="flex cursor-pointer items-center rounded-full bg-black/5 hover:bg-black/10 text-lg px-4 py-1.5 text-black whitespace-nowrap" href="/signin">Sign in</a>
-        <a class="flex cursor-pointer items-center rounded-full bg-neutral-800 text-lg px-4 py-1.5 text-white hover:bg-black whitespace-nowrap focus:bg-black" href="/download">Download</a>
-      
-    </div>
-    
-    
-    <div class="lg:hidden flex items-center">
-      <input type="checkbox" id="menu" class="peer hidden" />
-      <label for="menu" class="z-50 cursor-pointer peer-checked:hidden block">
-        <svg
-          class="h-8 w-8"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="1.5"
-          stroke="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
-          />
-        </svg>
-      </label>
-      <label for="menu" class="z-50 cursor-pointer hidden peer-checked:block fixed top-4 right-6">
-        <svg
-          class="h-8 w-8"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="1.5"
-          stroke="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </svg>
-      </label>
-      
-      <div class="fixed inset-0 bg-white z-40 hidden peer-checked:block overflow-y-auto">
-        <div class="flex flex-col space-y-5 pt-[5.5rem] text-3xl">
-          
+  <a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
+  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
+  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
 
-          
-          <a class="px-6" href="/search">Models</a>
-          <a class="px-6" href="/download">Download</a>
-          <a class="px-6" href="/docs">Docs</a>
-          <a class="px-6" href="/pricing">Pricing</a>
-
-          
-          <a href="/signin" class="block px-6">Sign in</a>
-          
-
-          
-        </div>
-      </div>
-    </div>
   </nav>
+  <div class="flex min-w-0 flex-1 justify-center whitespace-normal"></div>
+  <a href="https://github.com/ollama/ollama" class="hidden items-center gap-1.5 text-[17px] lg:inline-flex max-xl:group-has-[#search]/header:hidden">
+    <svg class="size-[18px]" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg>
+    <span class="sr-only">Ollama on GitHub</span>
+    <span class="tabular-nums">190.7K</span> <span class="sr-only">stars</span>
+  </a>
+  
+    <a href="/signin" class="hidden underline-offset-4 hover:underline md:inline max-lg:group-has-[#search]/header:hidden">Sign in</a>
+    <div class="hidden items-center gap-2.5 tracking-normal md:flex max-lg:group-has-[#search]/header:hidden">
+      <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise" class="inline-flex h-10 items-center rounded-full px-4 text-[15px] md:max-lg:text-sm text-neutral-900 ring-1 ring-inset ring-black/15 hover:ring-black/30">Talk to us</a>
+      <a href="/download" aria-label="Download Ollama" class="inline-flex h-10 items-center rounded-full bg-neutral-900 px-4 text-[15px] md:max-lg:text-sm text-white hover:bg-black hover:text-white">Download</a>
+    </div>
+  
+  <div class="flex items-center md:hidden max-lg:group-has-[#search]/header:flex">
+    <input
+      type="checkbox"
+      id="menu"
+      aria-label="Toggle menu"
+      class="peer sr-only"
+      onchange="if (!this.checked) document.getElementById('mobile-meet-ollama').open = false"
+    />
+    <label for="menu" aria-label="Open menu" class="block cursor-pointer peer-checked:hidden peer-focus-visible:outline-2">
+      <svg class="size-7" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+    </label>
+    <label for="menu" aria-label="Close menu" class="fixed right-5 top-5 z-50 hidden cursor-pointer peer-checked:block peer-focus-visible:outline-2 sm:right-8">
+      <svg class="size-7" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+    </label>
+    <div class="fixed inset-0 z-40 hidden overflow-y-auto bg-white peer-checked:block">
+      <nav aria-label="Mobile navigation" class="flex flex-col gap-5 whitespace-normal px-5 pb-8 pt-[5.5rem] text-3xl underline-offset-4 sm:px-8 [&_:is(a,input)]:hover:underline [&_:is(a,input)]:focus-visible:underline [&_:is(a,input)]:active:underline">
+        
+        <details id="mobile-meet-ollama" class="group">
+          <summary class="flex cursor-pointer list-none items-center justify-between hover:underline focus-visible:underline [&::-webkit-details-marker]:hidden">
+            Meet Ollama
+            <svg class="size-6 transition-transform group-open:rotate-180" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l5 5 5-5" /></svg>
+          </summary>
+          <div class="mt-4 flex flex-col gap-4 pl-4 text-2xl text-warm-sub">
+            <a href="/use-cases/coding">Ollama for Coding</a>
+            <a href="/use-cases/security">Ollama for Security</a>
+          </div>
+        </details>
+        
+  <a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
+  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
+  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
+
+        
+          <a href="/signin">Sign in</a>
+          <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise">Talk to us</a>
+          <a href="/download" aria-label="Download Ollama">Download</a>
+        
+      </nav>
+    </div>
+  </div>
 </header>
 
     
@@ -272,109 +258,243 @@
 <script>
   document.addEventListener('DOMContentLoaded', function() {
     const formSearch = htmx.find('#form-input');
-    const navSearch = htmx.find('#navbar-input');
-    const mobileSortSelect = htmx.find('#mobile-sort-select');
-    const desktopSortSelect = htmx.find('#desktop-sort-select');
+    formSearch.setSelectionRange(formSearch.value.length, formSearch.value.length);
+    formSearch.focus();
 
-    if (!formSearch || !navSearch) return;
+    if (window.matchMedia('(pointer: coarse)').matches) return;
 
-    [formSearch, navSearch].forEach(input => {
-      if (input.value) {
-        input.setSelectionRange(input.value.length, input.value.length);
+    const sortControl = document.getElementById('search-sort-control');
+    const sortSelect = document.getElementById('search-sort');
+    const sortButton = document.getElementById('search-sort-button');
+    const sortMenu = document.getElementById('search-sort-menu');
+    const sortItems = [...sortMenu.querySelectorAll('[role=menuitemradio]')];
+
+    function syncSort() {
+      const label = sortSelect.selectedOptions[0].textContent;
+      document.getElementById('search-sort-label').textContent = label;
+      sortButton.setAttribute('aria-label', 'Sort: ' + label);
+      sortItems.forEach(item => item.setAttribute('aria-checked', item.dataset.value === sortSelect.value));
+    }
+
+    function focusSortItem(index) {
+      sortItems.forEach((item, i) => item.tabIndex = i === index ? 0 : -1);
+      sortItems[index].focus();
+    }
+
+    function openSort(index = 0) {
+      sortMenu.hidden = false;
+      sortButton.setAttribute('aria-expanded', 'true');
+      focusSortItem(index);
+    }
+
+    function closeSort(restoreFocus = false) {
+      sortMenu.hidden = true;
+      sortButton.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) sortButton.focus();
+    }
+
+    sortButton.addEventListener('click', () => sortMenu.hidden ? openSort() : closeSort());
+    sortButton.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openSort(event.key === 'ArrowUp' ? sortItems.length - 1 : 0);
       }
     });
-
-    function updateInputStates() {
-      const isDesktop = window.innerWidth >= 1024;
-      formSearch.disabled = isDesktop;
-      navSearch.disabled = !isDesktop;
-
-      if(isDesktop) {
-        navSearch.focus();
-      } else {
-        formSearch.focus();
+    sortMenu.addEventListener('click', event => {
+      const item = event.target.closest('[role=menuitemradio]');
+      if (!item) return;
+      if (sortSelect.value !== item.dataset.value) {
+        sortSelect.value = item.dataset.value;
+        sortSelect.dispatchEvent(new Event('change', { bubbles: true }));
       }
-    }
-
-    updateInputStates();
-
-    window.addEventListener('resize', updateInputStates);
-
-    
-    if (mobileSortSelect && desktopSortSelect) {
-      mobileSortSelect.value = desktopSortSelect.value;
-    }
+      closeSort(true);
+    });
+    sortMenu.addEventListener('keydown', event => {
+      const index = sortItems.indexOf(document.activeElement);
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        if (event.key === 'Escape') event.preventDefault();
+        closeSort(true);
+      } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? sortItems.length - 1 :
+          (index + (event.key === 'ArrowDown' ? 1 : -1) + sortItems.length) % sortItems.length;
+        focusSortItem(next);
+      } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const next = sortItems.map((_, i) => (index + i + 1) % sortItems.length)
+          .find(i => sortItems[i].textContent.trim().toLowerCase().startsWith(event.key.toLowerCase()));
+        if (next !== undefined) {
+          event.preventDefault();
+          focusSortItem(next);
+        }
+      }
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!sortControl.contains(event.target)) closeSort();
+    });
+    sortControl.addEventListener('focusout', event => {
+      if (!sortControl.contains(event.relatedTarget)) closeSort();
+    });
+    sortSelect.addEventListener('change', syncSort);
+    syncSort();
+    document.getElementById('search-sort-native').hidden = true;
+    sortButton.hidden = false;
   });
 </script>
 
-<main class="mx-auto flex w-full max-w-2xl flex-col px-6 py-5 md:py-12 lg:px-8">
+<main class="w-full px-5 pb-16 text-ink sm:px-6">
   <form
+    class="mx-auto max-w-[44rem] xl:grid xl:max-w-none xl:grid-cols-[minmax(0,1fr)_minmax(0,44rem)_minmax(23.25rem,1fr)] xl:grid-rows-[auto_1fr]"
     hx-get="/search"
     hx-target="#searchresults"
     hx-trigger="submit, keyup changed delay:100ms from:[name=q], search"
-    hx-include="[name=q], [name=c], [name=o]"
+    hx-include="[name=q], [name=c], [name=o], [name=s]"
     hx-replace-url="true"
+    hx-on:change="
+      const size = this.querySelector('[name=s]');
+      if (this.querySelector('[value=cloud]:checked')) size.value = '';
+      document.getElementById('filters-count').textContent = [...this.querySelectorAll('input[name=c]:checked')].filter(i => i.value).length + (size.value ? 1 : 0) || '';
+    "
   >
-  <input type="hidden" id="sort-value" name="o" value="newest">
+    <input type="checkbox" id="filters-toggle" class="peer sr-only">
 
-  <div class="flex lg:hidden justify-between space-x-2 items-center">
-    <div class="relative flex w-full appearance-none bg-black/5 border border-neutral-100 items-center rounded-full">
-      <span class="pl-4 text-neutral-400">
-        <svg class="w-[22px] h-[22px] fill-current" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-          <path d="m8.5 3c3.0375661 0 5.5 2.46243388 5.5 5.5 0 1.24832096-.4158777 2.3995085-1.1166416 3.3225711l4.1469717 4.1470988c.2928932.2928932.2928932.767767 0 1.0606602-.2662666.2662665-.6829303.2904726-.9765418.0726181l-.0841184-.0726181-4.1470988-4.1469717c-.9230626.7007639-2.07425014 1.1166416-3.3225711 1.1166416-3.03756612 0-5.5-2.4624339-5.5-5.5 0-3.03756612 2.46243388-5.5 5.5-5.5zm0 1.5c-2.209139 0-4 1.790861-4 4s1.790861 4 4 4 4-1.790861 4-4-1.790861-4-4-4z"/>
-        </svg>
-      </span>
-      <input
-        id="form-input"
-        name="q"
-        type="search"
-        value=""
-        class="resize-none rounded-full border-0 py-2.5 bg-transparent text-base sm:text-sm w-full placeholder:text-neutral-400 focus:outline-none focus:ring-0"
-        placeholder="Search models"
-        autofocus
-        autocomplete="off"
-        hx-on:input="
-          htmx.trigger('#navbar-input', 'update', {value: this.value});
-          document.getElementById('navbar-input').setAttribute('disabled', 'disabled');
-          this.removeAttribute('disabled');
-        "
-        hx-on:update="
-          this.value = event.detail.value;
-          this.setAttribute('disabled', 'disabled');
-          document.getElementById('navbar-input').removeAttribute('disabled');
-        "
-      />
-    </div>
-    <div class="sm:hidden block relative">
-      <select
-        id="mobile-sort-select"
-        class="absolute inset-0 w-6 px-3 py-1.5 opacity-0
-          appearance-none cursor-pointer rounded-lg
-          border border-neutral-200 bg-white text-neutral-900
-          hover:bg-neutral-50 focus:ring focus:outline-none
-          focus:ring-blue-300 focus:ring-opacity-75 focus:border-blue-400
-          sm:static sm:opacity-100 sm:min-w-[120px] sm:text-sm"
-        hx-on:change="
-          document.getElementById('sort-value').value = this.value;
-          document.getElementById('desktop-sort-select').value = this.value;
-          htmx.trigger(this.form, 'submit');
-        "
-      >
+    <div class="flex h-[5.75rem] items-center gap-1.5 xl:col-start-2 xl:row-start-1">
+      <h1 class="sr-only">Models</h1>
+      <div class="flex h-[3.25rem] min-w-0 flex-1 items-center rounded-full bg-fill pr-1.5 text-muted">
+        <label for="form-input" class="flex h-full min-w-0 flex-1 cursor-text items-center gap-3 pl-[1.125rem]">
+          <svg class="flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.5-4.5"/></svg>
+          <input
+            id="form-input"
+            name="q"
+            type="search"
+            value=""
+            class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-ink placeholder:text-muted focus:outline-hidden focus:ring-0"
+            placeholder="Search models"
+            aria-label="Search models"
+            autofocus
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
         
-          <option value="popular" >Popular</option>
-        
-          <option value="newest" selected>Newest</option>
-        
-      </select>
-      <div class="w-6 px-3.5 py-1.5 rounded-lg border border-neutral-200 bg-white flex items-center justify-center">
-        <span class="text-neutral-900 text-xs font-medium">⇅</span>
+
+<div id="search-sort-control" class="relative flex-none">
+<label id="search-sort-native" class="relative flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-secondary hover:bg-hover hover:text-ink has-[:focus-visible]:bg-hover max-sm:px-2.5">
+  <svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4v16M4 16.5 7.5 20l3.5-3.5M16.5 20V4M13 7.5 16.5 4 20 7.5"/></svg>
+  <select id="search-sort" hx-get="/search" name="o" aria-label="Sort" class="cursor-pointer appearance-none border-0 bg-transparent bg-none p-0 text-body font-medium text-current [field-sizing:content] focus:outline-hidden focus:ring-0 max-sm:absolute max-sm:inset-0 max-sm:opacity-0">
+    <option value="popular" >Popular</option>
+    <option value="newest" selected>Newest</option>
+    <option value="name" >Name</option>
+    <option value="price" >Price</option>
+    <option value="context" >Context</option>
+  </select>
+</label>
+<button hidden id="search-sort-button" type="button" tabindex="0" aria-label="Sort: Newest" aria-haspopup="menu" aria-expanded="false" aria-controls="search-sort-menu" class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-secondary hover:bg-hover hover:text-ink aria-expanded:bg-hover max-sm:px-2.5">
+  <svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4v16M4 16.5 7.5 20l3.5-3.5M16.5 20V4M13 7.5 16.5 4 20 7.5"/></svg>
+  <span id="search-sort-label" class="hidden sm:inline">Newest</span>
+</button>
+<div hidden id="search-sort-menu" role="menu" aria-label="Sort models" class="absolute right-0 top-full z-50 mt-1 w-44 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="popular" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Popular</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="true" data-value="newest" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Newest</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="name" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Name</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="price" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Price</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="context" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Context</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+</div>
+</div>
+
       </div>
+      <label for="filters-toggle" aria-label="Filters" class="relative grid size-11 flex-none cursor-pointer select-none place-items-center rounded-full hover:bg-hover xl:hidden">
+        <svg class="flex-none" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span id="filters-count" class="absolute right-0 top-0 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-ink px-1 text-[0.6875rem] font-semibold tabular-nums text-white empty:hidden"></span>
+      </label>
     </div>
-  </div>
+
+    <div class="group mb-6 hidden peer-checked:block xl:sticky xl:top-header xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mb-0 xl:ml-[2.75rem] xl:block xl:max-h-[calc(100vh-var(--spacing-header))] xl:w-[20.5rem] xl:self-start xl:overflow-y-auto xl:px-1 xl:pb-8 xl:pt-[1.625rem] xl:[scrollbar-width:none]">
+      
+
+
+<h2 class="sr-only">Filters</h2>
+<div class="flex flex-col gap-8">
+  <fieldset>
+    <legend class="sr-only">Where</legend>
+    <div class="group/where relative isolate grid h-10 grid-cols-3">
+      <span aria-hidden="true" class="absolute inset-y-0 left-0 -z-10 w-1/3 rounded-full border border-black/25 bg-white transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] group-has-[[value=local]:checked]/where:translate-x-full group-has-[[value=cloud]:checked]/where:translate-x-[200%]"></span>
+      
+      <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="radio" name="c" value="" checked class="sr-only">Any</label>
+      
+      <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="radio" name="c" value="local"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/></svg>Local</label>
+      
+      <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="radio" name="c" value="cloud"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 19h9.5a4.5 4.5 0 0 0 .4-9 6 6 0 0 0-11.6 1.6A3.8 3.8 0 0 0 7.5 19z"/></svg>Cloud</label>
+      
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend class="mb-3 text-body font-medium">Capabilities</legend>
+    <div class="grid grid-cols-2 gap-2">
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="tools"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.6 3.8a5 5 0 0 0-5.5 6.6l-5.3 5.3a2 2 0 0 0 0 2.8l1.7 1.7a2 2 0 0 0 2.8 0l5.3-5.3a5 5 0 0 0 6.6-5.5l-3 3-2.9-.7-.7-2.9z"/></svg>Tools
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="thinking"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z"/></svg>Thinking
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="vision"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>Vision
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="embedding"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></svg>Embedding
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="decision"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5V14L6.5 8.5M12 14l5.5-5.5"/><path d="M6.5 13V8.5H11M17.5 13V8.5H13"/></svg>Decision
+      </label>
+      
+    </div>
+  </fieldset>
+  <fieldset class="group-has-[[value=cloud]:checked]:hidden">
+    <legend class="mb-3 text-body font-medium">Download size</legend>
+    <select id="search-size" hx-get="/search" name="s" aria-label="Download size" class="h-10 w-full cursor-pointer rounded-full border-[0.5px] border-outline bg-white bg-[position:right_1rem_center] pl-4 pr-10 text-body font-medium focus:border-black/30 focus:ring-0">
+      <option value="" selected>Any size</option>
+      <option value="8" >Up to 8 GB</option>
+      <option value="16" >Up to 16 GB</option>
+      <option value="32" >Up to 32 GB</option>
+      <option value="64" >Up to 64 GB</option>
+      <option value="over64" >Over 64 GB</option>
+    </select>
+  </fieldset>
+</div>
+
+      <button type="button" id="filters-done" class="mt-8 h-10 w-full rounded-full bg-ink text-body font-medium text-white xl:hidden" hx-on:click="document.getElementById('filters-toggle').checked = false; document.getElementById('searchresults').scrollIntoView()">Show 20+ models</button>
+    </div>
+
     <div
       id="searchresults"
-      class="w-full space-y-2 empty:hidden"
+      class="min-w-0 scroll-mt-24 xl:col-start-2 xl:row-start-2"
       hx-on::after-swap="
+        const count = this.querySelector('[data-result-count]');
+        const total = Number(count.dataset.resultCount);
+        document.getElementById('filters-done').textContent = 'Show ' + total.toLocaleString('en-US') + (count.dataset.hasMore === 'true' ? '+' : '') + (total === 1 ? ' model' : ' models');
+
         const title = this.querySelector('[data-seo=title]');
         const description = this.querySelector('[data-seo=description]');
 
@@ -395,1378 +515,432 @@
       
 <div hidden data-seo="title">Ollama</div>
 <div hidden data-seo="description">Search for models on Ollama.</div>
-
-<div class="flex justify-between mt-2">
-  
-  <fieldset class="flex flex-wrap">
-      <div class="relative inline-block mr-1.5 mb-1.5">
-        <input
-          hx-get="/search"
-          type="checkbox"
-          name="c"
-          value="cloud"
-          
-          id="cap-cloud"
-          class="peer sr-only"
-        >
-        </input>
-        <label
-          for="cap-cloud"
-          class="
-            px-3 py-1 text-sm font-medium rounded-3xl cursor-pointer text-center border border-neutral-200 text-neutral-800
-            inline-flex items-center justify-center
-            peer-checked:bg-neutral-100
-            focus:outline-none focus:ring-0 focus:ring-transparent
-            min-md:hover:bg-neutral-100
-            select-none
-          "
-        >Cloud</label>
-      </div>
-    
-      <div class="relative inline-block mr-1.5 mb-1.5">
-        <input
-          hx-get="/search"
-          type="checkbox"
-          name="c"
-          value="embedding"
-          
-          id="cap-embedding"
-          class="peer sr-only"
-        >
-        </input>
-        <label
-          for="cap-embedding"
-          class="
-            px-3 py-1 text-sm font-medium rounded-3xl cursor-pointer text-center border border-neutral-200 text-neutral-800
-            inline-flex items-center justify-center
-            peer-checked:bg-neutral-100
-            focus:outline-none focus:ring-0 focus:ring-transparent
-            min-md:hover:bg-neutral-100
-            select-none
-          "
-        >Embedding</label>
-      </div>
-    
-      <div class="relative inline-block mr-1.5 mb-1.5">
-        <input
-          hx-get="/search"
-          type="checkbox"
-          name="c"
-          value="vision"
-          
-          id="cap-vision"
-          class="peer sr-only"
-        >
-        </input>
-        <label
-          for="cap-vision"
-          class="
-            px-3 py-1 text-sm font-medium rounded-3xl cursor-pointer text-center border border-neutral-200 text-neutral-800
-            inline-flex items-center justify-center
-            peer-checked:bg-neutral-100
-            focus:outline-none focus:ring-0 focus:ring-transparent
-            min-md:hover:bg-neutral-100
-            select-none
-          "
-        >Vision</label>
-      </div>
-    
-      <div class="relative inline-block mr-1.5 mb-1.5">
-        <input
-          hx-get="/search"
-          type="checkbox"
-          name="c"
-          value="tools"
-          
-          id="cap-tools"
-          class="peer sr-only"
-        >
-        </input>
-        <label
-          for="cap-tools"
-          class="
-            px-3 py-1 text-sm font-medium rounded-3xl cursor-pointer text-center border border-neutral-200 text-neutral-800
-            inline-flex items-center justify-center
-            peer-checked:bg-neutral-100
-            focus:outline-none focus:ring-0 focus:ring-transparent
-            min-md:hover:bg-neutral-100
-            select-none
-          "
-        >Tools</label>
-      </div>
-    
-      <div class="relative inline-block mr-1.5 mb-1.5">
-        <input
-          hx-get="/search"
-          type="checkbox"
-          name="c"
-          value="thinking"
-          
-          id="cap-thinking"
-          class="peer sr-only"
-        >
-        </input>
-        <label
-          for="cap-thinking"
-          class="
-            px-3 py-1 text-sm font-medium rounded-3xl cursor-pointer text-center border border-neutral-200 text-neutral-800
-            inline-flex items-center justify-center
-            peer-checked:bg-neutral-100
-            focus:outline-none focus:ring-0 focus:ring-transparent
-            min-md:hover:bg-neutral-100
-            select-none
-          "
-        >Thinking</label>
-      </div>
-    
-  </fieldset>
-  <div class="hidden sm:block relative">
-    <select
-      id="desktop-sort-select"
-      class="absolute inset-0 w-6 px-3 py-1 opacity-0
-        appearance-none cursor-pointer rounded-lg
-        border border-neutral-200 bg-white text-neutral-900
-        hover:bg-neutral-50 focus:ring focus:outline-none
-        focus:ring-blue-300 focus:ring-opacity-75 focus:border-blue-400
-        sm:static sm:opacity-100 sm:min-w-[120px] sm:text-sm"
-      hx-on:change="
-        document.getElementById('sort-value').value = this.value;
-        document.getElementById('mobile-sort-select').value = this.value;
-        htmx.trigger(this.form, 'submit');
-      "
-    >
-      
-        <option value="popular" >Popular</option>
-      
-        <option value="newest" selected>Newest</option>
-      
-    </select>
-  </div>
-</div>
-
-<ul role="list" class="grid grid-cols-1">
+<div hidden data-result-count="20" data-has-more="true"></div>
+<ul role="list" class="overflow-hidden rounded-3xl border-[0.5px] border-line">
   
     
 
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/laguna-xs-2.1" class="group w-full">
-    <div class="flex flex-col mb-1" title="laguna-xs-2.1">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >laguna-xs-2.1</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/molmoweb2" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="molmoweb2">
+        <span >molmoweb2</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">Laguna XS 2.1 is a 33B total parameter Mixture-of-Experts model with 3B activated parameters per token designed for agentic coding and long-horizon work on a local machine. </p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 17, 2026">1d</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >49.3K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >4</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jul 2, 2026 2:58 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >2 weeks ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Ai2&#39;s open browser agents, in four sizes from 2B to 27B, that complete tasks on websites by reading screenshots.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="5,931 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >5,931</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >21 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">2b</span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">9b</span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">27b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/ornith" class="group w-full">
-    <div class="flex flex-col mb-1" title="ornith">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >ornith</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/nemotron-3.5-decision" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="nemotron-3.5-decision">
+        <span >nemotron-3.5-decision</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">A self-improving family of open-source models for agentic coding</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 16, 2026">2d</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">9b</span>
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">35b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >263.6K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >9</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 27, 2026 8:45 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >3 weeks ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">decision</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">NVIDIA&#39;s open 8B decision model returns choices, yes/no probabilities, and scores for the questions you supply</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="17,331 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >17.3K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >6 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">8b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/north-mini-code-1.0" class="group w-full">
-    <div class="flex flex-col mb-1" title="north-mini-code-1.0">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >north-mini-code-1.0</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/clef-2" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="clef-2">
+        <span >clef-2</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">North Mini Code is Cohere&#39;s first model for developers — a 30B Mixture-of-Experts model with 3B active parameters, built for agentic software engineering.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 17, 2026">1d</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >27.1K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >7</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 18, 2026 1:39 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">decision</span>
+      <span  class="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Cloudflare&#39;s multimodal decision model that turns text, JSON and images into choices, yes/no probabilities and scores.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 text-ink sm:mr-1" title="Context window"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2M8 8.5h8M8 12h8M8 15.5h5"/></svg><span >64K</span></span>
+      <span class="font-semibold sm:mr-1" title="Low usage"><span  class="text-ink">$</span><span  class="text-neutral-300">$</span><span  class="text-neutral-300">$</span><span  class="text-neutral-300">$</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/glm-5.2" class="group w-full">
-    <div class="flex flex-col mb-1" title="glm-5.2">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >glm-5.2</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/flint-1.1" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="flint-1.1">
+        <span >flint-1.1</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">GLM-5.2 is Z.ai’s flagship model for the era of long-horizon tasks. </p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 2, 2026">2w</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-          <span class="inline-flex my-1 items-center rounded-md bg-cyan-50 px-2 py-[2px] text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >230.9K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >1</span>
-            <span class="hidden sm:flex">&nbsp;Tag</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 16, 2026 5:39 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Recursive&#39;s mixture-of-experts model for coding agents, with 39.8B total parameters, about 2.5B active per token, and a 256K context window.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="40,316 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >40.3K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >7 tags</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/kimi-k2.7-code" class="group w-full">
-    <div class="flex flex-col mb-1" title="kimi-k2.7-code">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >kimi-k2.7-code</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/molmo3" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="molmo3">
+        <span >molmo3</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">Kimi K2.7 Code is Moonshot AI&#39;s coding-focused agentic model built upon Kimi K2.6, with substantial improvements on real-world long-horizon coding tasks and roughly 30% lower thinking-token usage.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 3, 2026">2w</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-          <span class="inline-flex my-1 items-center rounded-md bg-cyan-50 px-2 py-[2px] text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >154.4K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >1</span>
-            <span class="hidden sm:flex">&nbsp;Tag</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 13, 2026 12:26 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Ai2&#39;s fully open vision-language model, with stronger multi-image, 3D and spatial understanding.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="111,500 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >111.5K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >7 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">8b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/nemotron-3-ultra" class="group w-full">
-    <div class="flex flex-col mb-1" title="nemotron-3-ultra">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >nemotron-3-ultra</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/embeddinggemma-biomed" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="embeddinggemma-biomed">
+        <span >embeddinggemma-biomed</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">NVIDIA Nemotron 3 Ultra is built for high-throughput reasoning and long-running agent workflows.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 15, 2026">3d</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-          <span class="inline-flex my-1 items-center rounded-md bg-cyan-50 px-2 py-[2px] text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >26.3K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >1</span>
-            <span class="hidden sm:flex">&nbsp;Tag</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 4, 2026 12:00 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">embedding</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">audio</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Google DeepMind’s open embedding model for medical text and images, built on EmbeddingGemma 2 and designed to run on hardware you control.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="4,123 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >4,123</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >9 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">740m</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/lfm2.5" class="group w-full">
-    <div class="flex flex-col mb-1" title="lfm2.5">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >lfm2.5</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/medgemma2" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="medgemma2">
+        <span >medgemma2</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">LFM2.5-8B-A1B, an edge model built for fast, reliable tool calling on consumer hardware.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 3, 2026">2w</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">8b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >67K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >5</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="May 31, 2026 4:16 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">audio</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Google&#39;s most advanced open model for health AI, built for real-world clinical workflows.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="72,157 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >72.2K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >18 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">e4b</span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">26b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/minimax-m3" class="group w-full">
-    <div class="flex flex-col mb-1" title="minimax-m3">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >minimax-m3</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/ergo" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="ergo">
+        <span >ergo</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">MiniMax M3: Coding &amp; Agentic Frontier. 1M context window. Native Multimodality.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 1, 2026">2w</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-          <span class="inline-flex my-1 items-center rounded-md bg-cyan-50 px-2 py-[2px] text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >267.2K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >1</span>
-            <span class="hidden sm:flex">&nbsp;Tag</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 1, 2026 1:34 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+      <span  class="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Amazon&#39;s frontier open-weights model for software engineering and agentic workflows.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 text-ink sm:mr-1" title="Context window"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2M8 8.5h8M8 12h8M8 15.5h5"/></svg><span >1M</span></span>
+      <span class="font-semibold sm:mr-1" title="High usage"><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-neutral-300">$</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/minicpm-v4.5" class="group w-full">
-    <div class="flex flex-col mb-1" title="minicpm-v4.5">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >minicpm-v4.5</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/glm-5.4" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="glm-5.4">
+        <span >glm-5.4</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">A GPT-4o Level MLLM for Single Image, Multi Image and High-FPS Video Understanding on Your Phone</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 1, 2026">2w</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">8b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >14.5K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >13</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 2, 2026 8:02 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+      <span  class="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">GLM-5.4 is Z.ai’s new flagship model built on a Loop Transformer architecture.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 text-ink sm:mr-1" title="Context window"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2M8 8.5h8M8 12h8M8 15.5h5"/></svg><span >1M</span></span>
+      <span class="font-semibold sm:mr-1" title="High usage"><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-neutral-300">$</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/minicpm-v4.6" class="group w-full">
-    <div class="flex flex-col mb-1" title="minicpm-v4.6">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >minicpm-v4.6</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/inkling-2-mini" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="inkling-2-mini">
+        <span >inkling-2-mini</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">A Pocket-Sized MLLM for Ultra-Efficient Image and Video Understanding on Your Phone</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 15, 2026">3d</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">1b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >17.8K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >13</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 2, 2026 7:54 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Thinking Machines&#39; small open-weights model: 26B parameters, 5.4B active, with looped layers for more computation per token.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="581,327 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >581.3K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >5 tags</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/granite4.1-guardian" class="group w-full">
-    <div class="flex flex-col mb-1" title="granite4.1-guardian">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >granite4.1-guardian</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/hy4" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="hy4">
+        <span >hy4</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">Granite Guardian 4.1 is a specialized safety and judging model from IBM Research that evaluates whether LLM prompts and responses meet specified harm criteria.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated November 19, 2026">4w</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">8b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >4,599</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >16</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 10, 2026 9:07 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+      <span  class="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Tencent&#39;s flagship 770B open-weight model for coding, office work and research, with a 1M-token context and image and video understanding.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 text-ink sm:mr-1" title="Context window"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2M8 8.5h8M8 12h8M8 15.5h5"/></svg><span >1M</span></span>
+      <span class="font-semibold sm:mr-1" title="High usage"><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-neutral-300">$</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/mistral-medium-3.5" class="group w-full">
-    <div class="flex flex-col mb-1" title="mistral-medium-3.5">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >mistral-medium-3.5</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/d3.1-nano" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="d3.1-nano">
+        <span >d3.1-nano</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">Mistral Medium 3.5 is the first flagship model of Mistral AI that merged instruction-following, reasoning, and coding in a single set of 128B weights.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 14, 2026">4d</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">128b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >187.5K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >5</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="May 5, 2026 11:14 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >2 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">decision</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">A 2.2B decision model from Semantic Router Labs that answers multiple-choice, yes-or-no and rating questions about text and images.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="3,967 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >3,967</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >4 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">2b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/granite4.1" class="group w-full">
-    <div class="flex flex-col mb-1" title="granite4.1">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >granite4.1</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/inkling-2-small" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="inkling-2-small">
+        <span >inkling-2-small</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">IBM Granite Models are a family of enterprise-ready, open foundation models that support multilingual capabilities, coding, retrieval-augmented generation (RAG), tool use, and structured JSON output. Released under Apache 2.0 license.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 19, 2026">7h</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">3b</span>
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">8b</span>
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">30b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >259.4K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >48</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="May 19, 2026 9:58 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >2 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+      <span  class="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">594B Mixture-of-Experts model (17B active) with image input and up to 1M tokens of context, built for agentic coding and knowledge work.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 text-ink sm:mr-1" title="Context window"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2M8 8.5h8M8 12h8M8 15.5h5"/></svg><span >1M</span></span>
+      <span class="font-semibold sm:mr-1" title="Medium usage"><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-neutral-300">$</span><span  class="text-neutral-300">$</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/nemotron3" class="group w-full">
-    <div class="flex flex-col mb-1" title="nemotron3">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >nemotron3</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/ripple-preview" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="ripple-preview">
+        <span >ripple-preview</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">NVIDIA Nemotron 3 Nano Omni is a multimodal large language model that unifies video, audio, image, and text understanding to support enterprise-grade Q&amp;A, summarization, transcription, and document intelligence workflows. </p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated November 9, 2026">1mo</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">audio</span>
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">33b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >619.2K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >4</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Apr 27, 2026 8:26 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >2 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">65B dense model built for agentic coding, with up to 1M tokens of context.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="236,676 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >236.7K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >7 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">65b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/deepseek-v4-pro" class="group w-full">
-    <div class="flex flex-col mb-1" title="deepseek-v4-pro">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >deepseek-v4-pro</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/autotrust-jev" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="autotrust-jev">
+        <span >autotrust-jev</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">DeepSeek-V4-Pro is a frontier Mixture-of-Experts model with a large context window and three reasoning modes.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated November 4, 2026">1mo</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-          <span class="inline-flex my-1 items-center rounded-md bg-cyan-50 px-2 py-[2px] text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >247.2K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >1</span>
-            <span class="hidden sm:flex">&nbsp;Tag</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Apr 27, 2026 3:44 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >2 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">decision</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">AutoTrust’s decision models return choices, yes/no probabilities, and ratings for the questions you supply</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="131,229 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >131.2K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >11 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">9b</span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">35b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/deepseek-v4-flash" class="group w-full">
-    <div class="flex flex-col mb-1" title="deepseek-v4-flash">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >deepseek-v4-flash</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/kimi-k3.1-pro" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="kimi-k3.1-pro">
+        <span >kimi-k3.1-pro</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">DeepSeek-V4-Flash is a preview of the DeepSeek-V4 series, a Mixture-of-Experts model with 284B total parameters and 13B activated, built for efficient reasoning across a 1M-token context window.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated November 4, 2026">1mo</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-          <span class="inline-flex my-1 items-center rounded-md bg-cyan-50 px-2 py-[2px] text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >247.2K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >1</span>
-            <span class="hidden sm:flex">&nbsp;Tag</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Apr 24, 2026 8:29 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >2 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+      <span  class="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Kimi K3.1 Pro is an open-weight, natively multimodal agentic model and our most capable 3T-class model to date, with a 1M-token context window and major gains in coding, 3D creation, financial research, and factual accuracy.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 text-ink sm:mr-1" title="Context window"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8V6A2.5 2.5 0 0 1 6 3.5h2M16 3.5h2A2.5 2.5 0 0 1 20.5 6v2M20.5 16v2a2.5 2.5 0 0 1-2.5 2.5h-2M8 20.5H6A2.5 2.5 0 0 1 3.5 18v-2M8 8.5h8M8 12h8M8 15.5h5"/></svg><span >1M</span></span>
+      <span class="font-semibold sm:mr-1" title="Extra High usage"><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-ink">$</span><span  class="text-ink">$</span></span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/laguna-xs.2" class="group w-full">
-    <div class="flex flex-col mb-1" title="laguna-xs.2">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >laguna-xs.2</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/pplx-decider-flash" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="pplx-decider-flash">
+        <span >pplx-decider-flash</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">Laguna XS.2 is a 33B total parameter Mixture-of-Experts model with 3B activated parameters per token designed for agentic coding and long-horizon work on a local machine.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated November 3, 2026">1mo</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >21.4K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >7</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Apr 27, 2026 8:57 PM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >2 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">decision</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">pplx-decider-flash is a 4B decision model from Perplexity, built on Qwen3.5-4B</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="90,792 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >90.8K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >5 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/qwen3.6" class="group w-full">
-    <div class="flex flex-col mb-1" title="qwen3.6">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >qwen3.6</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/mimo-v2.6" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="mimo-v2.6">
+        <span >mimo-v2.6</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">Qwen3.6 delivers substantial upgrades in agentic coding and thinking preservation than previous Qwen models.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated November 3, 2026">1mo</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">27b</span>
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">35b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >4.2M</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >30</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Jun 2, 2026 12:38 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >1 month ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">MiMo-V2.6-Distill-Qwen-9B is Xiaomi MiMo’s 9B model for code and agent workflows</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="258,391 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >258.4K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >8 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">9b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/medgemma1.5" class="group w-full">
-    <div class="flex flex-col mb-1" title="medgemma1.5">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >medgemma1.5</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/lfm3" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="lfm3">
+        <span >lfm3</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">MedGemma 1.5 4B is an updated version of the MedGemma 4B model.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated October 29, 2026">1mo</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >84.1K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >5</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Apr 16, 2026 12:04 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >3 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">LFM3-1.7B is a tri-hybrid model for local agents and specialized applications.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="183,605 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >183.6K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >9 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">1.7b</span>
     </div>
   </a>
 </li>
 
 
   
-<li  class="flex items-baseline border-b border-neutral-200 py-6">
-  <a href="/library/medgemma" class="group w-full">
-    <div class="flex flex-col mb-1" title="medgemma">
-      <h2 class="truncate text-xl font-medium underline-offset-2 group-hover:underline md:text-2xl">
-        <span >medgemma</span>
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/library/lfm3-audio" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="lfm3-audio">
+        <span >lfm3-audio</span>
       </h2>
-      <p class="max-w-lg break-words text-neutral-800 text-md">MedGemma is a collection of Gemma 3 variants that are trained for performance on medical text and image comprehension.</p>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated October 29, 2026">1mo</span>
     </div>
-    <div class="flex flex-col">
-      <div class="flex flex-wrap space-x-2">
-        
-        <span  class="inline-flex my-1 items-center rounded-md bg-indigo-50 px-2 py-[2px] text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span>
-        
-        
-        
-        
-        
-        
-        
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
-        
-          <span  class="inline-flex my-1 items-center rounded-md bg-[#ddf4ff] px-2 py-[2px] text-xs font-medium text-blue-600 sm:text-[13px]">27b</span>
-        
-      </div>
-      <p class="my-1 flex space-x-5 text-[13px] font-medium text-neutral-500">
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
-            </svg>
-            <span >177.9K</span>
-            <span class="hidden sm:flex">&nbsp;Pulls</span>
-          </span>
-        
-        
-          <span class="flex items-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-            </svg>
-            <span >9</span>
-            <span class="hidden sm:flex">&nbsp;Tags</span>
-          </span>
-        
-        
-          <span class="flex items-center" title="Apr 16, 2026 12:08 AM UTC">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="mr-1.5 h-[14px] w-[14px] sm:h-4 sm:w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"></path>
-            </svg>
-            <span class="hidden sm:flex">Updated&nbsp;</span>
-            <span >3 months ago</span>
-          </span>
-        
-      </p>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">audio</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">LFM3-Audio-2B is a compact, fully featured audio model.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="90,229 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >90.2K</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >8 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">2b</span>
     </div>
   </a>
 </li>
@@ -1778,7 +952,7 @@
   hx-trigger="revealed"
   hx-swap="outerHTML"
   hx-target="this"
-  hx-include="[name=c], [name=o]"
+  hx-include="[name=c], [name=o], [name=s]"
   hx-replace-url="false"
 ></li>
 
@@ -1804,19 +978,64 @@
 
     
       
-<footer class="fixed bottom-0 left-0 right-0 z-30">
-
-  <div class="hidden min-[850px]:flex items-center justify-between px-6 py-3.5 text-xs text-neutral-500">
-    <div>© 2026 Ollama</div>
-    <div class="flex space-x-6">
-      <a href="/blog" class="hover:underline">Blog</a>
-      <a href="mailto:hello@ollama.com" class="hover:underline">Contact</a>
-    </div>
+<footer class="mt-auto underline-offset-4">
+  <div class="flex flex-col items-center justify-center px-4 py-4 md:flex-row md:justify-between md:px-6 md:py-3.5 lg:px-gutter">
+    <div class="order-2 mt-2 text-sm text-neutral-500 md:order-1 md:mt-0 md:text-xs">&copy; 2026 Ollama</div>
+    <ul data-footer-links class="order-1 flex flex-wrap items-center justify-center text-sm text-neutral-500 md:order-2 md:gap-x-6 md:text-xs">
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/blog" class="hover:underline">Blog</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://docs.ollama.com" class="hover:underline">Docs</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://github.com/ollama/ollama" class="hover:underline">GitHub</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://discord.com/invite/ollama" class="hover:underline">Discord</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://twitter.com/ollama" class="hover:underline">X (Twitter)</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/support" class="hover:underline">Support</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/contact-sales" class="hover:underline">Talk to us</a>
+      </li>
+      <li class="mx-2 my-1 md:hidden">
+        <a href="https://lu.ma/ollama" class="hover:underline">Meetups</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://jobs.ashbyhq.com/ollama" class="hover:underline">Careers</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/privacy" class="hover:underline">Privacy</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/terms" class="hover:underline">Terms</a>
+      </li>
+    </ul>
   </div>
-
 </footer>
 
     
+
+    <script>
+      document.querySelectorAll('details[name="nav-menu"]').forEach(menu => {
+        function closeOutside(event) {
+          if (!menu.contains(event.target)) menu.open = false;
+        }
+        document.addEventListener('click', closeOutside);
+        document.addEventListener('focusin', closeOutside);
+        menu.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && menu.open) {
+            menu.open = false;
+            menu.querySelector('summary').focus();
+          }
+        });
+      });
+    </script>
 
     
     <span class="hidden" id="end_of_template"></span>

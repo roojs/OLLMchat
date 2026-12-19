@@ -126,6 +126,7 @@ namespace OLLMcoder
 			if (edits.size == 0) {
 				return;
 			}
+			var remove_tag = this.tag_table.lookup("diff-remove");
 			this.begin_user_action();
 			foreach (var edit in edits) {
 				var end = Gtk.TextIter();
@@ -133,7 +134,16 @@ namespace OLLMcoder
 				var start = end;
 				var lf = Gtk.TextIter();
 				var after_lf = Gtk.TextIter();
-				for (var line = 1; line < edit.end; line++) {
+				var line = 1;
+				while (line < edit.end) {
+					if (remove_tag != null && end.has_tag(remove_tag)) {
+						if (!end.forward_search("\n", Gtk.TextSearchFlags.TEXT_ONLY, out lf, out after_lf, null)) {
+							this.get_end_iter(out end);
+							break;
+						}
+						end = after_lf;
+						continue;
+					}
 					if (line == edit.start) {
 						start = end;
 					}
@@ -142,6 +152,7 @@ namespace OLLMcoder
 						break;
 					}
 					end = after_lf;
+					line++;
 				}
 				this.delete(ref start, ref end);
 				this.insert(ref start, edit.replacement, -1);

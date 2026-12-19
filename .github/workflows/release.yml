@@ -88,6 +88,14 @@ jobs:
     permissions:
       contents: read
 
+  build-macos:
+    name: macOS
+    if: ${{ !endsWith(github.ref_name, '-packages') }}
+    continue-on-error: true
+    uses: ./.github/workflows/macos-build.yml
+    permissions:
+      contents: read
+
   publish:
     name: Publish
     needs: [build-debian, build-rpm-fedora, build-rpm-opensuse, build-windows, build-android, build-appimage]

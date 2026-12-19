@@ -205,28 +205,17 @@ namespace OllamaWeb.Search
 						row.save(this.model_dir);
 						row.notify_property("list_markup");
 					} catch (GLib.Error e) {
-						GLib.warning(
-							"ollama.com tags failed for %s: %s",
-							slug,
-							e.message
-						);
+						GLib.warning("ollama.com tags failed for %s: %s", slug, e.message);
 					}
 					if (this.refine_queue.size > 0 && !this.enrich_cancellable.is_cancelled()) {
-						var throttle_done = false;
-						uint throttle_id = GLib.Timeout.add(
+						GLib.Timeout.add(
 							Session.TAG_FETCH_INTERVAL_MS,
 							() => {
-								throttle_done = true;
+								this.refine.callback();
 								return false;
 							}
 						);
-						while (!throttle_done) {
-							if (this.enrich_cancellable.is_cancelled()) {
-								GLib.Source.remove(throttle_id);
-								break;
-							}
-							yield;
-						}
+						yield;
 					}
 				}
 			} finally {

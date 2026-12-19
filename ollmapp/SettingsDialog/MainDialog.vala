@@ -286,8 +286,7 @@ namespace OLLMapp.SettingsDialog
 		{
 			
 			
-			foreach (var entry in this.app.config.connections.entries) {
-				var connection = entry.value;
+			foreach (var connection in this.app.config.connections.items) {
 				try {
 					// Test connection by calling models endpoint directly with short timeout
 					var original_timeout = connection.timeout;

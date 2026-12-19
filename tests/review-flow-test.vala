@@ -488,6 +488,36 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 				this.check(command_line, this.writes == 0 && file.buffer.get_text() == source &&
 					this.bodies.get(path) == source, path_case + ": a failed later hunk published changes");
 
+				if (path_case == "remote-review") {
+					var review_source = source.replace("\r\n", "\n").replace("\r", "\n").replace("\u2029", "\n");
+					this.bodies.set(path, review_source);
+					file.buffer.replace_text(review_source);
+					var hunk = this.hunk(1, "    old", "    old");
+					hunk.old_line_start = 5;
+					hunk.old_line_end = 5;
+					hunk.new_line_start = 5;
+					hunk.new_line_end = 5;
+					this.pending.add(new OLLMfiles.FileWithHistory() {
+						id = 1,
+						path = path,
+						last_change_type = "modified",
+						approve_id = 1,
+						reject_id = 1
+					});
+					this.parts.add(hunk);
+					yield this.editor.open_file(file);
+					yield this.settle();
+					var buffer = (GtkSource.Buffer) file.buffer;
+					var start = Gtk.TextIter();
+					buffer.get_iter_at_offset(out start, file.buffer.get_text().char_count(
+						file.buffer.get_text().index_of("oldish")));
+					var end = start;
+					end.forward_chars("oldish".length);
+					buffer.select_range(start, end);
+					buffer.create_mark("untouched", start, true);
+					tool.capture.turn_done = true;
+				}
+
 				if (path_case == "remote") {
 					var buffer = (GtkSource.Buffer) file.buffer;
 					var start = Gtk.TextIter();
@@ -509,8 +539,13 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 				yield this.wait_until(() => this.writes == 1 && tool.capture.applying == 0);
 				var expected = prefix + "    before\r\n    updated  \r\n\r\n        nested\r\n\r\n" +
 					decoys + "\tlast\n\t  child";
+				var shown = file.buffer.get_text();
+				if (path_case == "remote-review") {
+					shown = file.buffer.contents();
+					expected = expected.replace("\r\n", "\n").replace("\r", "\n").replace("\u2029", "\n");
+				}
 				this.check(command_line, this.writes == 1 && this.bodies.get(path) == expected &&
-					file.buffer.get_text() == expected, path_case + ": wrong contextual replacement");
+					shown == expected, path_case + ": wrong contextual replacement");
 				if (path_case == "remote") {
 					var buffer = (GtkSource.Buffer) file.buffer;
 					var start = Gtk.TextIter();
@@ -520,6 +555,19 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 					buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
 					this.check(command_line, start.get_offset() == expected.char_count(expected.index_of("oldish")),
 						"Hunks moved an unrelated mark off its text");
+				}
+				if (path_case == "remote-review") {
+					var painted = file.buffer.get_text();
+					this.check(command_line, file.buffer.contents() == expected,
+						"Review write left the wrong source text");
+					this.check(command_line, file.buffer.get_text() == painted,
+						"contents() changed the painted review buffer");
+					var buffer = (GtkSource.Buffer) file.buffer;
+					var start = Gtk.TextIter();
+					var end = Gtk.TextIter();
+					this.check(command_line, buffer.get_selection_bounds(out start, out end) &&
+						buffer.get_text(start, end, true) == "oldish",
+						"Review write cleared an unrelated selection");
 				}
 
 				tool.capture.parser.start();

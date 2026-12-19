@@ -22,9 +22,10 @@ occoder_lib = 'occoder'
 octools_lib = 'octools'
 ocmcp_lib = 'ocmcp'
 
-# Android + Windows: skip GIR typelibs (ocfiles has no vala_gir on Windows;
-# dependents would fail looking for OLLMfiles-1.0.gir). App does not need typelibs.
-if android_cross_build or host_machine.system() == 'windows'
+# Android + Windows + Darwin: skip GIR typelibs (ocfiles has no vala_gir on
+# Windows or Darwin; dependents would fail looking for OLLMfiles-1.0.gir).
+# App does not need typelibs. Homebrew GIR is not under /usr/share/gir-1.0.
+if android_cross_build or host_machine.system() == 'windows' or host_machine.system() == 'darwin'
   g_ir_compiler = disabler()
 else
   g_ir_compiler = find_program('g-ir-compiler')
@@ -58,15 +59,29 @@ add_project_arguments(['--vapidir', meson.current_source_dir() / '../vapi'], lan
 add_project_arguments(['--vapidir', meson.current_build_dir()], language: 'vala')  # Add build dir for generated VAPIs
 add_project_arguments(['--target-glib=auto'], language: 'vala')
 
+# System Vala VAPIs. Homebrew keeps them under the brew prefix.
+vala_system_vapidir = '/usr/share/vala/vapi'
+if host_machine.system() == 'darwin'
+  darwin_prefix = '/opt/homebrew'
+  darwin_brew = find_program('brew', required: false)
+  if darwin_brew.found()
+    darwin_prefix = run_command(darwin_brew, '--prefix', check: true).stdout().strip()
+  endif
+  vala_system_vapidir = darwin_prefix / 'share' / 'vala' / 'vapi'
+  add_project_arguments(['--vapidir', vala_system_vapidir], language: 'vala')
+endif
+
 # Vala #if G_OS_WIN32 is not set automatically when cross-compiling on Linux.
-# LINUX / WINDOWS / ANDROID match Snappr / libocwebkit #if (WebKitGTK vs
-# webview2-gtk vs webkitgtk-android).
+# LINUX / WINDOWS / ANDROID / MACOS match Snappr / libocwebkit #if (WebKitGTK vs
+# webview2-gtk vs webkitgtk-android). Darwin MVP has no WebKit backend.
 if host_machine.system() == 'windows'
   add_project_arguments(['--define=G_OS_WIN32', '--define=WINDOWS'], language: 'vala')
 elif host_machine.system() == 'android'
   add_project_arguments(['--define=ANDROID'], language: 'vala')
 elif host_machine.system() == 'linux'
   add_project_arguments(['--define=LINUX'], language: 'vala')
+elif host_machine.system() == 'darwin'
+  add_project_arguments(['--define=MACOS'], language: 'vala')
 endif
 
 webview2gtk_prefix = get_option('webview2gtk_prefix')
@@ -175,7 +190,9 @@ else
   subdir('libocmarkdowngtk') # Depends on libocmarkdown
   subdir('libocfiles')       # Depends on libocsqlite
   subdir('libollmchat')      # Depends on libocsqlite
-  subdir('libocwebkit')      # Browser tool — depends on libollmchat + WebKitGTK
+  if host_machine.system() != 'darwin'
+    subdir('libocwebkit')      # Browser tool — depends on libollmchat + WebKitGTK
+  endif
   subdir('libocvector2')     # Depends on libocsqlite, libollmchat (no libocfiles)
   subdir('libocbwrap')       # bwrap / overlay / seccomp — full on Linux, stubs elsewhere
   subdir('ollmfilesd')       # Headless file daemon — Unix socket on Unix, TCP on Windows
@@ -274,7 +291,7 @@ foreach exe_info : executables_info
   )
 endforeach
 
-if get_option('docs') and not android_cross_build
+if get_option('docs') and not android_cross_build and host_machine.system() != 'darwin'
   subdir('docs')             # Depends on all source files
 endif
 

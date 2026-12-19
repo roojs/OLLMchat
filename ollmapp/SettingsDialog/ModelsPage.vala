@@ -42,11 +42,15 @@ namespace OLLMapp.SettingsDialog
 
 		private Gtk.SearchBar search_bar;
 		private Gtk.SearchEntry search_entry;
+		private Gtk.DropDown connection_dropdown;
+		private OLLMchatGtk.List.ModelUsageFilter connection_filter;
+		private bool loading_connections = false;
+		private bool connections_loaded = false;
 		private Gtk.Button add_model_btn;
 		private Gtk.Button refresh_btn;
 		private Gtk.ScrolledWindow scrolled_window;
 		private Adw.PreferencesGroup group;
-		private Gtk.Box boxed_list;
+		private Gtk.ListBox boxed_list;
 		private Gtk.Box loading_box;
 		private Gtk.Spinner loading_spinner;
 		private Gtk.Label loading_label;
@@ -54,6 +58,7 @@ namespace OLLMapp.SettingsDialog
 		private Gee.HashMap<string, Gtk.Widget> section_headers = new Gee.HashMap<string, Gtk.Widget>();
 		private bool is_rendering = false;
 		private AddModelDialog? add_model_dialog = null;
+		private ulong store_changed_id = 0;
 		public OLLMchat.Settings.ConnectionModels connection_models { get; set; }
 
 		/**
@@ -71,15 +76,30 @@ namespace OLLMapp.SettingsDialog
 				orientation: Gtk.Orientation.VERTICAL,
 				spacing: 0
 			);
-			
+
 			this.connection_models = new OLLMchat.Settings.ConnectionModels(
 				this.dialog.app.config
 			);
-			
+
 			// Create horizontal action bar (set as action_widget for SettingsDialog to manage)
 			this.action_widget = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6) {
 				hexpand = true
 			};
+
+			this.connection_filter = new OLLMchatGtk.List.ModelUsageFilter("");
+			this.connection_dropdown = new Gtk.DropDown(this.dialog.app.config.connections, null) {
+				vexpand = false,
+				valign = Gtk.Align.CENTER
+			};
+			this.connection_dropdown.expression = new Gtk.PropertyExpression(
+				typeof(OLLMchat.Settings.Connection), null, "name");
+			this.connection_dropdown.notify["selected"].connect(() => {
+				if (this.loading_connections) {
+					return;
+				}
+				this.filter_models(this.search_filter);
+			});
+			this.action_widget.append(this.connection_dropdown);
 
 			// Create search bar (always visible)
 			this.search_bar = new Gtk.SearchBar();
@@ -125,8 +145,9 @@ namespace OLLMapp.SettingsDialog
 			// Create preferences group (no title; tab already shows "Models")
 			this.group = new Adw.PreferencesGroup();
 
-			// Create boxed list for models
-			this.boxed_list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+			this.boxed_list = new Gtk.ListBox() {
+				selection_mode = Gtk.SelectionMode.NONE
+			};
 			this.group.add(this.boxed_list);
 
 			// Create loading indicator (will be added/removed as needed)
@@ -155,15 +176,6 @@ namespace OLLMapp.SettingsDialog
 			this.scrolled_window.set_child(this.group);
 			this.scrolled_window.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
 			this.append(this.scrolled_window);
-			
-			this.connection_models.items_changed.connect((
-				model,
-				position,
-				removed,
-				added
-			) => {
-				this.sync_ui_from_store.begin();
-			});
 
 			this.dialog.pull_manager.model_complete.connect((model_name) => {
 				this.connection_models.refresh.begin();
@@ -180,6 +192,12 @@ namespace OLLMapp.SettingsDialog
 		 */
 		public async void render_models()
 		{
+			if (this.store_changed_id == 0) {
+				this.store_changed_id = this.connection_models.items_changed.connect(
+					(model, position, removed, added) => {
+						this.sync_ui_from_store.begin();
+					});
+			}
 			if (this.is_rendering) {
 				return;
 			}
@@ -210,6 +228,24 @@ namespace OLLMapp.SettingsDialog
 				yield this.update_models_from_connection_models(connection, models_list);
 			}
 			this.cleanup_removed_models();
+
+			this.loading_connections = true;
+			var keep_url = "";
+			var selected = this.connection_dropdown.selected_item as OLLMchat.Settings.Connection;
+			if (this.connections_loaded && selected != null) {
+				keep_url = selected.url;
+			}
+			this.connection_dropdown.selected = this.dialog.app.config.connections.default_index;
+			if (this.connections_loaded && keep_url != "") {
+				var keep_index = this.dialog.app.config.connections.index(keep_url);
+				if (keep_index >= 0) {
+					this.connection_dropdown.selected = keep_index;
+				}
+			}
+			this.connections_loaded = true;
+			this.loading_connections = false;
+
+			this.filter_models(this.search_filter);
 		}
 
 		/**
@@ -295,7 +331,7 @@ namespace OLLMapp.SettingsDialog
 			}
 			foreach (var key in keys_to_remove) {
 				var row = this.model_rows.get(key);
-				row.unparent();
+				this.boxed_list.remove(row);
 				this.model_rows.unset(key);
 			}
 
@@ -311,7 +347,14 @@ namespace OLLMapp.SettingsDialog
 			foreach (var row in desired_rows) {
 				// Only reorder if this row is not already immediately after prev
 				if (row.get_prev_sibling() != prev) {
-					this.boxed_list.reorder_child_after(row, prev);
+					this.boxed_list.remove(row);
+					var pos = 0;
+					var child = this.boxed_list.get_first_child();
+					while (child != null && child != prev) {
+						pos++;
+						child = child.get_next_sibling();
+					}
+					this.boxed_list.insert(row, pos + 1);
 				}
 				prev = row;
 			}
@@ -330,7 +373,7 @@ namespace OLLMapp.SettingsDialog
 			}
 			foreach (var key in headers_to_remove) {
 				var header = this.section_headers.get(key);
-				header.unparent();
+				this.boxed_list.remove(header);
 				this.section_headers.unset(key);
 			}
 		}
@@ -362,7 +405,9 @@ namespace OLLMapp.SettingsDialog
 			} 
 			// Remove loading indicator
 			if (this.loading_box.get_parent() != null) {
-				this.boxed_list.remove(this.loading_box);
+				var wrapper = this.loading_box.get_parent();
+				this.loading_box.unparent();
+				this.boxed_list.remove(wrapper);
 			}
 			this.loading_spinner.spinning = false;
 			this.loading_box.visible = false;
@@ -374,7 +419,7 @@ namespace OLLMapp.SettingsDialog
 			foreach (var header in this.section_headers.values) {
 				header.visible = true;
 			}
-			
+			this.filter_models(this.search_filter);
 		}
 
 		/**
@@ -410,50 +455,39 @@ namespace OLLMapp.SettingsDialog
 		}
 
 		/**
-		 * Filters model list by search text using show/hide visibility.
-		 * 
+		 * Filters model list by search text and the selected connection.
+		 *
 		 * Does not remove models from list, just shows/hides them.
 		 * Also hides connection section headers with no matching models.
-		 * 
+		 *
 		 * @param search_text Search text to filter by
 		 */
 		public void filter_models(string search_text)
 		{
 			var search_lower = search_text.down();
+			var selected = this.connection_dropdown.selected_item as OLLMchat.Settings.Connection;
+			this.connection_filter.connection_url = selected != null ? selected.url : "";
+			this.add_model_btn.visible = selected != null && selected.ollama_native == 1;
 
-			// Filter models
 			foreach (var entry in this.model_rows.entries) {
-				// Extract model name from composite key
-				var parts = entry.key.split("#", 2);
-				if (parts.length != 2) {
+				var model_usage = this.connection_models.find_model(entry.value.connection.url, entry.value.model.name);
+				if (model_usage == null || !this.connection_filter.match(model_usage)) {
 					entry.value.visible = false;
 					continue;
 				}
-				
-				// Check if model name matches search
-				entry.value.visible = (search_lower == "" || parts[1].down().contains(search_lower));
+				entry.value.visible = (search_lower == "" || model_usage.model.down().contains(search_lower));
 			}
-/*
-			// Filter section headers - hide if no visible models in that connection
-			foreach (var entry in this.section_headers.entries) {
-				var connection_url = entry.key;
-				var header = entry.value;
-				bool connection_has_visible = false;
 
-				// Check if any model from this connection is visible
+			foreach (var entry in this.section_headers.entries) {
+				var connection_has_visible = false;
 				foreach (var model_entry in this.model_rows.entries) {
-					var composite_key = model_entry.key;
-					var model_row = model_entry.value;
-					
-					if (composite_key.has_prefix(connection_url + "#") && model_row.visible) {
+					if (model_entry.key.has_prefix(entry.key + "#") && model_entry.value.visible) {
 						connection_has_visible = true;
 						break;
 					}
 				}
-
-				header.visible = connection_has_visible;
+				entry.value.visible = connection_has_visible;
 			}
-				*/
 		}
 
 		/**

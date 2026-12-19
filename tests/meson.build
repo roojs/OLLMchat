@@ -621,7 +621,7 @@ test('test-review-flow',
   suite: 'coder',
   timeout: 30,
 )
-foreach path_case : ['fresh', 'deleted', 'existing', 'remote', 'remote-headless']
+foreach path_case : ['fresh', 'deleted', 'existing', 'remote', 'remote-headless', 'remote-review']
   test('test-review-write-stream-' + path_case,
     test_review_flow,
     args: [path_case],

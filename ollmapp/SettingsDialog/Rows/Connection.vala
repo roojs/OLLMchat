@@ -76,9 +76,9 @@ namespace OLLMapp.SettingsDialog.Rows
 			string[] urls = {};
 			uint selected_index = 0;
 			int index = 0;
-			foreach (var entry in this.dialog.app.config.connections.entries) {
-				urls += entry.key;
-				if (entry.key == current_url) {
+			foreach (var connection in this.dialog.app.config.connections.items) {
+				urls += connection.url;
+				if (connection.url == current_url) {
 					selected_index = (uint)index;
 				}
 				index++;

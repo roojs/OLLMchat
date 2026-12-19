@@ -239,10 +239,14 @@ namespace OLLMapp.SettingsDialog
 			if (!url.has_prefix("http://") && !url.has_prefix("https://")) {
 				url = "https://" + url;
 			}
-			var prefix = url;
-			if (prefix.has_suffix("/")) {
-				prefix = prefix.substring(0, prefix.length - 1);
+			if (url.has_suffix("/")) {
+				url = url.substring(0, url.length - 1);
 			}
+			if (url.has_suffix("/v1")) {
+				url = url.substring(0, url.length - 3);
+			}
+			this.urlEntry.text = url;
+			var prefix = url;
 			if (connection.url == prefix + "/api" || connection.url == prefix + "/api/") {
 				url = connection.url;
 			}

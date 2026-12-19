@@ -83,7 +83,7 @@ ocbwrap_lib_vala_args = ocbwrap_vapi_pkgs + strcasestr_vala_args + [
   '--vapidir', meson.current_source_dir() / '../vapi',
 ]
 if host_machine.system() != 'windows'
-  ocbwrap_lib_vala_args += ['--vapidir', '/usr/share/vala/vapi']
+  ocbwrap_lib_vala_args += ['--vapidir', vala_system_vapidir]
 endif
 
 # Omit vala_gir on non-Linux — MSYS2 Meson rejects vala_gir: disabler()/[].
@@ -111,7 +111,7 @@ ocbwrap_vapi_cmd = [
   '--vapidir', meson.current_source_dir() / '../vapi',
 ]
 if host_machine.system() != 'windows'
-  ocbwrap_vapi_cmd += ['--vapidir', '/usr/share/vala/vapi']
+  ocbwrap_vapi_cmd += ['--vapidir', vala_system_vapidir]
 endif
 ocbwrap_vapi = custom_target('ocbwrap-vapi',
   output: 'ocbwrap.vapi',

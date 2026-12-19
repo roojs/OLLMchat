@@ -24,9 +24,13 @@ Work since **1.4.26** (2026-12-13).
 
 ### Fixed
 
+- Connections UI strips a trailing `/v1` from the host so OpenAI-compatible URLs such as OpenRouter `/api/v1` no longer request `/v1/v1/…`. Adding or verifying an LLM connection toasts the failure.
+- OpenAI-compatible model lists keep the `/v1/models` `id` as the chat model name, and skip Ollama `/show` when the server is not Ollama-native.
 - Project invalidate during a live new-file write no longer reloads the open buffer from the daemon.
 - Reconnect redial registers wire types before retrying the session.
 - Review bar hold and end-of-review accept/reject behavior.
+- Add Model search parses the current ollama.com HTML, including namespaced `user/model` rows, descriptions, pull counts, and tags-page downloads.
+- Add Model shows the selected model name as the search placeholder and loads that model’s weight tags.
 
 ## [1.4.26] - 2026-12-13
 

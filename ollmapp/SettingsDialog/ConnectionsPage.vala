@@ -47,7 +47,7 @@ namespace OLLMapp.SettingsDialog
 		 */
 		public Adw.ToastOverlay toast_overlay { get; private set; }
 		private Adw.PreferencesGroup group;
-		private Gtk.Box boxed_list;
+		private Gtk.ListBox boxed_list;
 		private Gee.HashMap<string, ConnectionRow> rows {
 			get; set; default = new Gee.HashMap<string, ConnectionRow>();
 		}
@@ -61,7 +61,7 @@ namespace OLLMapp.SettingsDialog
 		private PairingDialog pairing_dialog;
 		private bool pair_wired = false;
 		private Gtk.Button allow_btn;
-#if !ANDROID && !G_OS_WIN32
+#if LINUX
 		private FileServerRow file_server_row;
 #endif
 		private bool updating_defaults = false;
@@ -125,8 +125,9 @@ namespace OLLMapp.SettingsDialog
 			// Create preferences group (no title; tab already shows "Connections")
 			this.group = new Adw.PreferencesGroup();
 
-			// Create boxed list for connections (using Box instead of ListBox to avoid hover styles)
-			this.boxed_list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+			this.boxed_list = new Gtk.ListBox() {
+				selection_mode = Gtk.SelectionMode.NONE
+			};
 			this.group.add(this.boxed_list);
 
 			// Page has its own ScrolledWindow (no shared outer scroll)
@@ -211,7 +212,7 @@ namespace OLLMapp.SettingsDialog
 			});
 
 			// Initial render of connections
-#if !ANDROID && !G_OS_WIN32
+#if LINUX
 			this.file_server_row = new FileServerRow(
 				this.dialog.app.config.filesd,
 				this.dialog.parent,
@@ -248,7 +249,8 @@ namespace OLLMapp.SettingsDialog
 			}
 			newUrl = test_connection.url;
 #if ANDROID
-			Android.ConnectionConfigTls.apply_to_connection(test_connection);
+			var connection_tls = new Android.ConnectionConfigTls(test_connection);
+			connection_tls.apply();
 #endif
 
 			var original_timeout = test_connection.timeout;
@@ -265,7 +267,10 @@ namespace OLLMapp.SettingsDialog
 			if (connect_error != "") {
 				if (!(yield test_connection.try_api())) {
 					test_connection.timeout = original_timeout;
-					GLib.warning("Failed to verify connection: " + connect_error);
+					this.toast_overlay.add_toast(new Adw.Toast("Failed to verify connection: " + connect_error) {
+						timeout = 5,
+						use_markup = false
+					});
 					return;
 				}
 				if (newName == "") {
@@ -346,13 +351,13 @@ namespace OLLMapp.SettingsDialog
 			}
 
 			// Add new connections that don't have rows yet
-			foreach (var entry in this.dialog.app.config.connections.entries) {
-				if (!this.rows.has_key(entry.key)) {
-					this.add_connection_row(entry.key, entry.value, can_remove);
+			foreach (var connection in this.dialog.app.config.connections.items) {
+				if (!this.rows.has_key(connection.url)) {
+					this.add_connection_row(connection.url, connection, can_remove);
 					continue;
 				}
 				// Update Remove button visibility for existing row
-				this.rows.get(entry.key).removeButton.visible = can_remove;
+				this.rows.get(connection.url).removeButton.visible = can_remove;
 			}
 			this.render_file_connection();
 		}
@@ -502,42 +507,13 @@ namespace OLLMapp.SettingsDialog
 			// Apply config from UI first
 			row.apply_config(connection);
 
-			// If unsetting default and this is the only connection, set it back to default
-			if (!is_default && this.dialog.app.config.connections.size == 1) {
-				this.updating_defaults = true;
-				connection.is_default = true;
-				row.defaultSwitch.active = true;
-				this.updating_defaults = false;
-				return;
-			}
-
-			// Update other connections based on the new state
 			this.updating_defaults = true;
-			var found_first = false;
-			foreach (var entry in this.dialog.app.config.connections.entries) {
-				if (entry.key == url) {
+			this.dialog.app.config.connections.choose_default(url, is_default);
+			foreach (var other in this.dialog.app.config.connections.items) {
+				if (!this.rows.has_key(other.url)) {
 					continue;
 				}
-
-				if (is_default) {
-					// Setting this as default: clear all other connections
-					entry.value.is_default = false;
-					if (this.rows.has_key(entry.key)) {
-						this.rows.get(entry.key).defaultSwitch.active = false;
-					}
-					continue;
-				}
-
-				if (found_first) {
-					continue;
-				}
-				
-				// Unsetting default: set the first other connection as default
-				entry.value.is_default = true;
-				if (this.rows.has_key(entry.key)) {
-					this.rows.get(entry.key).defaultSwitch.active = true;
-				}
-				found_first = true;
+				this.rows.get(other.url).defaultSwitch.active = other.is_default;
 			}
 			this.updating_defaults = false;
 		}
@@ -595,8 +571,13 @@ namespace OLLMapp.SettingsDialog
 				insert_after = row.expander;
 			}
 			if (insert_after != null) {
-				this.boxed_list.insert_child_after(
-					this.file_connection_row.expander, insert_after);
+				var pos = 0;
+				var child = this.boxed_list.get_first_child();
+				while (child != null && child != insert_after) {
+					pos++;
+					child = child.get_next_sibling();
+				}
+				this.boxed_list.insert(this.file_connection_row.expander, pos + 1);
 				return;
 			}
 			this.boxed_list.append(this.file_connection_row.expander);
@@ -610,7 +591,7 @@ namespace OLLMapp.SettingsDialog
 			foreach (var entry in this.rows.entries) {
 				entry.value.apply_config(this.dialog.app.config.connections.get(entry.key));
 			}
-#if !ANDROID && !G_OS_WIN32
+#if LINUX
 			this.file_server_row.apply_config();
 #endif
 		}
@@ -624,7 +605,7 @@ namespace OLLMapp.SettingsDialog
 		 */
 		public void load_config()
 		{
-#if !ANDROID && !G_OS_WIN32
+#if LINUX
 			this.file_server_row.load_config();
 			this.allow_btn.visible = this.file_server_row.running;
 #endif

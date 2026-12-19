@@ -277,7 +277,7 @@ ollmchat_deps = [
 ]
 if host_machine.system() == 'windows'
   ollmchat_deps += dependency('webview2gtk-1')
-else
+elif host_machine.system() == 'linux'
   ollmchat_deps += [
     webkit_webdriver_dep,
     dependency('atspi-2'),
@@ -390,7 +390,7 @@ if host_machine.system() == 'windows'
   if webview2gtk_prefix != ''
     ollmchat_vala_args += ['--vapidir', webview2gtk_prefix / 'lib']
   endif
-else
+elif host_machine.system() == 'linux'
   ollmchat_vala_args += [
     '--pkg=webkitgtk-6.0',
     '--pkg=linux',
@@ -398,20 +398,26 @@ else
   ]
 endif
 
+ollmchat_link_with = [ollmchat_base_lib, ollmchatgtk_lib]
+ollmchat_include_directories = [
+  include_directories('../libollmchat'),
+  include_directories('../libollamaweb'),
+  include_directories('../libollmchatgtk'),
+  include_directories('../libocmarkdown'),
+  include_directories('../libocmarkdowngtk'),
+  include_directories('../libocsqlite'),  # For ocsqlite.h (transitive dependency)
+  include_directories('../libocfiles'),
+]
+if host_machine.system() != 'darwin'
+  ollmchat_link_with += [ocwebkit_base_lib]
+  ollmchat_include_directories += [include_directories('../libocwebkit')]
+endif
+
 ollmchat = executable('ollmchat',
   dependencies: ollmchat_exe_deps,
   sources: ollmchat_sources,
-  link_with: [ollmchat_base_lib, ollmchatgtk_lib, ocwebkit_base_lib],
-  include_directories: [
-    include_directories('../libollmchat'),
-    include_directories('../libollamaweb'),
-    include_directories('../libollmchatgtk'),
-    include_directories('../libocmarkdown'),
-    include_directories('../libocmarkdowngtk'),
-    include_directories('../libocsqlite'),  # For ocsqlite.h (transitive dependency)
-    include_directories('../libocfiles'),
-    include_directories('../libocwebkit')
-  ],
+  link_with: ollmchat_link_with,
+  include_directories: ollmchat_include_directories,
   build_rpath: build_rpath,
   # Use --pkg for VAPI access (uses manually generated VAPI files)
   vala_args: ollmchat_vala_args,

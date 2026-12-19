@@ -44,7 +44,7 @@ Assume they are a skilled developer, but know almost nothing about our toolset o
 
 **Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
 
-**Tools:** `read` / `write` / `edit` / `bash` (and `codebase_search` when researching the tree). Ask clarifying questions in chat.
+**Tools:** `read` / `bash` (and `codebase_search` when researching the tree). File creates and edits use `<<write>>` blocks. Ask clarifying questions in chat.
 
 **Save plans to:** `docs/plans/YYYY-MM-DD-<feature-name>.md` (or the path the user names).
 

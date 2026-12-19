@@ -47,7 +47,8 @@ namespace OLLMapp.Android
 		 */
 		public async bool run(OLLMchat.Settings.Config2 config)
 		{
-			ConnectionConfigTls.apply_to_config (config);
+			var connection_tls = new ConnectionConfigTls.for_config (config);
+			connection_tls.apply ();
 
 			GLib.message (
 				"Startup: run connections=%u",

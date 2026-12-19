@@ -179,15 +179,21 @@ namespace OLLMapp.SettingsDialog.Rows
 			}
 
 			foreach (var row in this.rows) {
-				switch (row.pspec.get_name()) {
-					case "num_ctx":
-					case "top_k":
-					case "min_p":
-					case "typical_p":
-					case "repeat_last_n":
-					case "repeat_penalty":
-						row.visible = false;
-						break;
+				row.visible = false;
+			}
+			if (mu.model_obj == null) {
+				return;
+			}
+			foreach (var row in this.rows) {
+				var wire = row.pspec.get_name();
+				if (wire == "repeat_penalty") {
+					wire = "repetition_penalty";
+				}
+				if (wire == "num_predict") {
+					wire = "max_tokens";
+				}
+				if (mu.model_obj.supported_parameters.contains(wire)) {
+					row.visible = true;
 				}
 			}
 		}

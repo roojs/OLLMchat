@@ -41,7 +41,7 @@ namespace OLLMchat.Call
 		{
 			var list = yield this.get_models("data");
 			foreach (var m in list) {
-				if (m.name == "" && m.id != "") {
+				if (m.id != "") {
 					m.name = m.id;
 				}
 			}

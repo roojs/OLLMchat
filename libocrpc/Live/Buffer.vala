@@ -40,10 +40,20 @@ namespace OLLMrpc.Live
 		 */
 		public Buffer.from_bytes(uint8[] data, string name) throws GLib.Error
 		{
+#if MACOS
+			var template = "/tmp/ollmrpc-XXXXXX";
+			var fd = Posix.mkstemp(template);
+			if (fd < 0) {
+				throw new GLib.IOError.FAILED("mkstemp");
+			}
+			Posix.unlink(template);
+			Posix.fcntl(fd, Posix.F_SETFD, Posix.FD_CLOEXEC);
+#else
 			var fd = Linux.memfd_create(name, Linux.MemfdFlags.CLOEXEC);
 			if (fd < 0) {
 				throw new GLib.IOError.FAILED("memfd_create");
 			}
+#endif
 			var put = 0;
 			var length = data.length;
 			while (put < length) {

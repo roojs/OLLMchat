@@ -25,7 +25,7 @@ Fix root causes; keep failures visible rather than masking them with extra guard
 
 ## Tools
 
-`read` / `write` / `edit` / `bash` / `codebase_search` as needed. Ask the user in chat for approval gates.
+`read` / `bash` / `codebase_search` as needed. File creates and edits use `<<write>>` blocks. Ask the user in chat for approval gates.
 
 ## Debug workflow (required order)
 

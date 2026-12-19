@@ -160,13 +160,21 @@ namespace OLLMapp.SettingsDialog
 
 			var dummy_config = new OLLMchat.Settings.ModelUsage() {
 				options = this.options,
-				connection = this.connection.url
+				connection = this.connection.url,
+				model_obj = this.model
 			};
 			var dummy_pspec = dummy_config.get_class().find_property("options");
 			this.options_widget = new Rows.Options(this.models_page.dialog, dummy_pspec, dummy_config);
 
 			foreach (var row in this.options_widget.rows) {
 				this.add_row(row);
+			}
+
+			if (this.connection.ollama_native != 1) {
+				this.load_defaults();
+				this.scroll_when_height_stable();
+				this.is_expanding = false;
+				return;
 			}
 
 			var remove_btn = new Gtk.Button.with_label("Remove model from server") {

@@ -135,7 +135,8 @@ namespace OLLMapp.SettingsDialog
 		 */
 		public async void show_dialog(string page_name = "")
 		{
-			Android.ConnectionConfigTls.apply_to_config(this.app.config);
+			var connection_tls = new Android.ConnectionConfigTls.for_config(this.app.config);
+			connection_tls.apply();
 
 			var busy_dialog = new OLLMapp.BusyDialog(this.parent);
 			busy_dialog.status_label.label = "Checking connection…";
@@ -174,10 +175,10 @@ namespace OLLMapp.SettingsDialog
 
 		private async void check_all_connections()
 		{
-			Android.ConnectionConfigTls.apply_to_config(this.app.config);
+			var connection_tls = new Android.ConnectionConfigTls.for_config(this.app.config);
+			connection_tls.apply();
 
-			foreach (var entry in this.app.config.connections.entries) {
-				var connection = entry.value;
+			foreach (var connection in this.app.config.connections.items) {
 				try {
 					var original_timeout = connection.timeout;
 					connection.timeout = 5;

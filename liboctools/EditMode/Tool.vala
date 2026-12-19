@@ -70,8 +70,7 @@ replacement lines
 - If SEARCH matches more than one range, include enough surrounding lines to make it unique.
 - A block with no SEARCH or REPLACE lines replaces the whole file. Use that to create a file.
 - Finish the block with <</write>> on its own line. That closer is exactly two < characters, a slash, the word write, then two > characters. No other closer is accepted.
-- Do not use bash to create or edit file contents.
-- Do not call write, edit_mode, or edit_file.
+- Do not use bash to create or edit file contents. The lag while that tool call is built is a really bad user experience.
 """;
 			}
 		}
@@ -199,9 +198,6 @@ replacement lines
 			capture.staged.set(file.path, edit.source_text);
 			if (this.project_manager.active_file == file) {
 				file.pending_update = true;
-				if (file.buffer.get_text() != before) {
-					file.buffer.replace_text(before);
-				}
 				if (edit.edits.size == 0) {
 					file.staged_edits.clear();
 					file.buffer.replace_text(edit.source_text);

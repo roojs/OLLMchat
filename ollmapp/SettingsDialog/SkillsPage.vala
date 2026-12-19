@@ -43,7 +43,7 @@ namespace OLLMapp.SettingsDialog
 
 		private Gtk.ScrolledWindow scrolled_window;
 		private Adw.PreferencesGroup group;
-		private Gtk.Box boxed_list;
+		private Gtk.ListBox boxed_list;
 		private Gtk.PopoverMenu export_menu;
 		private Rows.SkillRow menu_skill;
 		private Gee.HashMap<string, Rows.SkillRow> skill_rows {
@@ -79,7 +79,9 @@ namespace OLLMapp.SettingsDialog
 				css_classes = { "caption", "dim-label" }
 			};
 			this.group = new Adw.PreferencesGroup();
-			this.boxed_list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+			this.boxed_list = new Gtk.ListBox() {
+				selection_mode = Gtk.SelectionMode.NONE
+			};
 			this.group.add(this.boxed_list);
 
 			var content = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);

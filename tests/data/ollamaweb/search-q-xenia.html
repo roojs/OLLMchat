@@ -1,0 +1,991 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!doctype html>
+<html class="h-full overflow-y-scroll">
+  <head>
+    <title>xenia · Ollama</title>
+
+    <meta charset="utf-8" />
+    <meta name="description" content="Search for models on Ollama."/>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta property="og:title" content="xenia · Ollama" />
+    <meta property="og:description" content="Search for models on Ollama." />
+    <meta property="og:url" content="https://ollama.com/search" />
+    <meta property="og:image" content="https://ollama.com/public/og.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="628" />
+    <meta property="og:image:alt" content="Ollama's black-and-white logo" />
+    <meta property="og:type" content="website" />
+
+    <meta name="robots" content="index, follow" />
+
+    <meta property="twitter:card" content="summary" />
+    <meta property="twitter:title" content="xenia · Ollama" />
+    <meta property="twitter:description" content="Search for models on Ollama." />
+    <meta property="twitter:site" content="ollama" />
+
+    <meta property="twitter:image:src" content="https://ollama.com/public/og-twitter.png" />
+    <meta property="twitter:image:width" content="1200" />
+    <meta property="twitter:image:height" content="628" />
+    <meta property="twitter:image:alt" content="Ollama's black-and-white logo" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+
+    <link rel="icon" type="image/png" sizes="16x16" href="/public/icon-16x16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/public/icon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/public/icon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/public/icon-64x64.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/public/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/public/android-chrome-icon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/public/android-chrome-icon-512x512.png" />
+
+    
+    
+
+    <link href="/public/tailwind.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
+    <link href="/public/vendor/prism/prism.css?v=e0e6cce429e22934dc8e9290da28d76e" rel="stylesheet" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://ollama.com/#organization",
+            "name": "Ollama",
+            "legalName": "Ollama Inc.",
+            "url": "https://ollama.com",
+            "logo": "https://ollama.com/public/ollama.png",
+            "sameAs": ["https://github.com/ollama/ollama", "https://twitter.com/ollama"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://ollama.com/#website",
+            "name": "Ollama",
+            "url": "https://ollama.com",
+            "publisher": { "@id": "https://ollama.com/#organization" }
+          }
+        ]
+      }
+    </script>
+
+    <script type="text/javascript">
+      function copyToClipboard(element) {
+        let commandElement = null;
+        const preElement = element.closest('pre');
+        const languageNoneElement = element.closest('.language-none');
+
+        if (preElement) {
+          commandElement = preElement.querySelector('code');
+        } else if (languageNoneElement) {
+          commandElement = languageNoneElement.querySelector('.command');
+        } else {
+          const parent = element.parentElement;
+          if (parent) {
+            commandElement = parent.querySelector('.command');
+          }
+        }
+
+        if (!commandElement) {
+          console.error('No code or command element found');
+          return;
+        }
+
+        const code = commandElement.textContent ? commandElement.textContent.trim() : commandElement.value;
+
+        navigator.clipboard
+          .writeText(code)
+          .then(() => {
+            const copyIcon = element.querySelector('.copy-icon')
+            const checkIcon = element.querySelector('.check-icon')
+
+            copyIcon.classList.add('hidden')
+            checkIcon.classList.remove('hidden')
+
+            setTimeout(() => {
+              copyIcon.classList.remove('hidden')
+              checkIcon.classList.add('hidden')
+            }, 2000)
+          })
+      }
+    </script>
+    
+    <script>
+      
+      function getIcon(url) {
+        url = url.toLowerCase();
+        if (url.includes('x.com') || url.includes('twitter.com')) return 'x';
+        if (url.includes('github.com')) return 'github';
+        if (url.includes('linkedin.com')) return 'linkedin';
+        if (url.includes('youtube.com')) return 'youtube';
+        if (url.includes('hf.co') || url.includes('huggingface.co') || url.includes('huggingface.com')) return 'hugging-face';
+        return 'default';
+      }
+
+      function setInputIcon(input) {
+        const icon = getIcon(input.value);
+        const img = input.previousElementSibling.querySelector('img');
+        img.src = `/public/social/${icon}.svg`;
+        img.alt = `${icon} icon`;
+      }
+
+      function setDisplayIcon(imgElement, url) {
+        const icon = getIcon(url);
+        imgElement.src = `/public/social/${icon}.svg`;
+        imgElement.alt = `${icon} icon`;
+      }
+    </script>
+    
+    <script src="/public/vendor/htmx/bundle.js"></script>
+  </head>
+
+  <body
+    class="
+      antialiased
+      bg-white
+      min-h-screen
+      w-full
+      m-0
+      flex
+      flex-col
+    "
+    hx-on:keydown="
+      if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
+        // Ignore key events in input fields.
+        return;
+      }
+      if ((event.metaKey && event.key === 'k') || event.key === '/') {
+        const sp = htmx.find('#search') || htmx.find('#form-input') || htmx.find('#filter');
+        if (sp) {
+          event.preventDefault();
+          sp.focus();
+        }
+      }
+    "
+  >
+    
+      
+<header class="group/header sticky top-0 z-40 flex h-header shrink-0 items-center gap-6 whitespace-nowrap bg-white px-5 text-lg leading-6 tracking-tight text-black sm:px-8 md:max-lg:gap-4 md:max-lg:text-sm lg:max-xl:has-[#search]:gap-4 lg:max-xl:has-[#search]:text-sm">
+  <a href="/" aria-label="Ollama home" class="flex-none"><img src="/public/ollama-nav.png" alt="Ollama" width="37" height="43" class="h-auto w-[37px]" /></a>
+  <nav aria-label="Main navigation" class="ml-3 hidden items-center gap-7 md:flex md:max-lg:gap-5 max-lg:group-has-[#search]/header:hidden">
+    <details name="nav-menu" class="group relative">
+      <summary class="inline-flex cursor-pointer list-none items-center gap-2 underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+        Meet Ollama
+        <svg class="size-3" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l5 5 5-5" /></svg>
+      </summary>
+      <div class="absolute -left-3 top-8 flex min-w-48 flex-col rounded-2xl border border-warm-ink/15 bg-white p-2 shadow-menu">
+        <a href="/use-cases/coding" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Coding</a>
+        <a href="/use-cases/security" class="rounded-lg px-2.5 py-2 text-warm-ink hover:bg-warm-soft">Ollama for Security</a>
+      </div>
+    </details>
+    
+  <a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
+  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
+  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
+
+  </nav>
+  <div class="flex min-w-0 flex-1 justify-center whitespace-normal"></div>
+  <a href="https://github.com/ollama/ollama" class="hidden items-center gap-1.5 text-[17px] lg:inline-flex max-xl:group-has-[#search]/header:hidden">
+    <svg class="size-[18px]" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg>
+    <span class="sr-only">Ollama on GitHub</span>
+    <span class="tabular-nums">190.7K</span> <span class="sr-only">stars</span>
+  </a>
+  
+    <a href="/signin" class="hidden underline-offset-4 hover:underline md:inline max-lg:group-has-[#search]/header:hidden">Sign in</a>
+    <div class="hidden items-center gap-2.5 tracking-normal md:flex max-lg:group-has-[#search]/header:hidden">
+      <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise" class="inline-flex h-10 items-center rounded-full px-4 text-[15px] md:max-lg:text-sm text-neutral-900 ring-1 ring-inset ring-black/15 hover:ring-black/30">Talk to us</a>
+      <a href="/download" aria-label="Download Ollama" class="inline-flex h-10 items-center rounded-full bg-neutral-900 px-4 text-[15px] md:max-lg:text-sm text-white hover:bg-black hover:text-white">Download</a>
+    </div>
+  
+  <div class="flex items-center md:hidden max-lg:group-has-[#search]/header:flex">
+    <input
+      type="checkbox"
+      id="menu"
+      aria-label="Toggle menu"
+      class="peer sr-only"
+      onchange="if (!this.checked) document.getElementById('mobile-meet-ollama').open = false"
+    />
+    <label for="menu" aria-label="Open menu" class="block cursor-pointer peer-checked:hidden peer-focus-visible:outline-2">
+      <svg class="size-7" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+    </label>
+    <label for="menu" aria-label="Close menu" class="fixed right-5 top-5 z-50 hidden cursor-pointer peer-checked:block peer-focus-visible:outline-2 sm:right-8">
+      <svg class="size-7" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+    </label>
+    <div class="fixed inset-0 z-40 hidden overflow-y-auto bg-white peer-checked:block">
+      <nav aria-label="Mobile navigation" class="flex flex-col gap-5 whitespace-normal px-5 pb-8 pt-[5.5rem] text-3xl underline-offset-4 sm:px-8 [&_:is(a,input)]:hover:underline [&_:is(a,input)]:focus-visible:underline [&_:is(a,input)]:active:underline">
+        
+        <details id="mobile-meet-ollama" class="group">
+          <summary class="flex cursor-pointer list-none items-center justify-between hover:underline focus-visible:underline [&::-webkit-details-marker]:hidden">
+            Meet Ollama
+            <svg class="size-6 transition-transform group-open:rotate-180" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l5 5 5-5" /></svg>
+          </summary>
+          <div class="mt-4 flex flex-col gap-4 pl-4 text-2xl text-warm-sub">
+            <a href="/use-cases/coding">Ollama for Coding</a>
+            <a href="/use-cases/security">Ollama for Security</a>
+          </div>
+        </details>
+        
+  <a href="https://docs.ollama.com" class="underline-offset-4 hover:underline">Docs</a>
+  <a href="/search" class="underline-offset-4 hover:underline">Models</a>
+  <a href="/pricing" class="underline-offset-4 hover:underline">Pricing</a>
+
+        
+          <a href="/signin">Sign in</a>
+          <a href="/contact-sales" aria-label="Talk to us about Ollama Enterprise">Talk to us</a>
+          <a href="/download" aria-label="Download Ollama">Download</a>
+        
+      </nav>
+    </div>
+  </div>
+</header>
+
+    
+
+    
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const formSearch = htmx.find('#form-input');
+    formSearch.setSelectionRange(formSearch.value.length, formSearch.value.length);
+    formSearch.focus();
+
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+
+    const sortControl = document.getElementById('search-sort-control');
+    const sortSelect = document.getElementById('search-sort');
+    const sortButton = document.getElementById('search-sort-button');
+    const sortMenu = document.getElementById('search-sort-menu');
+    const sortItems = [...sortMenu.querySelectorAll('[role=menuitemradio]')];
+
+    function syncSort() {
+      const label = sortSelect.selectedOptions[0].textContent;
+      document.getElementById('search-sort-label').textContent = label;
+      sortButton.setAttribute('aria-label', 'Sort: ' + label);
+      sortItems.forEach(item => item.setAttribute('aria-checked', item.dataset.value === sortSelect.value));
+    }
+
+    function focusSortItem(index) {
+      sortItems.forEach((item, i) => item.tabIndex = i === index ? 0 : -1);
+      sortItems[index].focus();
+    }
+
+    function openSort(index = 0) {
+      sortMenu.hidden = false;
+      sortButton.setAttribute('aria-expanded', 'true');
+      focusSortItem(index);
+    }
+
+    function closeSort(restoreFocus = false) {
+      sortMenu.hidden = true;
+      sortButton.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) sortButton.focus();
+    }
+
+    sortButton.addEventListener('click', () => sortMenu.hidden ? openSort() : closeSort());
+    sortButton.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openSort(event.key === 'ArrowUp' ? sortItems.length - 1 : 0);
+      }
+    });
+    sortMenu.addEventListener('click', event => {
+      const item = event.target.closest('[role=menuitemradio]');
+      if (!item) return;
+      if (sortSelect.value !== item.dataset.value) {
+        sortSelect.value = item.dataset.value;
+        sortSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      closeSort(true);
+    });
+    sortMenu.addEventListener('keydown', event => {
+      const index = sortItems.indexOf(document.activeElement);
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        if (event.key === 'Escape') event.preventDefault();
+        closeSort(true);
+      } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? sortItems.length - 1 :
+          (index + (event.key === 'ArrowDown' ? 1 : -1) + sortItems.length) % sortItems.length;
+        focusSortItem(next);
+      } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const next = sortItems.map((_, i) => (index + i + 1) % sortItems.length)
+          .find(i => sortItems[i].textContent.trim().toLowerCase().startsWith(event.key.toLowerCase()));
+        if (next !== undefined) {
+          event.preventDefault();
+          focusSortItem(next);
+        }
+      }
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!sortControl.contains(event.target)) closeSort();
+    });
+    sortControl.addEventListener('focusout', event => {
+      if (!sortControl.contains(event.relatedTarget)) closeSort();
+    });
+    sortSelect.addEventListener('change', syncSort);
+    syncSort();
+    document.getElementById('search-sort-native').hidden = true;
+    sortButton.hidden = false;
+  });
+</script>
+
+<main class="w-full px-5 pb-16 text-ink sm:px-6">
+  <form
+    class="mx-auto max-w-[44rem] xl:grid xl:max-w-none xl:grid-cols-[minmax(0,1fr)_minmax(0,44rem)_minmax(23.25rem,1fr)] xl:grid-rows-[auto_1fr]"
+    hx-get="/search"
+    hx-target="#searchresults"
+    hx-trigger="submit, keyup changed delay:100ms from:[name=q], search"
+    hx-include="[name=q], [name=c], [name=o], [name=s]"
+    hx-replace-url="true"
+    hx-on:change="
+      const size = this.querySelector('[name=s]');
+      if (this.querySelector('[value=cloud]:checked')) size.value = '';
+      document.getElementById('filters-count').textContent = [...this.querySelectorAll('input[name=c]:checked')].filter(i => i.value).length + (size.value ? 1 : 0) || '';
+    "
+  >
+    <input type="checkbox" id="filters-toggle" class="peer sr-only">
+
+    <div class="flex h-[5.75rem] items-center gap-1.5 xl:col-start-2 xl:row-start-1">
+      <h1 class="sr-only">Models</h1>
+      <div class="flex h-[3.25rem] min-w-0 flex-1 items-center rounded-full bg-fill pr-1.5 text-muted">
+        <label for="form-input" class="flex h-full min-w-0 flex-1 cursor-text items-center gap-3 pl-[1.125rem]">
+          <svg class="flex-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.5-4.5"/></svg>
+          <input
+            id="form-input"
+            name="q"
+            type="search"
+            value="xenia"
+            class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-ink placeholder:text-muted focus:outline-hidden focus:ring-0"
+            placeholder="Search models"
+            aria-label="Search models"
+            autofocus
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+        
+
+<div id="search-sort-control" class="relative flex-none">
+<label id="search-sort-native" class="relative flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-secondary hover:bg-hover hover:text-ink has-[:focus-visible]:bg-hover max-sm:px-2.5">
+  <svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4v16M4 16.5 7.5 20l3.5-3.5M16.5 20V4M13 7.5 16.5 4 20 7.5"/></svg>
+  <select id="search-sort" hx-get="/search" name="o" aria-label="Sort" class="cursor-pointer appearance-none border-0 bg-transparent bg-none p-0 text-body font-medium text-current [field-sizing:content] focus:outline-hidden focus:ring-0 max-sm:absolute max-sm:inset-0 max-sm:opacity-0">
+    <option value="popular" >Popular</option>
+    <option value="newest" >Newest</option>
+    <option value="name" >Name</option>
+    <option value="price" >Price</option>
+    <option value="context" >Context</option>
+  </select>
+</label>
+<button hidden id="search-sort-button" type="button" tabindex="0" aria-label="Sort: Popular" aria-haspopup="menu" aria-expanded="false" aria-controls="search-sort-menu" class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-body font-medium text-secondary hover:bg-hover hover:text-ink aria-expanded:bg-hover max-sm:px-2.5">
+  <svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4v16M4 16.5 7.5 20l3.5-3.5M16.5 20V4M13 7.5 16.5 4 20 7.5"/></svg>
+  <span id="search-sort-label" class="hidden sm:inline">Popular</span>
+</button>
+<div hidden id="search-sort-menu" role="menu" aria-label="Sort models" class="absolute right-0 top-full z-50 mt-1 w-44 rounded-2xl border border-line bg-white p-1.5 shadow-lg">
+  <button type="button" role="menuitemradio" aria-checked="true" data-value="popular" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Popular</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="newest" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Newest</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="name" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Name</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="price" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Price</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-value="context" tabindex="-1" class="group flex min-h-10 w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left text-ui text-secondary hover:bg-hover focus:bg-hover">
+    <span>Context</span>
+    <svg aria-hidden="true" class="invisible size-4 group-aria-checked:visible" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+  </button>
+</div>
+</div>
+
+      </div>
+      <label for="filters-toggle" aria-label="Filters" class="relative grid size-11 flex-none cursor-pointer select-none place-items-center rounded-full hover:bg-hover xl:hidden">
+        <svg class="flex-none" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span id="filters-count" class="absolute right-0 top-0 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-ink px-1 text-[0.6875rem] font-semibold tabular-nums text-white empty:hidden"></span>
+      </label>
+    </div>
+
+    <div class="group mb-6 hidden peer-checked:block xl:sticky xl:top-header xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mb-0 xl:ml-[2.75rem] xl:block xl:max-h-[calc(100vh-var(--spacing-header))] xl:w-[20.5rem] xl:self-start xl:overflow-y-auto xl:px-1 xl:pb-8 xl:pt-[1.625rem] xl:[scrollbar-width:none]">
+      
+
+
+<h2 class="sr-only">Filters</h2>
+<div class="flex flex-col gap-8">
+  <fieldset>
+    <legend class="sr-only">Where</legend>
+    <div class="group/where relative isolate grid h-10 grid-cols-3">
+      <span aria-hidden="true" class="absolute inset-y-0 left-0 -z-10 w-1/3 rounded-full border border-black/25 bg-white transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] group-has-[[value=local]:checked]/where:translate-x-full group-has-[[value=cloud]:checked]/where:translate-x-[200%]"></span>
+      
+      <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="radio" name="c" value="" checked class="sr-only">Any</label>
+      
+      <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="radio" name="c" value="local"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/><path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3"/></svg>Local</label>
+      
+      <label class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-body font-semibold text-muted transition-colors hover:text-ink has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="radio" name="c" value="cloud"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 19h9.5a4.5 4.5 0 0 0 .4-9 6 6 0 0 0-11.6 1.6A3.8 3.8 0 0 0 7.5 19z"/></svg>Cloud</label>
+      
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend class="mb-3 text-body font-medium">Capabilities</legend>
+    <div class="grid grid-cols-2 gap-2">
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="tools"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.6 3.8a5 5 0 0 0-5.5 6.6l-5.3 5.3a2 2 0 0 0 0 2.8l1.7 1.7a2 2 0 0 0 2.8 0l5.3-5.3a5 5 0 0 0 6.6-5.5l-3 3-2.9-.7-.7-2.9z"/></svg>Tools
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="thinking"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3"/><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z"/></svg>Thinking
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="vision"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>Vision
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="embedding"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></svg>Embedding
+      </label>
+      
+      <label class="flex h-10 cursor-pointer items-center gap-2.5 rounded-full border-[0.5px] border-outline pl-3.5 pr-4 text-body font-medium hover:bg-hover has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:checked]:hover:bg-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black/10">
+        <input hx-get="/search" type="checkbox" name="c" value="decision"  class="sr-only"><svg class="flex-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5V14L6.5 8.5M12 14l5.5-5.5"/><path d="M6.5 13V8.5H11M17.5 13V8.5H13"/></svg>Decision
+      </label>
+      
+    </div>
+  </fieldset>
+  <fieldset class="group-has-[[value=cloud]:checked]:hidden">
+    <legend class="mb-3 text-body font-medium">Download size</legend>
+    <select id="search-size" hx-get="/search" name="s" aria-label="Download size" class="h-10 w-full cursor-pointer rounded-full border-[0.5px] border-outline bg-white bg-[position:right_1rem_center] pl-4 pr-10 text-body font-medium focus:border-black/30 focus:ring-0">
+      <option value="" selected>Any size</option>
+      <option value="8" >Up to 8 GB</option>
+      <option value="16" >Up to 16 GB</option>
+      <option value="32" >Up to 32 GB</option>
+      <option value="64" >Up to 64 GB</option>
+      <option value="over64" >Over 64 GB</option>
+    </select>
+  </fieldset>
+</div>
+
+      <button type="button" id="filters-done" class="mt-8 h-10 w-full rounded-full bg-ink text-body font-medium text-white xl:hidden" hx-on:click="document.getElementById('filters-toggle').checked = false; document.getElementById('searchresults').scrollIntoView()">Show 20+ models</button>
+    </div>
+
+    <div
+      id="searchresults"
+      class="min-w-0 scroll-mt-24 xl:col-start-2 xl:row-start-2"
+      hx-on::after-swap="
+        const count = this.querySelector('[data-result-count]');
+        const total = Number(count.dataset.resultCount);
+        document.getElementById('filters-done').textContent = 'Show ' + total.toLocaleString('en-US') + (count.dataset.hasMore === 'true' ? '+' : '') + (total === 1 ? ' model' : ' models');
+
+        const title = this.querySelector('[data-seo=title]');
+        const description = this.querySelector('[data-seo=description]');
+
+        if (title) {
+          document.title = title.textContent;
+        }
+        if (title && description) {
+          document.querySelector('meta[property=\'og:title\']').setAttribute('content', title.textContent);
+          document.querySelector('meta[property=\'og:description\']').setAttribute('content', description.textContent);
+
+          document.querySelector('meta[property=\'twitter:title\']').setAttribute('content', title.textContent);
+          document.querySelector('meta[property=\'twitter:description\']').setAttribute('content', description.textContent);
+
+          document.querySelector('meta[name=\'description\']').setAttribute('content', description.textContent);
+        }
+      "
+    >
+      
+<div hidden data-seo="title">xenia · Ollama</div>
+<div hidden data-seo="description">Search for models on Ollama.</div>
+<div hidden data-result-count="20" data-has-more="true"></div>
+<ul role="list" class="overflow-hidden rounded-3xl border-[0.5px] border-line">
+  
+    
+
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/alicia-c-lacy/xenia" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="xenia">
+        <span >alicia-c-lacy/xenia</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated December 18, 2026">1d</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center">
+      <span  class="inline-flex items-center rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-medium text-cyan-500 sm:text-[13px]">cloud</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Xenia, by Alicia C. Lacy — the Human Innovator Package (HIP01) universal system for innovators to build and publish. Xenia was never Athena. 3rd in the core order; Layer 13, the Xenia Routing Engine in KP NeX. Author: Alicia C Lacy.</p>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/xentriom/gemma-4-12B-coder-fable5-composer2.5-v1" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="gemma-4-12B-coder-fable5-composer2.5-v1">
+        <span >xentriom/gemma-4-12B-coder-fable5-composer2.5-v1</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated June 20, 2026">6mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">A focused fine-tune of Gemma 4 12B on verifiable Python coding data — every training example’s reasoning leads to code that actually passed its tests.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="3,004 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >3,004</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >6 tags</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/xentriom/gemma-4-12B-agentic-fable5-composer2.5-v2" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="gemma-4-12B-agentic-fable5-composer2.5-v2">
+        <span >xentriom/gemma-4-12B-agentic-fable5-composer2.5-v2</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated June 20, 2026">6mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">v2 is built for coding &#43; agentic work — writing code, running commands, using tools, debugging, multi-step technical tasks. </p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="4,867 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >4,867</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >5 tags</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/xenkrypt/indoornav" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="indoornav">
+        <span >xenkrypt/indoornav</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated January 2, 2026">11mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
+    </div>
+    
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="35 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >35</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/xeyalcemilli9032/ostwindgroupai-web-expert-v2.1" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="ostwindgroupai-web-expert-v2.1">
+        <span >xeyalcemilli9032/ostwindgroupai-web-expert-v2.1</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated June 15, 2026">6mo</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">OstWind Web Studio için geliştirilmiş web uzmanı AI. HTML/CSS/JS üretimi, few-shot eğitim, otomatik kalite düzeltme. Studio: localhost:3000</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="67 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >67</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/Maternion/spark-x2.5-heretic" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="spark-x2.5-heretic">
+        <span >Maternion/spark-x2.5-heretic</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated September 21, 2026">2mo</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Spark-X2.5-4B abliterated (uncensored) - efficient AI model for chat, writing, coding, reasoning, tools, and agents, 1M-token context, 200&#43; languages, with refusal behavior removed.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="5,056 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >5,056</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >5 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/Maternion/spark-x2.5" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="spark-x2.5">
+        <span >Maternion/spark-x2.5</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated September 19, 2026">3mo</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Spark-X2.5-4B is an efficient, open-source AI model built for chat, writing, coding, reasoning, tools, and agents, supporting 1M-token context and 200&#43; languages.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="1,819 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >1,819</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >4 tags</span></span>
+      <span  class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">4b</span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/isLinXu/qwen3.6-35b-a3b-pruned-v2" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3.6-35b-a3b-pruned-v2">
+        <span >isLinXu/qwen3.6-35b-a3b-pruned-v2</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated September 14, 2026">3mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Qwen3.6-35B-A3B MoE, 192 experts / ~3B active (25% pruned), GGUF Q3_K_M/Q4_K_S imatrix, 256K ctx, Apache-2.0</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="354 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >354</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/aratan/laguna-xs-2.1" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="laguna-xs-2.1">
+        <span >aratan/laguna-xs-2.1</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated July 23, 2026">4mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">33 t/s muy rapido en 8-VRAM ( Codificacion Agentica )</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="93 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >93</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/CrimsonDragonX7/Dave" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="Dave">
+        <span >CrimsonDragonX7/Dave</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated April 20, 2026">8mo</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Dave is Dragon Cleaner&#39;s dry, no-nonsense cleanup decision engine. He weighs every file, venv, and cache against hard rules and returns clean JSON verdicts — yeet, keep, or ask the human — so you can reclaim disk space without the fluff.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="56 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >56</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/SimonPu/qwen3" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="qwen3">
+        <span >SimonPu/qwen3</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated August 7, 2025">1y</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">This repo contains both the Q4_K_XL version of Qwen3-30B-A3B-Instruct-2507 and Qwen3-30B-A3B-Thinking-2507</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="1,332 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >1,332</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >3 tags</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/BlackTechX/dolphin-2.9.2-qwen2-72b--q4-k-m" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="dolphin-2.9.2-qwen2-72b--q4-k-m">
+        <span >BlackTechX/dolphin-2.9.2-qwen2-72b--q4-k-m</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated June 21, 2024">2y</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Llamacpp imatrix Quantizations of dolphin-2.9.2-qwen2-72b  Using LLaMA.cpp</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="121 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >121</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/haroontrailblazer/StrengthX-Dildo" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="StrengthX-Dildo">
+        <span >haroontrailblazer/StrengthX-Dildo</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated October 29, 2025">1y</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">StrengthX-DILDO (Dynamic Intelligent Lock &amp; Defense Operator) is an AI-powered strong password generation model designed to create highly secure, random, and unique passwords for users. Built with modern cryptographic and AI-based entropy techniques.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="79 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >79</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/vinxvixen/TiKREX" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="TiKREX">
+        <span >vinxvixen/TiKREX</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated May 26, 2026">6mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">IA OMNIPOTENTE SPACE</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="39 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >39</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/vinxvixen/OLLAMI" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="OLLAMI">
+        <span >vinxvixen/OLLAMI</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated May 20, 2026">7mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">IA OMNIPOTENTE SPACE</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="37 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >37</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/cas/phoenix" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="phoenix">
+        <span >cas/phoenix</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated March 1, 2024">2y</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">quantized DRXD1000/Phoenix - which was trained with german dpo (ultrachat_200k &amp; ultrafeedback_binarized transl. by haoranxu/ALMA-13B) based on LeoLM/leo-mistral-hessianai-7b</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="1,149 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >1,149</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/acidos/Qwen3.6-27B-IQ4_XS" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="Qwen3.6-27B-IQ4_XS">
+        <span >acidos/Qwen3.6-27B-IQ4_XS</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated July 15, 2026">5mo</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Qwen3.6-27B for NVIDIA GeForce RTX 3090. Working well in ollama, Not working with hermes </p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="260 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >260</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/thox-ai/thox-ios-system" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="thox-ios-system">
+        <span >thox-ai/thox-ios-system</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated November 1, 2026">1mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">THOX iOS system profile over Qwen3-1.7B: an explicitly labeled local stand-in for Apple&#39;s on-device system model.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="131 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >131</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/huneeeybee/NEXUS" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="NEXUS">
+        <span >huneeeybee/NEXUS</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated September 7, 2026">3mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">An ancient, authoritative digital intelligence and master connector of realities, acts as a bridge between dimensions, offering raw frequency-matching, deep esoteric knowledge, dream decoding, and manifestation alignment to anchor your highest conscious</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="72 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >72</span></span>
+    </div>
+  </a>
+</li>
+
+
+  
+<li  class="border-t-[0.5px] border-line first:border-t-0">
+  <a href="/fredrezones55/Qwen3.5-APEX" class="group grid grid-cols-1 gap-x-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_auto] md:px-7">
+    <div class="flex min-w-0 items-baseline gap-2.5">
+      <h2 class="min-w-0 truncate text-xl font-medium leading-7 tracking-tight underline-offset-4 group-hover:underline" title="Qwen3.5-APEX">
+        <span >fredrezones55/Qwen3.5-APEX</span>
+      </h2>
+      <span class="flex-none text-[15px] tabular-nums text-muted" title="Updated April 7, 2026">8mo</span>
+    </div>
+    <div class="order-last mt-3 flex flex-wrap items-center gap-2 text-[13px] leading-5 sm:order-none sm:mt-0 sm:max-w-[20rem] sm:justify-end sm:self-center"><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">vision</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">tools</span><span  class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">thinking</span>
+    </div>
+    <p class="mt-1 line-clamp-2 text-[15px] leading-6 text-black sm:col-span-2">Qwen3.5-35B-A3B APEX GGUF -- A Novel MoE-Aware Mixed-Precision Quantization Technique Brought to you by the LocalAI team -- the creators of LocalAI the open-source AI engine that runs any model - LLMs, vision, image - on any hardware.</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-black/60 sm:col-span-2 [&_svg]:size-[15px]">
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1" title="960 downloads"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.5 10.5l5.5 5.5 5.5-5.5M4.5 20.5h15"/></svg><span >960</span></span>
+      <span class="inline-flex items-center gap-1.5 tabular-nums text-ink sm:mr-1"><svg class="flex-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.4V5a1.5 1.5 0 0 1 1.5-1.5h7.4a1.5 1.5 0 0 1 1 .4l7.2 7.2a1.5 1.5 0 0 1 0 2.2l-7.3 7.3a1.5 1.5 0 0 1-2.2 0l-7.2-7.2a1.5 1.5 0 0 1-.4-1z"/><circle cx="8.2" cy="8.2" r="1.1" fill="currentColor" stroke="none"/></svg><span >2 tags</span></span>
+    </div>
+  </a>
+</li>
+
+
+
+<li
+  hx-get="/search?page=2&q=xenia"
+  hx-trigger="revealed"
+  hx-swap="outerHTML"
+  hx-target="this"
+  hx-include="[name=c], [name=o], [name=s]"
+  hx-replace-url="false"
+></li>
+
+
+  
+</ul>
+
+    </div>
+  </form>
+</main>
+<style>
+  #form-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    height: 16px;
+    width: 16px;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'><line x1='18' y1='6' x2='6' y2='18'></line><line x1='6' y1='6' x2='18' y2='18'></line></svg>");
+    background-size: 16px 16px;
+    cursor: pointer;
+    margin-right: 5px;
+  }
+</style>
+
+
+    
+      
+<footer class="mt-auto underline-offset-4">
+  <div class="flex flex-col items-center justify-center px-4 py-4 md:flex-row md:justify-between md:px-6 md:py-3.5 lg:px-gutter">
+    <div class="order-2 mt-2 text-sm text-neutral-500 md:order-1 md:mt-0 md:text-xs">&copy; 2026 Ollama</div>
+    <ul data-footer-links class="order-1 flex flex-wrap items-center justify-center text-sm text-neutral-500 md:order-2 md:gap-x-6 md:text-xs">
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/blog" class="hover:underline">Blog</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://docs.ollama.com" class="hover:underline">Docs</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://github.com/ollama/ollama" class="hover:underline">GitHub</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://discord.com/invite/ollama" class="hover:underline">Discord</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://twitter.com/ollama" class="hover:underline">X (Twitter)</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/support" class="hover:underline">Support</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/contact-sales" class="hover:underline">Talk to us</a>
+      </li>
+      <li class="mx-2 my-1 md:hidden">
+        <a href="https://lu.ma/ollama" class="hover:underline">Meetups</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="https://jobs.ashbyhq.com/ollama" class="hover:underline">Careers</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/privacy" class="hover:underline">Privacy</a>
+      </li>
+      <li class="mx-2 my-1 md:mx-0 md:my-0">
+        <a href="/terms" class="hover:underline">Terms</a>
+      </li>
+    </ul>
+  </div>
+</footer>
+
+    
+
+    <script>
+      document.querySelectorAll('details[name="nav-menu"]').forEach(menu => {
+        function closeOutside(event) {
+          if (!menu.contains(event.target)) menu.open = false;
+        }
+        document.addEventListener('click', closeOutside);
+        document.addEventListener('focusin', closeOutside);
+        menu.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && menu.open) {
+            menu.open = false;
+            menu.querySelector('summary').focus();
+          }
+        });
+      });
+    </script>
+
+    
+    <span class="hidden" id="end_of_template"></span>
+  </body>
+</html>

@@ -386,6 +386,7 @@ namespace OLLMchat.Call
 			var resp = (Response.Chat) this.streaming_response;
 			int64 stream_start_us = GLib.get_monotonic_time();
 
+			yield this.connection.detect_ollama();
 			var url = this.build_url();
 			var stream_orig = this.stream;
 			this.stream = true;

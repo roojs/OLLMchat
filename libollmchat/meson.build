@@ -86,6 +86,7 @@ ollmchat_ollama_src = [version_vala] + files([
   'ApplicationInterface.vala',
   'ChatDesktopInterface.vala',
   'Settings/Connection.vala',
+  'Settings/ConnectionList.vala',
   'Settings/SearchFault.vala',
   'Settings/ModelUsage.vala',
   'Settings/ConnectionModels.vala',

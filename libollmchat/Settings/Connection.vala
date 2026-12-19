@@ -299,6 +299,7 @@ namespace OLLMchat.Settings
 			
 			// Get list of models from API (replicates original: yield this.models())
 			var models_list = yield client.models();
+			yield this.detect_ollama();
 			
 			// Track which models are still available
 			var current_model_names = new Gee.HashSet<string>();
@@ -311,6 +312,11 @@ namespace OLLMchat.Settings
 				}
 				current_model_names.add(model.name);
 				model.connection = this;
+
+				if (this.ollama_native != 1) {
+					this.models.set(model.name, model);
+					continue;
+				}
 
 				// Skip if model already exists in cache
 				if (this.models.has_key(model.name)) {

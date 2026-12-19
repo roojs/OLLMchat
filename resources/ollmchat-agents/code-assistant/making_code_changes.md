@@ -1,8 +1,6 @@
 # Making Code Changes Guidelines
 
-When making code changes, NEVER output code to the USER, unless requested. Instead use the edit mode tool to implement the change.
-
-File creates and edits follow the `<<write>>` instructions in the system message. Do not call edit_mode.
+When making code changes, NEVER output code to the USER, unless requested. Put each create or edit in a `<<write>>` block as the system message describes.
 
 It is *EXTREMELY* important that your generated code can be run immediately by the USER. To ensure this, follow these instructions carefully:
 

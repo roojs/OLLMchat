@@ -562,16 +562,16 @@ button.chat-composer-send label {
 }
 
 /* 1.30 footer — flat model dropdown structure only (no fill / no color tints) */
-.chat-bar-model > button {
+button.chat-bar-model {
 	background: none;
 	border: none;
 	box-shadow: none;
 	outline: none;
 }
 
-.chat-bar-model > button:hover,
-.chat-bar-model > button:checked,
-.chat-bar-model > button:active {
+button.chat-bar-model:hover,
+button.chat-bar-model:checked,
+button.chat-bar-model:active {
 	background: none;
 	box-shadow: none;
 }

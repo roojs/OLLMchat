@@ -64,8 +64,10 @@ namespace OLLMapp
 			this.mcp_registry = new OLLMmcp.Registry();
 			this.tools_registry.init_config();
 			this.mcp_registry.init_config();
+#if !MACOS
 			typeof(OLLMwebkit.Tool).ensure();
 			OLLMchat.Tool.BaseTool.register_config(typeof(OLLMwebkit.Tool));
+#endif
 
 		OLLMrpc.rpc_register();
 		OLLMfiles.rpc_register();
@@ -78,7 +80,9 @@ namespace OLLMapp
 			if (this.config.loaded) {
 				this.tools_registry.setup_config_defaults(this.config);
 				this.mcp_registry.setup_config_defaults(this.config);
+#if !MACOS
 				(new OLLMwebkit.Tool()).setup_tool_config_default(this.config);
+#endif
 			}
 			
 			// One main window per process (wire types register in ctor above)
@@ -134,12 +138,14 @@ namespace OLLMapp
 #if LINUX
 		GLib.Environment.set_variable("GTK_A11Y", "atspi", false);
 #endif
+#if !MACOS
 		OLLMwebkit.WebDriver.instance = new OLLMwebkit.WebDriver();
 		try {
 			OLLMwebkit.WebDriver.instance.prepare();
 		} catch (GLib.Error e) {
 			GLib.warning("%s", e.message);
 		}
+#endif
 		var app = new OllmchatApplication();
 		return app.run(args);
 	}

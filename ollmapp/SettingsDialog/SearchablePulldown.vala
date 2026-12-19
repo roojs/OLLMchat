@@ -106,6 +106,7 @@ namespace OLLMapp.SettingsDialog
 		 */
 		public void set_text(string text)
 		{
+			this.last_search_text = text;
 			this.entry.text = text;
 		}
 		
@@ -176,8 +177,8 @@ namespace OLLMapp.SettingsDialog
 			// Connect to activate signal - this is called when user clicks an item
 			this.list.activate.connect((position) => {
 				this.set_popup_visible(false);
+				this.set_text("");
 				this.item_selected(position);
-				this.entry.text = "";
 			});
 			
 			this.scrolled_window.child = this.list;
@@ -533,8 +534,8 @@ namespace OLLMapp.SettingsDialog
 				if (pos == Gtk.INVALID_LIST_POSITION) {
 					return true; // Consume the event
 				}
+				this.set_text("");
 				this.item_selected(pos);
-				this.entry.text = "";
 				return true; // Consume the event
 			}
 			

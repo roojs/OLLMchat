@@ -77,7 +77,7 @@ ocmcp_vapi_vapidirs = [
   '--vapidir', meson.current_build_dir() / '..' / 'libollamaweb',
   '--vapidir', meson.current_build_dir() / '..' / 'libocbwrap',
   '--vapidir', meson.current_source_dir() / '../vapi',
-  '--vapidir', '/usr/share/vala/vapi',
+  '--vapidir', vala_system_vapidir,
 ]
 
 ocmcp_vapi_pkgs = [

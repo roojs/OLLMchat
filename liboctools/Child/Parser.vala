@@ -258,7 +258,7 @@ namespace OLLMtools.Child
 			}
 			
 			// Step 3: Fallback to system default (but not embedding models)
-			var default_connection = manager.config.default_connection();
+			var default_connection = manager.config.connections.default;
 			// Use connection_map for O(1) lookup instead of iterating all items
 			var connection_models_map = default_connection == null ? null : manager.connection_models.connection_map.get(default_connection.url);
 			// Get first model from default connection (if any) - if it's embedding, give up

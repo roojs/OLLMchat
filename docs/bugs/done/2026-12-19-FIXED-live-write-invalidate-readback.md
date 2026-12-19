@@ -1,6 +1,6 @@
 # Live new-file write: invalidate must not read the stream back into the editor
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -8,7 +8,7 @@ None.
 
 ### User reported
 
-- 🔷 (From [agent editing spec 2 closure](done/2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md)) During a live `<<write>>` stream, `event.project.invalidate_cache` must refresh the queue without replacing the open buffer with a daemon read of the same path.
+- 🔷 (From [agent editing spec 2 closure](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md)) During a live `<<write>>` stream, `event.project.invalidate_cache` must refresh the queue without replacing the open buffer with a daemon read of the same path.
 
 ### Success scenario
 
@@ -20,12 +20,12 @@ None.
 
 - Observable outcome
   - Each chunk’s `rpc_write` clears the Gtk buffer modified flag before the daemon broadcasts `event.project.invalidate_cache`.
-  - [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) on that notification runs `check_changed` and, when the buffer is not locally modified and there are no diff parts yet, calls `file.read()`, which can replace text while [`liboctools/EditMode/Stream.vala`](../../liboctools/EditMode/Stream.vala) is still appending chunks.
+  - [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) on that notification runs `check_changed` and, when the buffer is not locally modified and there are no diff parts yet, calls `file.read()`, which can replace text while [`liboctools/EditMode/Stream.vala`](../../../liboctools/EditMode/Stream.vala) is still appending chunks.
 
 ### Codebase observed behavior
 
-- [`liboctools/EditMode/Stream.vala`](../../liboctools/EditMode/Stream.vala) — private `Phase` (`HOLD`, `LIVE`) for the new-file stream; `push_stream()` writes through `rpc_write` and emits `file_writing` once.
-- [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) — `notification` handler for `event.project.invalidate_cache` (~170–206): `get_modified()` guard does not cover the live-write case because `rpc_write` already cleared it.
+- [`liboctools/EditMode/Stream.vala`](../../../liboctools/EditMode/Stream.vala) — private `Phase` (`HOLD`, `LIVE`) for the new-file stream; `push_stream()` writes through `rpc_write` and emits `file_writing` once.
+- [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) — `notification` handler for `event.project.invalidate_cache` (~170–206): `get_modified()` guard does not cover the live-write case because `rpc_write` already cleared it.
 
 ```vala
 					file.check_changed.begin((obj, res) => {
@@ -55,10 +55,10 @@ None.
 - **Why**
   - Each chunk’s `rpc_write` clears the Gtk buffer modified flag, so `get_modified()` is a false negative during the stream.
   - `Stream.phase` (`HOLD` / `LIVE`) is private to `liboctools`; `liboccoder` must not depend on `EditMode.Stream`.
-  - `pending_update` on [`libocfiles/File.vala`](../../libocfiles/File.vala) is the same shape: client-only edit state on the `File` the editor already holds.
+  - `pending_update` on [`libocfiles/File.vala`](../../../libocfiles/File.vala) is the same shape: client-only edit state on the `File` the editor already holds.
 - **Approach**
   - Add `writing_live` on `OLLMfiles.File`. `Stream` sets it when a missing path arms (`HOLD`) and clears it when the write block is closed and `push_stream` has caught up (or immediately if already idle).
-  - [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) invalidate handler keeps `review_files.refresh.begin()`; before `file.read()`, return when `file.writing_live`.
+  - [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) invalidate handler keeps `review_files.refresh.begin()`; before `file.read()`, return when `file.writing_live`.
   - `show_pending_diff` and other branches stay unchanged so a later invalidate after clear can still load parts or read.
 - **Clear rules** (all on the armed `new_file`)
   - Set `writing_live = true` when `exists` reports missing and phase becomes `HOLD`.
@@ -83,7 +83,7 @@ On `OLLMfiles.File`, next to `pending_update`:
 
 #### Add
 
-In [`liboctools/EditMode/Stream.vala`](../../liboctools/EditMode/Stream.vala), when the missing file arms streaming (`this.phase = Phase.HOLD`):
+In [`liboctools/EditMode/Stream.vala`](../../../liboctools/EditMode/Stream.vala), when the missing file arms streaming (`this.phase = Phase.HOLD`):
 
 ```vala
 				file.writing_live = true;
@@ -133,7 +133,7 @@ In `on_action` close branch (`!is_start`, `phase != OFF`), replace the `push_str
 
 #### Replace with
 
-In [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala), inside the `check_changed` callback, guard the daemon reload path only:
+In [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala), inside the `check_changed` callback, guard the daemon reload path only:
 
 ```vala
 						if (this.change_view.parts.size > 0 && !this.deleted_banner.visible) {
@@ -156,6 +156,7 @@ In [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala), inside the 
 ### LLM
 
 - ✔️ Phase 1 applied: `File.writing_live`, `Stream` set/clear, `SourceView` skips `read()` while true.
-- ℹ️ Spec: [`docs/specifications/file-02-agent-editing-flow.md`](../specifications/file-02-agent-editing-flow.md#24-the-daemon-records-the-change-and-the-client-refreshes-the-review-queue).
-- ℹ️ Umbrella closure: [`docs/bugs/done/2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md`](done/2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md).
-- ℹ️ Streaming base: [`docs/bugs/done/2026-12-05-CLOSED-stream-new-file-into-editor.md`](done/2026-12-05-CLOSED-stream-new-file-into-editor.md).
+- ℹ️ Spec: [`docs/specifications/file-02-agent-editing-flow.md`](../../specifications/file-02-agent-editing-flow.md#24-the-daemon-records-the-change-and-the-client-refreshes-the-review-queue).
+- ℹ️ Umbrella closure: [`docs/bugs/done/2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md`](2026-12-19-CLOSED-agent-editing-flow-spec-mismatches.md).
+- ℹ️ Streaming base: [`docs/bugs/done/2026-12-05-CLOSED-stream-new-file-into-editor.md`](2026-12-05-CLOSED-stream-new-file-into-editor.md).
+- ✅ 2026-12-19: user asked to archive ticked reports out of `docs/bugs/`.

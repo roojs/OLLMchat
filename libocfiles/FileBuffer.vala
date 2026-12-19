@@ -87,10 +87,11 @@ namespace OLLMfiles
 		public abstract void replace_text(string contents);
 
 		/**
-		 * Apply validated ranges to a buffer containing plain source text.
+		 * Apply validated ranges to the file buffer.
 		 *
 		 * Each range uses 1-based, end-exclusive LF line numbers in
-		 * the source after the preceding edits.
+		 * the source after the preceding edits. A GTK buffer skips
+		 * ''diff-remove'' lines while counting those source lines.
 		 *
 		 * @param edits replacements in application order
 		 * @param contents validated final text for the headless buffer

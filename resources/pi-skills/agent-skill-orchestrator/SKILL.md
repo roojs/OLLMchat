@@ -72,7 +72,7 @@ Agent Pi injects an `<available_skills>` catalog in the system prompt (`{skills_
 
 1. Treat the skills listed in that catalog as the inventory (name + description + location).
 2. Optionally `read` a skill’s `SKILL.md` from its catalog `location` when you need more detail for scoring.
-3. Match plans to Agent Pi tools (`read` / `write` / `edit` / `bash` / `browser`, and others registered for the agent).
+3. Match plans to Agent Pi tools (`read` / `bash` / `browser`, and others registered for the agent) and to `<<write>>` blocks for file creates and edits.
 
 **Why This Step is Critical:**
 
@@ -315,7 +315,7 @@ Display progress during execution:
 - ✅ List prerequisites clearly before execution
 - ✅ Define measurable success criteria
 - ✅ Request explicit approval in chat before execution (Step 5)
-- ✅ Use Agent Pi tool names (`read` / `write` / `edit` / `bash` / `browser`, …)
+- ✅ Use Agent Pi tool names (`read` / `bash` / `browser`, …) and `<<write>>` blocks for file creates and edits
 - ✅ Handle missing resources gracefully (suggest alternatives or abort)
 - ✅ Report progress during execution (if Step 6 is reached)
 - ✅ Explain reasoning for each resource selection

@@ -37,7 +37,7 @@ namespace OLLMtools.CodebaseSearch
 		 */
 		public override void setup_tool_config_default(OLLMchat.Settings.Config2 config)
 		{
-			var default_connection = config.default_connection();
+			var default_connection = config.connections.default;
 			if (!config.tools.has_key("codebase_search")) {
 				var tool_config = new CodebaseSearchToolConfig();
 				if (default_connection != null) {

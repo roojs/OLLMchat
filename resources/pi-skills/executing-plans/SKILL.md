@@ -49,7 +49,7 @@ Load plan, review critically, execute tasks in batches, report for review betwee
 
 **Announce at start:** "I'm using the executing-plans skill to implement this plan."
 
-**Tools:** Agent Pi `read` / `write` / `edit` / `bash`. Prefer `edit` for updating the plan’s To-do. Ask the user in chat when blocked.
+**Tools:** Agent Pi `read` / `bash`. File creates and edits use `<<write>>` blocks. Prefer a `<<write>>` block for updating the plan’s To-do. Ask the user in chat when blocked.
 
 ## The Process
 
@@ -66,7 +66,7 @@ For each task:
 1. Mark the To-do item in progress (edit the plan: e.g. `[~]` or `⏳` on that line)
 2. Follow each step exactly (plan has bite-sized steps)
 3. Run verifications as specified
-4. **After the task is finished:** `edit` the plan and mark that To-do item done (`[x]` or `✔️`) before starting the next task
+4. **After the task is finished:** update the plan with a `<<write>>` block and mark that To-do item done (`[x]` or `✔️`) before starting the next task
 
 ### Step 3: Report
 When batch complete:
@@ -108,7 +108,7 @@ After all tasks complete and verified:
 - Review plan critically first
 - Follow plan steps exactly
 - Don't skip verifications
-- Progress lives in the plan’s To-do — update it with `edit` after each finished task
+- Progress lives in the plan’s To-do — update it with a `<<write>>` block after each finished task
 - Between batches: just report and wait
 - Stop when blocked, don't guess
 - Never start implementation on main/master branch without explicit user consent
@@ -122,7 +122,7 @@ After all tasks complete and verified:
 - Stop immediately on blockers and ask for clarification.
 - Run every verification command defined in the plan.
 - After each batch, report and wait for feedback before continuing.
-- Keep progress in the plan file To-do (`edit` after each finished task).
+- Keep progress in the plan file To-do (a `<<write>>` block after each finished task).
 
 ## Error Handling
 

@@ -84,7 +84,7 @@ ocfiles_lib_vala_args = ocfiles_vapi_pkgs + ['--pkg=ocrpc'] + strcasestr_vala_ar
   '--girdir', meson.current_build_dir() / '..' / 'libocsqlite',
 ]
 if not is_windows
-  ocfiles_lib_vala_args += ['--vapidir', '/usr/share/vala/vapi']
+  ocfiles_lib_vala_args += ['--vapidir', vala_system_vapidir]
 endif
 
 # No vala_gir on library(): MSYS2 Meson rejects vala_gir: [] / disabler().
@@ -115,7 +115,7 @@ ocfiles_vapi_cmd = [
   '--vapidir', meson.current_source_dir() / '../../vapi',
 ]
 if not is_windows
-  ocfiles_vapi_cmd += ['--vapidir', '/usr/share/vala/vapi']
+  ocfiles_vapi_cmd += ['--vapidir', vala_system_vapidir]
 endif
 if is_android
   ocfiles_vapi_cmd += ['--vapidir', gee_vapi_dir]

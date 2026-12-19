@@ -107,7 +107,7 @@ namespace OLLMrpc.Transport
 		 */
 		public static string[] ifaces()
 		{
-#if ANDROID || G_OS_WIN32
+#if ANDROID || G_OS_WIN32 || MACOS
 			string[] none = {};
 			return none;
 #else

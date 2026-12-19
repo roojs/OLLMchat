@@ -183,6 +183,10 @@ namespace OLLMapp.Android
 			var api_key = this.api_key_entry.text.strip();
 
 			if (host == "") {
+				this.add_toast(new Adw.Toast("Host is required") {
+					timeout = 5,
+					use_markup = false
+				});
 				this.error_occurred("Host is required");
 				return;
 			}
@@ -190,6 +194,13 @@ namespace OLLMapp.Android
 			if (!host.has_prefix("http://") && !host.has_prefix("https://")) {
 				host = "https://" + host;
 			}
+			if (host.has_suffix("/")) {
+				host = host.substring(0, host.length - 1);
+			}
+			if (host.has_suffix("/v1")) {
+				host = host.substring(0, host.length - 3);
+			}
+			this.host_entry.text = host;
 
 			this.next_button.sensitive = false;
 			this.spinner.spinning = true;
@@ -210,7 +221,8 @@ namespace OLLMapp.Android
 					api_key = api_key
 				};
 
-				ConnectionConfigTls.apply_to_connection(connection);
+				var connection_tls = new ConnectionConfigTls(connection);
+				connection_tls.apply();
 
 				var original_timeout = connection.timeout;
 				connection.timeout = 5;
@@ -225,6 +237,10 @@ namespace OLLMapp.Android
 
 				if (connect_error != "") {
 					if (!(yield connection.try_api())) {
+						this.add_toast(new Adw.Toast("Failed to connect: " + connect_error) {
+							timeout = 5,
+							use_markup = false
+						});
 						this.error_occurred("Failed to connect: " + connect_error);
 						return;
 					}
@@ -253,6 +269,10 @@ namespace OLLMapp.Android
 				this.force_close();
 
 			} catch (Error e) {
+				this.add_toast(new Adw.Toast("Failed to connect: " + e.message) {
+					timeout = 5,
+					use_markup = false
+				});
 				this.error_occurred("Failed to connect: " + e.message);
 			} finally {
 				if (checking != null) {

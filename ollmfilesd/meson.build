@@ -138,6 +138,6 @@ ollmfilesd_bin = executable('ollmfilesd',
     '--vapidir', meson.current_build_dir() / '..' / 'libocvector2',
     '--vapidir', meson.current_build_dir() / '..' / 'libocbwrap',
     '--vapidir', meson.current_source_dir() / '../vapi',
-    '--vapidir', '/usr/share/vala/vapi',
+    '--vapidir', vala_system_vapidir,
   ],
 )

@@ -1,6 +1,6 @@
 # Write instructions on Chatter (no editor)
 
-**Status:** ✔️
+**Status:** ✅
 
 ## User decisions required
 
@@ -22,8 +22,8 @@ None.
 
 ## Codebase observed behavior
 
-- [`libollmchat/Agent/Factory.vala`](../../libollmchat/Agent/Factory.vala) — `has_editor` default false; coder factories set true.
-- [`liboctools/EditMode/Request.vala`](../../liboctools/EditMode/Request.vala) — always-on listener did not check `tool.active`.
+- [`libollmchat/Agent/Factory.vala`](../../../libollmchat/Agent/Factory.vala) — `has_editor` default false; coder factories set true.
+- [`liboctools/EditMode/Request.vala`](../../../liboctools/EditMode/Request.vala) — always-on listener did not check `tool.active`.
 
 ## Proposed fix
 
@@ -36,3 +36,4 @@ None.
 ## LLM
 
 - ✔️ Applied 2026-12-18.
+- ✅ 2026-12-19: user asked to archive ticked reports out of `docs/bugs/`.

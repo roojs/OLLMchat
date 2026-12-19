@@ -114,7 +114,7 @@ occoder_vala_args = [
   '--vapidir', meson.current_build_dir() / '..' / 'liboctools',
   '--vapidir', meson.current_build_dir() / '..' / 'libocsqlite',
   '--vapidir', meson.current_build_dir() / '..' / 'libocfiles',
-  '--vapidir', '/usr/share/vala/vapi',
+  '--vapidir', vala_system_vapidir,
   '--girdir', meson.current_build_dir() / '..' / 'libocsqlite',
   '--girdir', meson.current_build_dir() / '..' / 'libocfiles',
   '--girdir', meson.current_build_dir() / '..' / 'libocmarkdown',
@@ -189,7 +189,7 @@ occoder_vapi_vapidirs = [
   '--vapidir', meson.current_build_dir() / '..' / 'libocmarkdown',
   '--vapidir', meson.current_build_dir() / '..' / 'libocmarkdowngtk',
   '--vapidir', meson.current_build_dir(),
-  '--vapidir', '/usr/share/vala/vapi',
+  '--vapidir', vala_system_vapidir,
 ]
 if is_android_cross
   occoder_vapi_vapidirs = ['--vapidir', gee_vapi_dir] + occoder_vapi_vapidirs

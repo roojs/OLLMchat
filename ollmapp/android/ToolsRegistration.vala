@@ -77,18 +77,21 @@ namespace OLLMapp.Android
 		public static void fill_tools(OLLMchat.History.Manager manager)
 		{
 			var web_fetch = new OLLMtools.WebFetch.Tool(null);
-			ConnectionTls.apply_to_session(web_fetch.soup);
+			var web_fetch_tls = new ConnectionTls(web_fetch.soup);
+			web_fetch_tls.apply();
 			manager.register_tool(web_fetch);
 
 			manager.register_tool(new OLLMtools.SessionFetch.Tool());
 
 			var google_search = new OLLMtools.GoogleSearch.Tool(null);
-			ConnectionTls.apply_to_session(google_search.soup);
+			var google_search_tls = new ConnectionTls(google_search.soup);
+			google_search_tls.apply();
 			manager.register_tool(google_search);
 			manager.tools.set("web_search", google_search);
 
 			var browser_tool = new OLLMwebkit.Tool();
-			ConnectionTls.apply_to_session(browser_tool.stack.primary.soup);
+			var browser_tls = new ConnectionTls(browser_tool.stack.primary.soup);
+			browser_tls.apply();
 			manager.register_tool(browser_tool);
 			manager.notification_reply.connect((notif) => {
 				if (!notif.method.has_prefix("event.browser.download.")) {

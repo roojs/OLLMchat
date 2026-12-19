@@ -6,6 +6,7 @@
 valac = meson.get_compiler('vala')
 is_windows = host_machine.system() == 'windows'
 is_android = host_machine.system() == 'android'
+is_darwin = host_machine.system() == 'darwin'
 use_unix_sockets = not is_windows and not is_android
 
 ocrpc_deps = [
@@ -89,17 +90,17 @@ if use_unix_sockets
   ocrpc_deps += girepository_dep
   ocrpc_vapi_pkgs += girepository_vapi
   ocrpc_vapi_gen_pkgs += ['--pkg', girepository_vapi.substring(6)]
-  ocrpc_deps += dependency('avahi-gobject')
-  ocrpc_vapi_pkgs += '--pkg=avahi-gobject'
-  ocrpc_vapi_pkgs += '--pkg=linux'
-  ocrpc_vapi_gen_pkgs += ['--pkg', 'avahi-gobject']
-  ocrpc_vapi_gen_pkgs += ['--pkg', 'linux']
-  transport_socket_src = files([
-    'Transport/SocketListen.vala',
-    'Transport/PairPublish.vala',
-  ])
+  transport_socket_src = files(['Transport/SocketListen.vala'])
   client_boot_src = files(['ClientBoot.vala'])
   gi_src = files(['Gi.vala', 'GiMock.vala'])
+  if not is_darwin
+    ocrpc_deps += dependency('avahi-gobject')
+    ocrpc_vapi_pkgs += '--pkg=avahi-gobject'
+    ocrpc_vapi_pkgs += '--pkg=linux'
+    ocrpc_vapi_gen_pkgs += ['--pkg', 'avahi-gobject']
+    ocrpc_vapi_gen_pkgs += ['--pkg', 'linux']
+    transport_socket_src += files(['Transport/PairPublish.vala'])
+  endif
   if girepository_2.found()
     ocrpc_vapi_pkgs += '--define=GIREPOSITORY_2'
     ocrpc_vapi_gen_pkgs += ['--define', 'GIREPOSITORY_2']
@@ -114,6 +115,10 @@ endif
 if is_windows
   ocrpc_vapi_pkgs += '--define=G_OS_WIN32'
   ocrpc_vapi_gen_pkgs += ['--define', 'G_OS_WIN32']
+endif
+if is_darwin
+  ocrpc_vapi_pkgs += '--define=MACOS'
+  ocrpc_vapi_gen_pkgs += ['--define', 'MACOS']
 endif
 
 # aarch64 passes va_list by value. Android compiles android/namespace.vala
@@ -196,7 +201,7 @@ ocrpc_src = ocrpc_core_src + client_split_src + transport_socket_src + client_bo
 if is_windows
   ocrpc_src += files(['windows/CreatePipe.vala'])
 endif
-if is_android or is_windows
+if is_android or is_windows or is_darwin
   ocrpc_src += files('android/PairPublish.vala')
 endif
 
@@ -213,7 +218,7 @@ ocrpc_base_lib = library('ocrpc',
     # Before the system vapidir: valac 0.56.16 (Ubuntu 24.04, Android CI)
     # has no Soup.ServerMessage.get_tls_peer_certificate.
     '--vapidir', meson.current_source_dir() / '../vapi',
-    '--vapidir', '/usr/share/vala/vapi',
+    '--vapidir', vala_system_vapidir,
   ],
   # Meson Vala: install:true alone installs only the .so. Secondary outputs
   # (header, vapi) need matching install_dir slots — true = default path,
@@ -232,7 +237,7 @@ ocrpc_vapi = custom_target('ocrpc-vapi',
     '--vapidir', meson.current_build_dir(),
     '--vapidir', meson.current_source_dir(),
     '--vapidir', meson.current_source_dir() / '../vapi',
-    '--vapidir', '/usr/share/vala/vapi',
+    '--vapidir', vala_system_vapidir,
   ] + (is_android ? ['--vapidir', gee_vapi_dir] : []) + ocrpc_vapi_gen_pkgs + [
     '--library', 'ocrpc',
     '--header', meson.current_build_dir() / 'ocrpc.h',

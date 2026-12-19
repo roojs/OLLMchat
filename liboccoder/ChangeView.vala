@@ -109,7 +109,49 @@ namespace OLLMcoder
 		public ChangeView proposal(OLLMfiles.File file, Gee.ArrayList<OLLMfiles.FileDiffPart> parts)
 		{
 			var next = new ChangeView(null);
-			var lines = file.buffer.get_text().split("\n");
+			var file_text = file.buffer.get_text();
+			var gtk = (GtkSource.Buffer) file.buffer;
+			var remove_tag = gtk.tag_table.lookup("diff-remove");
+			if (remove_tag != null) {
+				var painted = false;
+				Gtk.TextIter scan;
+				gtk.get_start_iter(out scan);
+				while (!scan.is_end()) {
+					if (scan.has_tag(remove_tag)) {
+						painted = true;
+						break;
+					}
+					if (!scan.forward_line()) {
+						break;
+					}
+				}
+				if (painted) {
+					var kept = new GLib.StringBuilder();
+					Gtk.TextIter cursor;
+					gtk.get_start_iter(out cursor);
+					while (!cursor.is_end()) {
+						var line_end = cursor;
+						if (!line_end.ends_line()) {
+							line_end.forward_to_line_end();
+						}
+						if (cursor.has_tag(remove_tag)) {
+							if (!cursor.forward_line()) {
+								break;
+							}
+							continue;
+						}
+						if (kept.len > 0) {
+							kept.append_c('\n');
+						}
+						kept.append(gtk.get_text(cursor, line_end, false));
+						if (!cursor.forward_line()) {
+							break;
+						}
+					}
+					file_text = kept.str;
+				}
+			}
+			var lines = file_text.split("\n");
 			var new_at = 1;
 			var old_at = 1;
 			for (var i = 0; i <= parts.size; i++) {

@@ -40,7 +40,7 @@ Open the URL with **`browser`** and take the page content (snapshot / readable t
 ### Step 3: Deliver
 
 - Default: return clean Markdown-oriented notes with the **source URL** at the top.
-- If the user asked to save a file: `write` (or `edit`) under the path they named.
+- If the user asked to save a file: a `<<write>>` block under the path they named.
 - Optional: short summary + key excerpts when the page is long.
 
 ### Step 4: Errors

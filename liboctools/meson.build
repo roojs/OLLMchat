@@ -90,7 +90,7 @@ octools_lib_vala_args = [
   '--girdir', meson.current_build_dir() / '..' / 'libollmchat',
 ]
 if not is_windows
-  octools_lib_vala_args += ['--vapidir', '/usr/share/vala/vapi']
+  octools_lib_vala_args += ['--vapidir', vala_system_vapidir]
 endif
 
 octools_base_lib = library(octools_lib,
@@ -142,7 +142,7 @@ octools_vapi_vapidirs = [
   '--vapidir', meson.current_source_dir() / '../vapi',
 ]
 if not is_windows
-  octools_vapi_vapidirs += ['--vapidir', '/usr/share/vala/vapi']
+  octools_vapi_vapidirs += ['--vapidir', vala_system_vapidir]
 endif
 
 # Manually generate octools.vapi with correct command line order

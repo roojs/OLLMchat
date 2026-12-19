@@ -45,7 +45,7 @@ namespace OLLMapp.SettingsDialog
 		
 		private Gtk.ScrolledWindow scrolled_window;
 		private Adw.PreferencesGroup group;
-		private Gtk.Box boxed_list;
+		private Gtk.ListBox boxed_list;
 		private Gee.HashMap<string, Rows.Tool> tool_rows = new Gee.HashMap<string, Rows.Tool>();
 		
 		/**
@@ -72,8 +72,9 @@ namespace OLLMapp.SettingsDialog
 			// Create preferences group (no title; tab already shows "Tools")
 			this.group = new Adw.PreferencesGroup();
 			
-			// Create boxed list for tools (using Box instead of ListBox to avoid hover styles)
-			this.boxed_list = new Gtk.Box(Gtk.Orientation.VERTICAL, 0);
+			this.boxed_list = new Gtk.ListBox() {
+				selection_mode = Gtk.SelectionMode.NONE
+			};
 			this.group.add(this.boxed_list);
 			
 			// Page has its own ScrolledWindow (no shared outer scroll)

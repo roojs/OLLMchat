@@ -95,7 +95,8 @@ namespace OLLMapp.Android
 			ClientCert.rpc_register();
 			/* Config loads on window realize when XDG paths are ready. */
 			this.config = new OLLMchat.Settings.Config2();
-			ConnectionConfigTls.apply_to_config(this.config);
+			var connection_tls = new ConnectionConfigTls.for_config(this.config);
+			connection_tls.apply();
 			this.activate.connect(() => {
 				try {
 					Application.ensure_app_data_directories(this.data_dir);

@@ -29,12 +29,12 @@ namespace OllamaWeb.Search
 			var by_slug = new Gee.HashMap<string, OllamaWeb.Model>();
 			unowned Xml.Doc doc = this.load_doc(html);
 			var ctxt = new Xml.XPath.Context(doc);
-			/* Pre-2026-07: li[@x-test-model]. After site drop of x-test-*: library rows. */
+			/* Pre-2026-07: li[@x-test-model]. 2026-07: /library/ rows. 2026-12: namespaced /user/model rows. */
 			unowned Xml.XPath.NodeSet? nodes = this.eval_nodes(
 				ctxt,
 				"//*[@id='searchresults']//li[@x-test-model]"
 				+ " | //ul[@role='list']/li[@x-test-model]"
-				+ " | //*[@id='searchresults']//ul[@role='list']/li[.//a[starts-with(@href,'/library/')]]"
+				+ " | //*[@id='searchresults']//ul[@role='list']/li"
 			);
 			if (nodes == null) {
 				return new Gee.ArrayList<OllamaWeb.Model>();
@@ -175,12 +175,18 @@ namespace OllamaWeb.Search
 				model.name = slug;
 			}
 			model.description = this.text(anchor, ".//p[contains(@class,'text-neutral-800')]");
+			if (model.description == "") {
+				model.description = this.text(anchor, ".//p[contains(@class,'line-clamp-2')]");
+			}
 			var pulls_text = this.text(anchor, ".//*[@x-test-pull-count]");
 			if (pulls_text == "") {
 				pulls_text = this.text(
 					anchor,
 					".//span[contains(normalize-space(.),'Pulls')]/preceding-sibling::span[1]"
 				);
+			}
+			if (pulls_text == "") {
+				pulls_text = this.text(anchor, ".//span[contains(@title,'downloads')]");
 			}
 			model.pulls = this.parse_count(pulls_text);
 			this.row_features(anchor, model);
@@ -211,6 +217,8 @@ namespace OllamaWeb.Search
 				ctxt,
 				"//div[contains(@class,'flex-wrap') and contains(@class,'space-x-2')]"
 				+ "//span[contains(@class,'bg-indigo-50')]"
+				+ " | //div[contains(@class,'flex-wrap') and contains(@class,'gap-2')]"
+				+ "//span[contains(@class,'bg-indigo-50')]"
 			);
 			if (caps == null) {
 				return;
@@ -226,11 +234,18 @@ namespace OllamaWeb.Search
 		private void page_downloads(Xml.XPath.Context ctxt, OllamaWeb.Model model)
 		{
 			unowned Xml.XPath.NodeSet? nodes = this.eval_nodes(ctxt, "//*[@x-test-pull-count]");
-			if (nodes == null) {
+			if (nodes != null && nodes.length() > 0) {
+				model.downloads = this.parse_count(this.node_content(nodes.item(0)));
 				return;
 			}
-			var text = this.node_content(nodes.item(0));
-			model.downloads = this.parse_count(text);
+			nodes = this.eval_nodes(
+				ctxt,
+				"//span[contains(normalize-space(.),'Downloads')]/preceding-sibling::span[1]"
+			);
+			if (nodes == null || nodes.length() == 0) {
+				return;
+			}
+			model.downloads = this.parse_count(this.node_content(nodes.item(0)));
 		}
 
 		private OllamaWeb.ModelVariant? parse_tag(Xml.Node* row)
