@@ -11,7 +11,24 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.26] - Unreleased
+## [1.4.27] - Unreleased
+
+Work since **1.4.26** (2026-12-13).
+
+### Changed
+
+- New-file `<<write>>` streams open the editor on the first chunk from the local buffer instead of read-back from the file server.
+- Existing-file agent edits stage until the response ends, then save once per path; Accept and Reject on staged parts wait until that flush.
+- Call each RPC library's `rpc_register()` before connect; apps using live handlers must register those too.
+- Review queue refresh opens a newly arrived file only when no file is open, and does not switch away when the current file leaves the queue.
+
+### Fixed
+
+- Project invalidate during a live new-file write no longer reloads the open buffer from the daemon.
+- Reconnect redial registers wire types before retrying the session.
+- Review bar hold and end-of-review accept/reject behavior.
+
+## [1.4.26] - 2026-12-13
 
 Work since **1.4.25** (2026-12-11).
 
