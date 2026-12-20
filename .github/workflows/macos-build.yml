@@ -53,7 +53,7 @@ jobs:
         run: |
           eval "$(brew shellenv)"
           export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig:$(brew --prefix)/share/pkgconfig:${PKG_CONFIG_PATH:-}"
-          export LDFLAGS="-L$(brew --prefix libomp)/lib ${LDFLAGS:-}"
-          export CPPFLAGS="-I$(brew --prefix libomp)/include ${CPPFLAGS:-}"
+          export LDFLAGS="-L$(brew --prefix)/lib -L$(brew --prefix libomp)/lib -L$(brew --prefix openblas)/lib ${LDFLAGS:-}"
+          export CPPFLAGS="-I$(brew --prefix)/include -I$(brew --prefix libomp)/include -I$(brew --prefix openblas)/include ${CPPFLAGS:-}"
           meson setup build -Dtests=false -Ddocs=false -Dexamples=false -Dlocal_gguf=disabled
           ninja -C build ollmapp/ollmchat ollmapp/ollmchat-cli ollmfilesd/ollmfilesd

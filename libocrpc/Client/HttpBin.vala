@@ -47,13 +47,19 @@ namespace OLLMrpc.Client
 				this.connect_error = "";
 				return true;
 			}
+			Response hello;
 			try {
-				yield this.http.call(hello_request);
+				hello = yield this.http.call(hello_request);
 			} catch (GLib.Error e) {
 				this.connect_error = e.message;
 				GLib.critical("connect %s: %s", this.base_url, this.connect_error);
 				return false;
 			}
+			var daemon = new OLLMrpc.Daemon();
+			if (hello.retval.holds(typeof(OLLMrpc.Daemon))) {
+				daemon = (OLLMrpc.Daemon) hello.retval.get_object();
+			}
+			this.hello = daemon;
 			this.connected = true;
 			this.connect_error = "";
 			return true;

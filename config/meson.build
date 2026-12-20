@@ -42,6 +42,14 @@ endif
 if bundle_windows_prefix != ''
   openblas_dirs += bundle_windows_prefix / 'lib'
 endif
+if host_machine.system() == 'darwin' and not bundle_using_sysroot
+  darwin_brew_openblas = find_program('brew', required: false)
+  if darwin_brew_openblas.found()
+    openblas_dirs += run_command(
+      darwin_brew_openblas, '--prefix', 'openblas', check: true
+    ).stdout().strip() / 'lib'
+  endif
+endif
 
 # --- tree-sitter ---
 if bundle_using_sysroot
@@ -54,11 +62,17 @@ else
 endif
 
 # --- FAISS (libocvector2 / ollmfilesd) ---
-if bundle_using_sysroot
-  faiss_lib = cc.find_library('faiss', dirs: bundle_lib_dirs, required: true)
+faiss_lib_dirs = bundle_lib_dirs
+faiss_include_args = bundle_include_args
+if host_machine.system() == 'darwin' and not bundle_using_sysroot
+  faiss_lib_dirs += darwin_prefix / 'lib'
+  faiss_include_args += '-I' + darwin_prefix / 'include'
+endif
+if bundle_using_sysroot or faiss_lib_dirs.length() > 0
+  faiss_lib = cc.find_library('faiss', dirs: faiss_lib_dirs, required: true)
   faiss_dep = declare_dependency(
     dependencies: [faiss_lib],
-    compile_args: bundle_include_args,
+    compile_args: faiss_include_args,
   )
 else
   faiss_dep = declare_dependency(

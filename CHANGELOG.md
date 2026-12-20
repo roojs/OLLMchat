@@ -11,7 +11,23 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.27] - Unreleased
+## [1.4.28] - Unreleased
+
+Work since **1.4.27** (2026-12-20).
+
+### Added
+
+- After a successful RPC connect, the session keeps the hello daemon. Callers can read the server version from that object.
+
+### Changed
+
+- Client hello now expects a daemon object. A version-string reply is no longer accepted.
+
+### Fixed
+
+- macOS Meson finds Homebrew FAISS and OpenBLAS.
+
+## [1.4.27] - 2026-12-20
 
 Work since **1.4.26** (2026-12-13).
 

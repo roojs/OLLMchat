@@ -18,7 +18,11 @@ namespace RpcDummy
 
 		public void hello(OLLMrpc.Request request)
 		{
-			request.reply(new OLLMrpc.Response());
+			request.reply(new OLLMrpc.Response() {
+				retval = OLLMrpc.val("o", new OLLMrpc.Daemon() {
+					version = "1.2.3"
+				})
+			});
 		}
 	}
 
@@ -127,6 +131,7 @@ namespace OLLMrpcTests
 			var got_wides = wides.get(0).dup_variant();
 			this.check(command_line, got_wides.n_children() == 2, "args ax length");
 			this.check(command_line, got_wides.get_child_value(0).get_int64() == (int64) 3, "args ax [0]");
+			OLLMrpc.Daemon.rpc_register();
 			RpcDummy.Hello.rpc_register();
 			RpcDummy.Probe.rpc_register();
 			OLLMrpc.Request.register(
@@ -152,6 +157,8 @@ namespace OLLMrpcTests
 			});
 			loop.run();
 			this.check(command_line, connected, "client connect failed");
+			this.check(command_line, rpc.hello.version == "1.2.3",
+				"hello version want 1.2.3 got %s".printf(rpc.hello.version));
 			var text = GLib.Value(typeof(string));
 			text.set_string("n");
 			var number = GLib.Value(typeof(int));

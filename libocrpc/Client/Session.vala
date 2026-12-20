@@ -42,6 +42,15 @@ namespace OLLMrpc.Client
 		public string connect_error { get; protected set; default = ""; }
 
 		/**
+		 * Daemon from the hello or resume that followed the last
+		 * successful {@link connect}.
+		 *
+		 * Empty until that reply arrives. {@link disconnect} leaves
+		 * the last successful value in place.
+		 */
+		public OLLMrpc.Daemon hello { get; protected set; default = new OLLMrpc.Daemon(); }
+
+		/**
 		 * True when {@link SocketSession} decodes live GObject handles.
 		 */
 		public bool live_handles { get; set; default = false; }
@@ -268,9 +277,7 @@ namespace OLLMrpc.Client
 			if (hello.retval.holds(typeof(OLLMrpc.Daemon))) {
 				daemon = (OLLMrpc.Daemon) hello.retval.get_object();
 			}
-			if (hello.retval.holds(typeof(string)) && hello.retval.get_string() != "") {
-				daemon.version = hello.retval.get_string();
-			}
+			this.hello = daemon;
 			if (this.allow_resume) {
 				var offered = this.session_uuid;
 				this.session_uuid = daemon.session_uuid;
