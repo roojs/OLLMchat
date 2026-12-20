@@ -9,7 +9,8 @@
  *
  * A stub answers the file-server calls. The test opens a project that
  * already has a pending file, then a file that is not pending, then
- * finishes that pending file, then delivers a change notification.
+ * finishes that pending file and stays on it, then delivers a change
+ * notification without switching away.
  */
 public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 {
@@ -362,13 +363,26 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		this.parts.add(this.hunk(2, "bee line", "bee new"));
 		yield this.manager.review_files.refresh();
 		yield this.settle();
-		command_line.print("advance %s\n", this.snapshot());
+		command_line.print("stay %s\n", this.snapshot());
+		this.check(command_line, this.editor.current_file != null &&
+			this.editor.current_file.path == pending_a,
+			"finish left pending-a " + this.snapshot());
+		this.check(command_line, this.bar.visible && this.bar.queue.size == 1 &&
+			this.bar.queue.get(0).path == pending_b,
+			"finish bar " + this.snapshot());
+
+		yield this.editor.open_file(new OLLMfiles.File(this.manager) {
+			path = pending_b,
+			is_text = true
+		});
+		yield this.settle();
+		command_line.print("pending-b %s\n", this.snapshot());
 		this.check(command_line, this.editor.current_file != null &&
 			this.editor.current_file.path == pending_b,
-			"advance missed b " + this.snapshot());
+			"pending-b not open " + this.snapshot());
 		this.check(command_line, this.bar.visible && this.bar.parts.size == 1 &&
 			this.bar.parts.get(0).file_history_id == 2,
-			"advance bar " + this.snapshot());
+			"pending-b bar " + this.snapshot());
 
 		this.pending.clear();
 		this.pending.add(new OLLMfiles.FileWithHistory() {
@@ -380,11 +394,10 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		});
 		yield this.manager.review_files.refresh();
 		yield this.settle();
-		command_line.print("close %s\n", this.snapshot());
-		this.check(command_line, this.editor.current_file == null,
-			"last file stayed open " + this.snapshot());
-		this.check(command_line, !this.bar.visible,
-			"bar stayed after the queue emptied " + this.snapshot());
+		command_line.print("stay-b %s\n", this.snapshot());
+		this.check(command_line, this.editor.current_file != null &&
+			this.editor.current_file.path == pending_b,
+			"last file left pending-b " + this.snapshot());
 
 		this.pending.clear();
 		yield this.editor.open_file(new OLLMfiles.File(this.manager) {
@@ -396,6 +409,8 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		this.check(command_line, this.editor.current_file != null &&
 			this.editor.current_file.path == readme_path,
 			"empty queue stole readme " + this.snapshot());
+		this.check(command_line, !this.bar.visible,
+			"bar stayed after leaving the finished file " + this.snapshot());
 
 		this.pending.add(new OLLMfiles.FileWithHistory() {
 			id = 3,
@@ -412,10 +427,10 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		yield this.settle();
 		command_line.print("notify %s\n", this.snapshot());
 		this.check(command_line, this.editor.current_file != null &&
-			this.editor.current_file.path == pending_c,
-			"notification did not open c " + this.snapshot());
-		this.check(command_line, this.bar.visible && this.bar.parts.size == 1 &&
-			this.bar.parts.get(0).file_history_id == 3,
+			this.editor.current_file.path == readme_path,
+			"notification left readme " + this.snapshot());
+		this.check(command_line, this.bar.visible && this.bar.queue.size == 1 &&
+			this.bar.queue.get(0).path == pending_c,
 			"notification bar " + this.snapshot());
 		this.listen.stop();
 	}
@@ -2490,6 +2505,62 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		this.check(command_line, select_ok, "offline-review: staged paint cleared an unrelated selection");
 		this.check(command_line, pending_ok, "offline-review: pending refresh left the wrong source text");
 		this.check(command_line, readback_ok, "offline-review: readback paint left the wrong source text");
+
+		var probe = new OLLMfiles.File(this.manager) {
+			path = "/tmp/ollm-offline-whole.txt",
+			is_text = true
+		};
+		this.manager.buffer_provider.create_buffer(probe);
+		probe.buffer.replace_text("    new\n");
+		var dummy = new OLLMfiles.DummyFileBuffer(probe);
+		dummy.replace_text("    new\n");
+		command_line.print("offline whole probe gtk contents=%s text=%s dummy contents=%s text=%s\n",
+			probe.buffer.contents().escape(), probe.buffer.get_text().escape(),
+			dummy.contents().escape(), dummy.get_text().escape());
+
+		file.staged_before = file.buffer.contents();
+		file.buffer.replace_text("    new\n");
+		command_line.print("offline whole replace contents=%s text=%s before=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			file.staged_before.escape());
+		var later_parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		var later_differ = new OLLMfiles.Diff.Differ(file.staged_before, file.buffer.contents());
+		later_differ.diff();
+		foreach (var patch in later_differ.patches) {
+			var part = new OLLMfiles.FileDiffPart() {
+				hunk_remove = string.joinv("\n", patch.old_lines()),
+				hunk_add = string.joinv("\n", patch.new_lines()),
+				old_line_start = patch.old_line_start,
+				old_line_end = patch.old_line_end,
+				new_line_start = patch.new_line_start,
+				new_line_end = patch.new_line_end
+			};
+			part.update_sum();
+			later_parts.add(part);
+		}
+		command_line.print("offline whole parts=%d\n", later_parts.size);
+		for (var i = 0; i < later_parts.size; i++) {
+			command_line.print("offline whole part %d old=%d-%d new=%d-%d add=%s remove=%s\n",
+				i, later_parts.get(i).old_line_start, later_parts.get(i).old_line_end,
+				later_parts.get(i).new_line_start, later_parts.get(i).new_line_end,
+				later_parts.get(i).hunk_add.escape(), later_parts.get(i).hunk_remove.escape());
+		}
+		view.parts.clear();
+		view.empty = true;
+		view.apply(view.proposal(file, later_parts));
+		command_line.print("offline whole paint contents=%s text=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape());
+		var flush_save = file.buffer.contents();
+		var staged_save = "    new\n";
+		var restored_save = flush_save;
+		if (!flush_save.has_suffix("\n") && staged_save.has_suffix("\n") &&
+			flush_save == staged_save[0:staged_save.length - 1]) {
+			restored_save = staged_save;
+		}
+		command_line.print("offline whole flush=%s staged=%s restored=%s\n",
+			flush_save.escape(), staged_save.escape(), restored_save.escape());
+		this.check(command_line, restored_save == staged_save,
+			"offline-review: whole-file save dropped the staged trailing newline");
 	}
 
 	/**
@@ -2603,9 +2674,12 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 					buffer.end_user_action.connect(() => {
 						var range_select = buffer.get_selection_bounds(out start, out end);
 						buffer.get_iter_at_mark(out start, buffer.get_mark("untouched"));
-						command_line.print("remote-review after ranges select=%s mark=%d line=%d contents=%s\n",
+						command_line.print("remote-review after ranges select=%s mark=%d line=%d contents=%s text=%s contents_nl=%s text_nl=%s gtk_lines=%d\n",
 							range_select.to_string(), start.get_offset(), start.get_line(),
-							file.buffer.contents().escape());
+							file.buffer.contents().escape(), file.buffer.get_text().escape(),
+							file.buffer.contents().has_suffix("\n").to_string(),
+							file.buffer.get_text().has_suffix("\n").to_string(),
+							buffer.get_line_count());
 					});
 					this.manager.file_staged.connect((staged) => {
 						if (staged != file) {
@@ -2617,14 +2691,37 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 						var mark_offset = start.get_offset();
 						var mark_line = start.get_line();
 						buffer.get_iter_at_mark(out start, buffer.get_insert());
-						command_line.print("remote-review file_staged pending=%s contents=%s text=%s select=%s textsel=%s mark=%d mark_line=%d cursor=%d cursor_line=%d bar_parts=%d bar_id=%s bar_history=%s hunk0_new=%d\n",
-							file.pending_update.to_string(), file.buffer.contents().escape(),
-							file.buffer.get_text().escape(), staged_select.to_string(), selected.escape(),
-							mark_offset, mark_line, start.get_offset(), start.get_line(),
+					var last_line = Gtk.TextIter();
+					buffer.get_end_iter(out last_line);
+					last_line.set_line(buffer.get_line_count() - 1);
+					var last_end = last_line;
+					if (!last_end.ends_line()) {
+						last_end.forward_to_line_end();
+					}
+					var remove_tag = buffer.tag_table.lookup("diff-remove");
+					command_line.print("remote-review file_staged pending=%s contents=%s text=%s select=%s textsel=%s mark=%d mark_line=%d cursor=%d cursor_line=%d bar_parts=%d bar_id=%s bar_history=%s hunk0_new=%d contents_nl=%s text_nl=%s gtk_lines=%d last=%s last_remove=%s\n",
+						file.pending_update.to_string(), file.buffer.contents().escape(),
+						file.buffer.get_text().escape(), staged_select.to_string(), selected.escape(),
+						mark_offset, mark_line, start.get_offset(), start.get_line(),
 						this.bar.parts.size,
 						this.bar.parts.size > 0 ? this.bar.parts.get(0).id.to_string() : "none",
 						this.bar.parts.size > 0 ? this.bar.parts.get(0).file_history_id.to_string() : "none",
-						this.bar.parts.size > 0 ? this.bar.parts.get(0).new_line_start : -1);
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).new_line_start : -1,
+						file.buffer.contents().has_suffix("\n").to_string(),
+						file.buffer.get_text().has_suffix("\n").to_string(),
+						buffer.get_line_count(),
+						buffer.get_text(last_line, last_end, true).escape(),
+						(remove_tag != null && last_line.has_tag(remove_tag)).to_string());
+					command_line.print("remote-review file_staged parts=%d", file.staged_parts.size);
+					for (var i = 0; i < file.staged_parts.size; i++) {
+						command_line.print(" [%d %s old=%d-%d new=%d-%d add=%s remove=%s]",
+							i, file.staged_parts.get(i).unchanged.to_string(),
+							file.staged_parts.get(i).old_line_start, file.staged_parts.get(i).old_line_end,
+							file.staged_parts.get(i).new_line_start, file.staged_parts.get(i).new_line_end,
+							file.staged_parts.get(i).hunk_add.escape(),
+							file.staged_parts.get(i).hunk_remove.escape());
+					}
+					command_line.print("\n");
 					if (tool.capture.changes.size > 0) {
 						var last = tool.capture.changes.get(tool.capture.changes.size - 1);
 						command_line.print("remote-review file_staged change edits=%d source=%s replace=%s result=%s active=%s staged_before=%s\n",
@@ -2687,13 +2784,16 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 					var after_mark = after_start.get_offset();
 					var after_mark_line = after_start.get_line();
 					after_buffer.get_iter_at_mark(out after_start, after_buffer.get_insert());
-					command_line.print("remote-review writes=%d bodies=%s shown=%s expected=%s text=%s before=%s pending=%s select=%s textsel=%s mark=%d mark_line=%d cursor=%d cursor_line=%d bar_parts=%d hunk0_new=%d\n",
+					command_line.print("remote-review writes=%d bodies=%s shown=%s expected=%s text=%s before=%s pending=%s select=%s textsel=%s mark=%d mark_line=%d cursor=%d cursor_line=%d bar_parts=%d hunk0_new=%d contents_nl=%s text_nl=%s gtk_lines=%d\n",
 						this.writes, this.bodies.get(path).escape(), shown.escape(), expected.escape(),
 						file.buffer.get_text().escape(), file.staged_before.escape(),
 						file.pending_update.to_string(), after_select.to_string(), after_textsel.escape(),
 						after_mark, after_mark_line, after_start.get_offset(), after_start.get_line(),
 						this.bar.parts.size,
-						this.bar.parts.size > 0 ? this.bar.parts.get(0).new_line_start : -1);
+						this.bar.parts.size > 0 ? this.bar.parts.get(0).new_line_start : -1,
+						file.buffer.contents().has_suffix("\n").to_string(),
+						file.buffer.get_text().has_suffix("\n").to_string(),
+						after_buffer.get_line_count());
 				}
 				this.check(command_line, this.writes == 1 && this.bodies.get(path) == expected &&
 					shown == expected, path_case + ": wrong contextual replacement");
@@ -2725,8 +2825,21 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 					tool.capture.turn_done = true;
 					var watch = (GtkSource.Buffer) file.buffer;
 					watch.changed.connect(() => {
-						command_line.print("remote-review second changed contents=%s text=%s\n",
-							file.buffer.contents().escape(), file.buffer.get_text().escape());
+						var last_line = Gtk.TextIter();
+						watch.get_end_iter(out last_line);
+						last_line.set_line(watch.get_line_count() - 1);
+						var last_end = last_line;
+						if (!last_end.ends_line()) {
+							last_end.forward_to_line_end();
+						}
+						var remove_tag = watch.tag_table.lookup("diff-remove");
+						command_line.print("remote-review second changed contents=%s text=%s contents_nl=%s text_nl=%s gtk_lines=%d last=%s last_remove=%s\n",
+							file.buffer.contents().escape(), file.buffer.get_text().escape(),
+							file.buffer.contents().has_suffix("\n").to_string(),
+							file.buffer.get_text().has_suffix("\n").to_string(),
+							watch.get_line_count(),
+							watch.get_text(last_line, last_end, true).escape(),
+							(remove_tag != null && last_line.has_tag(remove_tag)).to_string());
 					});
 				}
 				tool.capture.parser.start();
@@ -2734,10 +2847,14 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 				tool.capture.parser.flush();
 				yield this.wait_until(() => this.writes == 2 && tool.capture.applying == 0);
 				if (path_case == "remote-review") {
-					command_line.print("remote-review second writes=%d bodies=%s contents=%s text=%s pending=%s\n",
+					command_line.print("remote-review second writes=%d bodies=%s contents=%s text=%s pending=%s contents_nl=%s text_nl=%s bodies_nl=%s gtk_lines=%d\n",
 						this.writes, this.bodies.get(path).escape(),
 						file.buffer.contents().escape(), file.buffer.get_text().escape(),
-						file.pending_update.to_string());
+						file.pending_update.to_string(),
+						file.buffer.contents().has_suffix("\n").to_string(),
+						file.buffer.get_text().has_suffix("\n").to_string(),
+						this.bodies.get(path).has_suffix("\n").to_string(),
+						((GtkSource.Buffer) file.buffer).get_line_count());
 				}
 				this.check(command_line, this.writes == 2, path_case + ": edit did not save to daemon");
 				this.check(command_line, this.bodies.get(path) == "    new\n",

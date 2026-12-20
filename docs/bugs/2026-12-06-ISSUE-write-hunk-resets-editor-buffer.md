@@ -1,9 +1,9 @@
 # SEARCH/REPLACE resets the whole editor buffer
-**Status:** ⏳
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix → Phase 6** before any product edit.
+- None.
 
 ### User reported
 
@@ -16,6 +16,7 @@
 - 🔷 “You must make changes within the scope of the specification which was written after a lot of hard work trying to get it to behave correctly. Now if you're changing the behaviour, you're breaking it”
 - 🔷 “Okay, that looks a little less uh damaging”
 - 🔷 “Um rather than hacking up my code with loads of debugging and half hearted hacks at efforts, can you try and create an offline test of this rather than modifying the live code”
+- 🔷 “Are you hacking my code yet again rather than offline code testing and proposing”
 
 ### Success scenario
 
@@ -43,32 +44,36 @@
 
 ### Codebase observed behavior
 
-- **The matcher already finds the exact range** — [`libocfiles/FileChange.vala`](../../libocfiles/FileChange.vala) splices each match into a working copy. A later hunk can match text from an earlier one.
+- **The matcher already finds the exact range** — [`libocfiles/FileChange.vala`](../../../libocfiles/FileChange.vala) splices each match into a working copy. A later hunk can match text from an earlier one.
   - Phase 1 publishes a successful batch with `apply_ranges` rather than `replace_text`.
-- **An existing type already carries the range** — [`libocfiles/FileChange.vala`](../../libocfiles/FileChange.vala) has `start`, `end`, and `replacement`. The coordinates are 1-based lines with an exclusive end.
-  - [`libocfiles/FileChangePart.vala`](../../libocfiles/FileChangePart.vala) holds a parsed row before it has a location. [`libocfiles/FileDiffPart.vala`](../../libocfiles/FileDiffPart.vala) represents a review hunk with old and new ranges and approval state.
-- **Open-file staging matches `contents()` and keeps the painted buffer** — [`liboctools/EditMode/Tool.vala`](../../liboctools/EditMode/Tool.vala) `apply_action()` no longer `replace_text(before)` when review paint makes `get_text()` differ.
-  - [`liboccoder/GtkSourceFileBuffer.vala`](../../liboccoder/GtkSourceFileBuffer.vala) `apply_ranges()` skips `diff-remove` lines while counting LF source lines.
-- **`contents()` is a getter** — [`libocfiles/FileBuffer.vala`](../../libocfiles/FileBuffer.vala) documents source text with red review lines left out.
+- **An existing type already carries the range** — [`libocfiles/FileChange.vala`](../../../libocfiles/FileChange.vala) has `start`, `end`, and `replacement`. The coordinates are 1-based lines with an exclusive end.
+  - [`libocfiles/FileChangePart.vala`](../../../libocfiles/FileChangePart.vala) holds a parsed row before it has a location. [`libocfiles/FileDiffPart.vala`](../../../libocfiles/FileDiffPart.vala) represents a review hunk with old and new ranges and approval state.
+- **Open-file staging matches `contents()` and keeps the painted buffer** — [`liboctools/EditMode/Tool.vala`](../../../liboctools/EditMode/Tool.vala) `apply_action()` no longer `replace_text(before)` when review paint makes `get_text()` differ.
+  - [`liboccoder/GtkSourceFileBuffer.vala`](../../../liboccoder/GtkSourceFileBuffer.vala) `apply_ranges()` skips `diff-remove` lines while counting LF source lines.
+- **`contents()` is a getter** — [`libocfiles/FileBuffer.vala`](../../../libocfiles/FileBuffer.vala) documents source text with red review lines left out.
   - GTK `contents()` skips `diff-remove` lines while building the string. It leaves those lines in the buffer.
-  - [`get_text`](../../liboccoder/GtkSourceFileBuffer.vala) still returns the painted buffer.
-  - Callers include matching, [`Stream.flush`](../../liboctools/EditMode/Stream.vala), [`save_file`](../../liboccoder/SourceView.vala), and [`ReviewBar`](../../liboccoder/Diff/ReviewBar.vala) restore compare.
-- **Staged review paint diffs the pre-edit source against live `contents()`** — [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) `apply_staged_edits()` builds `FileDiffPart` rows from `Differ(file.staged_before, file.buffer.contents())`.
-  - [`liboctools/EditMode/Tool.vala`](../../liboctools/EditMode/Tool.vala) stores that pre-edit `contents()` in `file.staged_before` on the first staged block of the response.
+  - [`get_text`](../../../liboccoder/GtkSourceFileBuffer.vala) still returns the painted buffer.
+  - Callers include matching, [`Stream.flush`](../../../liboctools/EditMode/Stream.vala), [`save_file`](../../../liboccoder/SourceView.vala), and [`ReviewBar`](../../../liboccoder/Diff/ReviewBar.vala) restore compare.
+- **Staged review paint diffs the pre-edit source against live `contents()`** — [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) `apply_staged_edits()` builds `FileDiffPart` rows from `Differ(file.staged_before, file.buffer.contents())`.
+  - [`liboctools/EditMode/Tool.vala`](../../../liboctools/EditMode/Tool.vala) stores that pre-edit `contents()` in `file.staged_before` on the first staged block of the response.
   - Filled `change_view.parts` are rebuilt from the live buffer before `proposal()` and `apply()`.
-- **Pending-diff refresh paints the staged hunks while the write is pending** — [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) `show_pending_diff()` uses `file.staged_parts` when `pending_update` is true and `staged_parts` is filled.
+- **Pending-diff refresh paints the staged hunks while the write is pending** — [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) `show_pending_diff()` uses `file.staged_parts` when `pending_update` is true and `staged_parts` is filled.
   - It loads `FileHistory.parts` only when `pending_update` is false.
   - Phase 2 still skips clearing parts and skips `File.read` while `pending_update` is true.
-- **Staged paint strips red lines and rebuilds live parts on the incoming proposal spans** — [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) `apply_staged_edits()` deletes `diff-remove` lines, rebuilds filled `change_view.parts` from the kept source, then `apply()`.
-  - [`liboccoder/ChangeView.vala`](../../liboccoder/ChangeView.vala) `apply_parts()` now terminates a non-final insert with newline, so a hunk that already ends with newline keeps its blank last line.
-  - After that paint the named mark stays on the unrelated text. The selection does not.
-- **The review bar jumps to the first hunk after an in-place refresh** — [`liboccoder/Diff/ReviewBar.vala`](../../liboccoder/Diff/ReviewBar.vala) `update_diff()` calls `navigate_to_line()` when `place_kept` is false.
+- **Staged paint strips red lines and rebuilds live parts on the incoming proposal spans** — [`liboccoder/SourceView.vala`](../../../liboccoder/SourceView.vala) `apply_staged_edits()` deletes `diff-remove` lines, rebuilds filled `change_view.parts` from the kept source, then `apply()`.
+  - [`liboccoder/ChangeView.vala`](../../../liboccoder/ChangeView.vala) `apply_parts()` now terminates a non-final insert with newline, so a hunk that already ends with newline keeps its blank last line.
+  - After that paint the named mark stays on the unrelated text.
+- **The review bar keeps the caret on an in-place refresh** — [`liboccoder/Diff/ReviewBar.vala`](../../../liboccoder/Diff/ReviewBar.vala) `update_diff()` calls `navigate_to_line()` only when the bar had no parts.
   - Staged `Differ` parts have `id` 0 and `file_history_id` 0, so the previous hunk id is gone and `place_kept` stays false.
-  - `navigate_to_line()` calls `place_cursor()`, which clears the selection.
+  - The first paint of an empty bar still jumps. An in-place refresh keeps the `oldish` selection.
   - Spec **3.1** says a refresh of the same review keeps the active hunk and scroll position if that hunk still exists.
 - **Save still uses the getter** — `save_file()` writes `contents()`, then `set_text` of that kept text, then `sync_to_file()`.
-  - `Stream.flush()` saves `contents()` when `pending_update` is true.
-  - Spec **2.3** says not to save the red review-only lines.
+  - [`Stream.flush`](../../../liboctools/EditMode/Stream.vala) still reads `contents()` when `pending_update` is true.
+  - GTK `contents()` joins kept lines and does not restore a trailing newline.
+  - If that getter is exactly the staged working copy with the trailing newline removed, `flush()` now saves the staged text.
+  - If the live source differs by more than that newline, `flush()` still saves `contents()` so unsaved editor edits stay in the write.
+  - Spec **2.3** says save the final staged text, and not to save the red review-only lines.
+  - [`ollmapp/android/tools/EditMode/Stream.vala`](../../../ollmapp/android/tools/EditMode/Stream.vala) is a symlink to the same `Stream.vala`.
 
 ### Debugging
 
@@ -404,9 +409,129 @@
   - Path S stripped, rebuilt the incoming spans, and applied the unmodified proposal. Both paints and the refresh kept `contents()`, the review paint, and the selection.
   - The temporary `ChangeView.apply_parts` pad was reverted after that earlier run. Phase 5 later applied the same pad.
 
+- **Phase 6 apply, `remote-review`, 2026-12-19**
+
+  ```text
+  remote-review file_staged pending=true contents=<staged source> text=<painted review> select=true textsel=oldish mark=97 mark_line=11 cursor=97 cursor_line=11
+  remote-review writes=1 bodies=<staged source> shown=<staged source> pending=false select=true textsel=oldish mark=97 cursor=97
+  remote-review second changed contents=    new text=    new\n contents_nl=false text_nl=true gtk_lines=2
+  remote-review file_staged pending=true contents=    new text=<first staged source>\n    new\n contents_nl=false text_nl=true
+  remote-review file_staged change edits=0 source=    new\n replace=    new\n result=applied
+  remote-review file_staged parts=1 [0 false old=1-16 new=1-1 add=    new]
+  remote-review second writes=2 bodies=    new contents=    new bodies_nl=false
+  remote-review: wrong saved text:     new
+  ```
+
+  - The SEARCH/REPLACE write now keeps `contents()`, the review paint, and the `oldish` selection through save.
+  - `replace_text("    new\n")` ran. GTK `contents()` was already `    new` before review paint.
+  - `flush()` saved that getter. The staged working copy was still `    new\n`.
+
+- **Phase 7 apply, `offline-review`, `remote-review`, `fresh`, and `deleted`, 2026-12-20**
+
+  ```text
+  staged select=true text=oldish
+  staged mark=97 line=11
+  remote-review file_staged pending=true contents=<staged source> text=<painted review> select=true textsel=oldish mark=97 mark_line=11 cursor=97 cursor_line=11
+  remote-review writes=1 bodies=<staged source> shown=<staged source> pending=false select=true textsel=oldish mark=97 cursor=97
+  remote-review file_staged pending=true contents=    new text=<first staged source>\n    new\n
+  remote-review file_staged change edits=0 source=    new\n replace=    new\n result=applied
+  remote-review second writes=2 bodies=    new\n contents=    new pending=false
+  ```
+
+  - `offline-review`, `remote-review`, `fresh`, and `deleted` exited 0.
+  - The SEARCH/REPLACE write still keeps `contents()`, the review paint, and the `oldish` selection through save.
+  - The later whole-file write now saves `    new\n`. GTK `contents()` is still `    new`.
+  - `test-review-flow` with no path case now stays on `pending-a` after that file is finished, matching Spec **4.1**.
+
+- **A/B GTK `contents()` restores a trailing newline from painted `get_text()`, 2026-12-19**
+
+  ```text
+  remote-review file_staged contents=<staged source>\n contents_nl=true text_nl=true
+  remote-review writes=1 bodies=<staged source>\n expected=<staged source>
+  remote-review: wrong contextual replacement
+  offline-review: staged paint left the wrong source text
+  ```
+
+  - After `apply_ranges()`, the unpainted source had no trailing newline. Staged paint then left an untagged empty last GTK line.
+  - Restoring a newline whenever `get_text()` ended with newline made the first write `contents()` and saved body gain a newline the staged source did not have.
+  - That A/B is reverted.
+
+- **A/B `flush()` saves the staged working copy, 2026-12-19**
+
+  ```text
+  remote-review second writes=2 bodies=    new\n contents=    new bodies_nl=true
+  ```
+
+  - `remote-review`, `offline-review`, `fresh`, and `deleted` passed.
+  - That A/B skipped live `contents()`, so an unsaved editor edit would not be included. It is reverted.
+
+- **A/B disable the `apply_parts` insert pad, 2026-12-19**
+
+  ```text
+  remote-review file_staged contents=<corrupted source> text_nl=false last=	  child
+  remote-review: wrong contextual replacement
+  ```
+
+  - The painted buffer no longer ended with a newline. Blank source lines were lost and later lines were glued together.
+  - That A/B is reverted.
+
+- **A/B skip the insert pad on the last GTK line, 2026-12-19**
+
+  ```text
+  remote-review file_staged contents=<staged source> text=<painted review without trailing newline> text_nl=false gtk_lines=21 last=	  child
+  remote-review writes=1 bodies=<staged source> select=true textsel=oldish
+  remote-review second changed contents=    new text=    new\n
+  remote-review file_staged contents=    new text=<first staged source>\n    new text_nl=false last=    new
+  remote-review second writes=2 bodies=    new
+  ```
+
+  - The first paint kept `contents()`, the review paint, and the selection, and no longer added a trailing newline.
+  - The later whole-file paint then dropped the staged trailing newline as well. `flush()` still saved `    new`.
+  - `offline-review` passed. That A/B is reverted.
+
+- **A/B last-line pad skip plus GTK `contents()` trailing-newline restore, 2026-12-19**
+
+  ```text
+  remote-review second changed contents=    new\n text=    new\n contents_nl=true
+  remote-review file_staged parts=2 [0 false old=1-7 new=1-1 add=    new] [1 false old=9-16 new=3-2 add=]
+  remote-review file_staged contents=    new\toldish\n\t\tinside
+  remote-review: wrong saved text:     new\toldish\n\t\tinside
+  ```
+
+  - After `replace_text`, `contents()` kept `    new\n`. `Differ` then emitted two hunks, including a trailing empty new line.
+  - The later paint glued `    new` to `oldish`. That A/B is reverted.
+
+- **A/B `flush()` restores the staged trailing newline when `contents()` is otherwise the staged text, 2026-12-19**
+
+  ```text
+  remote-review writes=1 bodies=<staged source> select=true textsel=oldish
+  remote-review second writes=2 bodies=    new\n contents=    new bodies_nl=true
+  ```
+
+  - `remote-review`, `offline-review`, `fresh`, and `deleted` passed.
+  - The first write body stayed without a trailing newline. The later whole-file body kept `    new\n`.
+  - That A/B is reverted. Product `flush()` still saves GTK `contents()`.
+
+- **Offline whole-file save, `offline-review`, 2026-12-20** — no daemon, no RPC, and no product edit.
+
+  ```text
+  offline whole probe gtk contents=    new text=    new\n dummy contents=    new\n text=    new\n
+  offline whole replace contents=    new text=    new\n before=<first staged source>
+  offline whole parts=1
+  offline whole part 0 old=1-16 new=1-1 add=    new remove=<first staged source>
+  offline whole paint contents=    new text=<first staged source>\n    new\n
+  offline whole flush=    new staged=    new\n restored=    new\n
+  offline-review: whole-file save dropped the staged trailing newline
+  ```
+
+  - After the SEARCH/REPLACE staged paint and the simulated save, `replace_text("    new\n")` left GTK `contents()` as `    new`. Dummy `contents()` kept `    new\n`.
+  - `Differ` then saw one new line. The later paint kept `contents()` as `    new`.
+  - The simulated `flush()` save is that getter. The staged working copy is still `    new\n`.
+  - The test-only restore of the staged trailing newline would save `    new\n`. Product `flush()` was not changed.
+
 #### Debug code added
 
-- None in product code. [`tests/review-flow-test.vala`](../../tests/review-flow-test.vala) `offline-review` prints `contents()`, `get_text()`, staged part ranges, live rebuilt parts, incoming proposal parts, selection, and mark after paint, match, `apply_ranges()`, staged paint, pending refresh, and readback. The same case also runs rebuild paths A through S on restored copies of the post-range or painted buffer. `remote-review` prints selection before the write, after `apply_ranges()`, at `file_staged`, and after save, including mark, cursor, and review-bar part ids. Run `./build/tests/test-review-flow offline-review` and `./build/tests/test-review-flow remote-review`.
+- None in product code. [`tests/review-flow-test.vala`](../../../tests/review-flow-test.vala) `offline-review` prints `contents()`, `get_text()`, staged part ranges, live rebuilt parts, incoming proposal parts, selection, and mark after paint, match, `apply_ranges()`, staged paint, pending refresh, and readback. The same case also runs rebuild paths A through S on restored copies of the post-range or painted buffer. After that, it replaces the buffer with `    new\n`, diffs `staged_before` against `contents()`, paints that proposal, and checks that the simulated `flush()` save equals the staged `    new\n`. `remote-review` prints selection before the write, after `apply_ranges()`, at `file_staged`, and after save, including mark, cursor, review-bar part ids, trailing-newline flags, GTK line count, last-line text, and staged `Differ` parts. Run `./build/tests/test-review-flow offline-review` and `./build/tests/test-review-flow remote-review`.
 
 ### Proposed fix
 
@@ -553,7 +678,7 @@ After `replace_text`, add the headless implementation of the same interface.
 - **Keep `contents()` as the source-text getter.**
   - GTK `contents()` keeps skipping `diff-remove` lines while building the string.
   - A `contents()` call leaves the painted review, selection, and marks in the buffer.
-  - [`ReviewBar`](../../liboccoder/Diff/ReviewBar.vala) restore compare, [`File.read`](../../libocfiles/File.vala), [`save_file`](../../liboccoder/SourceView.vala), and [`Stream.flush`](../../liboctools/EditMode/Stream.vala) keep their current getter reads.
+  - [`ReviewBar`](../../../liboccoder/Diff/ReviewBar.vala) restore compare, [`File.read`](../../../libocfiles/File.vala), [`save_file`](../../../liboccoder/SourceView.vala), and [`Stream.flush`](../../../liboctools/EditMode/Stream.vala) keep their current getter reads.
 - **Apply the Phase 1 ranges on source line numbers.**
   - Stop `apply_action()` from `replace_text(before)` when the painted buffer differs from `contents()`.
   - GTK `apply_ranges()` skips `diff-remove` lines while counting LF source lines, then deletes and inserts on those source spans.
@@ -958,8 +1083,8 @@ Where: immediately after the `if (path_case == "remote")` mark check that ends w
   - Sequential `FileChange` ranges describe the working copy immediately before each hunk. The offline test shows hunk 1 at line 5 inside hunk 0's new lines 4-7.
   - After `apply_ranges()`, `contents()` is the final staged source. The pre-edit source is the `before` text `apply_action()` already captured.
 - **Build staged review parts from that pre-edit source and the live `contents()`.**
-  - [`FileHistory`](../../ollmfilesd/FileHistory.vala) already turns `Differ` patches into `FileDiffPart` rows with old and new line ranges.
-  - [`SourceView.show_diff`](../../liboccoder/SourceView.vala) already constructs `OLLMfiles.Diff.Differ` on the client.
+  - [`FileHistory`](../../../ollmfilesd/FileHistory.vala) already turns `Differ` patches into `FileDiffPart` rows with old and new line ranges.
+  - [`SourceView.show_diff`](../../../liboccoder/SourceView.vala) already constructs `OLLMfiles.Diff.Differ` on the client.
   - Those parts do not overlap on the final buffer. A later hunk that edits an earlier replacement becomes one visible block.
 - **Make `apply_parts` describe the live buffer.**
   - After `apply_ranges()`, the GTK buffer is the new plain source. Filled `change_view.parts` still describe the previous review paint.
@@ -1325,7 +1450,7 @@ Delete the red review lines, rebuild live parts on the incoming proposal spans, 
 				this.review_bar.update_diff(parts, this.review_bar.file_index);
 ```
 
-#### Phase 6 — Keep the caret when an open review refreshes in place
+#### ✔️ Phase 6 — Keep the caret when an open review refreshes in place
 
 - **Keep Phases 1-5.**
   - Staged paint still strips red lines, rebuilds proposal spans, and applies without `set_text`.
@@ -1396,10 +1521,81 @@ Place that block immediately above the existing later write:
 				tool.capture.parser.add("<<write file=\"sample.txt\">>\n    new\n<</write>>\n", true);
 ```
 
+#### ✔️ Phase 7 — Save the staged trailing newline GTK `contents()` drops
+
+- **Keep Phases 1-6.**
+  - The SEARCH/REPLACE write already keeps `contents()`, the review paint, and the unrelated selection.
+  - `contents()` stays a non-mutating getter. Do not restore a trailing newline from painted `get_text()`.
+- **When a pending save reads GTK `contents()`, keep a trailing newline that is still on the staged working copy.**
+  - The later whole-file write stages `    new\n`.
+  - GTK `contents()` returns `    new` as soon as that text is in the buffer.
+  - `flush()` currently saves that getter, so the daemon body loses the newline.
+  - Restore the staged text only when `contents()` is exactly that staged text with the trailing newline removed.
+  - If the live source differs by more than that newline, keep saving `contents()` so unsaved editor edits stay in the write.
+- **Verify.**
+  - `offline-review` must keep the SEARCH/REPLACE staged source, then save `    new\n` after the later whole-file replace.
+  - `remote-review` keeps the SEARCH/REPLACE selection, then saves `    new\n`.
+  - Rerun `fresh` and `deleted`.
+  - Do not add `turn_done` to `existing`, `remote`, or `remote-headless`.
+
+##### `liboctools/EditMode/Stream.vala` — pending `flush()` keeps a staged trailing newline
+
+#### Remove
+
+The pending save that always replaces the staged working copy with GTK `contents()`:
+
+```vala
+				var save_text = this.staged.get(stage_path);
+				if (staged_file.pending_update && staged_file.buffer != null) {
+					save_text = staged_file.buffer.contents();
+				}
+```
+
+#### Replace with
+
+Keep `contents()` for unsaved editor edits. If that getter only dropped the staged trailing newline, save the staged text.
+
+```vala
+				var save_text = this.staged.get(stage_path);
+				if (staged_file.pending_update && staged_file.buffer != null) {
+					save_text = staged_file.buffer.contents();
+					if (!save_text.has_suffix("\n") &&
+						this.staged.get(stage_path).has_suffix("\n") &&
+						save_text == this.staged.get(stage_path)[0:this.staged.get(stage_path).length - 1]) {
+						save_text = this.staged.get(stage_path);
+					}
+				}
+```
+
+##### `ollmapp/android/tools/EditMode/Stream.vala` — same pending save
+
+#### Remove
+
+```vala
+				var save_text = this.staged.get(stage_path);
+				if (staged_file.pending_update && staged_file.buffer != null) {
+					save_text = staged_file.buffer.contents();
+				}
+```
+
+#### Replace with
+
+```vala
+				var save_text = this.staged.get(stage_path);
+				if (staged_file.pending_update && staged_file.buffer != null) {
+					save_text = staged_file.buffer.contents();
+					if (!save_text.has_suffix("\n") &&
+						this.staged.get(stage_path).has_suffix("\n") &&
+						save_text == this.staged.get(stage_path)[0:this.staged.get(stage_path).length - 1]) {
+						save_text = this.staged.get(stage_path);
+					}
+				}
+```
+
 ### LLM
 
-- ℹ️ Related: [approval/review flow §2.3–2.4](../specifications/file-02-agent-editing-flow.md#23-existing-files-and-edits-outside-the-stream), [§3.1–3.2](../specifications/file-03-approval-and-rejection.md#31-open-a-file-for-review), and [incremental review repaint constraints](2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
-- ℹ️ The previous [matching fix](done/2026-12-05-FIXED-write-search-replace-matching.md) moved validation to a working copy to prevent partial edits. This report keeps that guarantee and addresses the way successful edits reach the editor.
+- ℹ️ Related: [approval/review flow §2.3–2.4](../../specifications/file-02-agent-editing-flow.md#23-existing-files-and-edits-outside-the-stream), [§3.1–3.2](../../specifications/file-03-approval-and-rejection.md#31-open-a-file-for-review), and [incremental review repaint constraints](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).
+- ℹ️ The previous [matching fix](2026-12-05-FIXED-write-search-replace-matching.md) moved validation to a working copy to prevent partial edits. This report keeps that guarantee and addresses the way successful edits reach the editor.
 - ✔️ Phase 1 applied as approved. No changes were made to the review repaint, save timing, or notification flow.
 - ℹ️ The new GTK regression reproduced the selection loss before the fix. It covers the Write tool and a GtkSource file buffer, not the open `SourceView` review repaint.
 - ℹ️ The range change passed all seven targeted review and write-stream tests, including the new selection and mark assertions. Valadoc built.
@@ -1407,7 +1603,7 @@ Place that block immediately above the existing later write:
 - ℹ️ 2026-12-19 session `17-55-59` on `gtktest1/testing_file.txt`: a SEARCH/REPLACE delete reported applied, then saved the wrong lines while the review bar stayed on one hunk.
 - 🚫 Do not add `plain()`. `contents()` is already the source text.
 - 🚫 Do not make GTK `contents()` delete `diff-remove` lines or clear review tags. That getter is used by matching, save, `ReviewBar` restore compare, and `Stream.flush`. Mutating it unpaints the editor on an ordinary read.
-- 🚫 Do not change [`File.read`](../../libocfiles/File.vala) to skip `replace_text`, and do not change [`GtkSourceFileBuffer.sync_to_file`](../../liboccoder/GtkSourceFileBuffer.vala) or [`save_file`](../../liboccoder/SourceView.vala) as part of this phase. Those paths are outside the remaining SEARCH/REPLACE range bug.
+- 🚫 Do not change [`File.read`](../../../libocfiles/File.vala) to skip `replace_text`, and do not change [`GtkSourceFileBuffer.sync_to_file`](../../../liboccoder/GtkSourceFileBuffer.vala) or [`save_file`](../../../liboccoder/SourceView.vala) as part of this phase. Those paths are outside the remaining SEARCH/REPLACE range bug.
 - 🚫 Do not weaken the headless write-stream check, stub `File.read` from local disk, or add `turn_done` to the existing `remote` case as a silent test rewrite.
 - ℹ️ The rejected mutating Phase 2 apply is reverted. Product files for this bug match HEAD except the unrelated Tool prompt sentence, which stays.
 - ℹ️ GTK `apply_ranges` still counts literal LF delimiters. Skipping `diff-remove` uses the same tag `contents()` already skips.
@@ -1421,7 +1617,7 @@ Place that block immediately above the existing later write:
 - ℹ️ The first `remote-review` fence opened `new OLLMfiles.File` with the same path. That is a different instance from the tool's cached `file`, so `apply_action()` skipped the open-buffer update. The case now opens that cached `file`.
 - ℹ️ GTK `contents()` and the staged save use LF line separators. `remote-review` compares against `expected` after CR, CRLF, and U+2029 become LF. `remote` still compares `get_text()` to the original CR `expected`.
 - ℹ️ Review paint tags GTK lines. A CR/U+2029 prefix makes hunk line 3 land on `paragraph`, so `contents()` is no longer the SEARCH source. `remote-review` loads LF source and paints `    old` at line 5. `remote` keeps the CRLF buffer.
-- ℹ️ `test-review-flow` still expects auto-advance from `pending-a` to `pending-b`. Spec **4.1** stays on the reviewed file. HEAD `SourceView` already keeps that stay path. This phase does not change follow.
+- ℹ️ `test-review-flow` now stays on `pending-a` after that file is finished. Spec **4.1** stays on the reviewed file.
 - ℹ️ `existing`, `remote`, and `remote-headless` still never set `turn_done`, so `flush()` does not save. HEAD tests have the same gap. Do not add `turn_done` to those cases here.
 - ✔️ Phase 2 product fences are in the tree. The unapproved fold/rebuild was not left in `SourceView`.
 - 🚫 Do not add product `GLib.debug` or another live-code paint hack to chase `remote-review`. The offline case is the repro.
@@ -1457,4 +1653,22 @@ Place that block immediately above the existing later write:
 - ℹ️ After that A/B, the later whole-file write in `remote-review` did not save. `flush()` sets `turn_done` false. The case needs `turn_done` again before that later write.
 - 🚫 Do not restore the selection after `update_diff()`. The jump itself is what clears it.
 - 🚫 Do not change `navigate_to_line()`. User band clicks still need to move the caret to the hunk.
-- ⏳ Phase 6 is waiting for approval. Product `update_diff()` still jumps on an in-place refresh.
+- ✔️ Phase 6 is in the tree. `remote-review` keeps the `oldish` selection through staged paint, save, and refresh.
+- ℹ️ After Phase 6, the later whole-file write saved `    new`. The staged body was `    new\n`. GTK `contents()` dropped the trailing newline before paint, and `flush()` saved that getter.
+- ℹ️ Differ on that later write used `contents()` `    new`, so the staged hunk was `new=1-1 add=    new`.
+- 🚫 Do not restore a trailing newline in GTK `contents()` from painted `get_text()`. Staged paint currently leaves an untagged empty last line even when the source has no trailing newline. That A/B failed the first write.
+- 🚫 Do not disable the `apply_parts` insert pad. Blank source lines disappeared.
+- 🚫 Do not skip the insert pad on the last GTK line as the save fix. The first paint stopped adding a fake newline, and the later whole-file paint also dropped the real staged newline.
+- 🚫 Do not restore the GTK `contents()` trailing newline until staged paint and `Differ` keep that newline. The combined A/B kept `    new\n` after `replace_text`, then painted a glued buffer.
+- ℹ️ Saving the staged working copy in `flush()` made `remote-review` pass. That skipped unsaved editor text, so it is not the proposal.
+- ℹ️ Restoring the staged trailing newline only when `contents()` is otherwise the staged text also made `remote-review`, `offline-review`, `fresh`, and `deleted` pass. That A/B is reverted.
+- 💩 If the user deletes only the staged trailing newline while the file is pending, Phase 7 would save the staged newline again. GTK `contents()` cannot currently report that deletion.
+- ℹ️ The later whole-file save is reproduced offline. GTK `contents()` drops the trailing newline that Dummy keeps. `Differ` then sees `    new`. The simulated `flush()` save is `    new`.
+- ℹ️ The earlier live A/B runs temporarily edited `contents()`, the `apply_parts` pad, and `flush()`, then reverted those product files before Phase 7 was approved.
+- 🚫 Do not treat those live A/B product edits as the proposal. The offline case is the repro.
+- ✔️ Phase 7 is in the tree. `flush()` restores the staged trailing newline only when GTK `contents()` is otherwise the staged text.
+- ℹ️ `ollmapp/android/tools/EditMode/Stream.vala` is a symlink to `liboctools/EditMode/Stream.vala`, so the approved Android fence is the same file.
+- ℹ️ After Phase 7, `offline-review`, `remote-review`, `fresh`, and `deleted` pass. `remote-review` keeps the `oldish` selection through the SEARCH/REPLACE save, then saves `    new\n`.
+- ℹ️ `existing`, `remote`, and `remote-headless` still never set `turn_done`. Do not add `turn_done` to those cases here.
+- ℹ️ `test-review-flow` now stays on the reviewed file after finish, and a later change notification does not switch away. Spec **4.1**.
+- ✅ User confirmed the whole SEARCH/REPLACE buffer fix and asked to close this report.

@@ -846,6 +846,11 @@ namespace OLLMtools.EditMode
 				var save_text = this.staged.get(stage_path);
 				if (staged_file.pending_update && staged_file.buffer != null) {
 					save_text = staged_file.buffer.contents();
+					if (!save_text.has_suffix("\n") &&
+						this.staged.get(stage_path).has_suffix("\n") &&
+						save_text == this.staged.get(stage_path)[0:this.staged.get(stage_path).length - 1]) {
+						save_text = this.staged.get(stage_path);
+					}
 				}
 				try {
 					yield staged_file.rpc_write(save_text, "f", "", 0, false);

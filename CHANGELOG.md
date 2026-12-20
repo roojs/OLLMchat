@@ -15,22 +15,37 @@ Debian and RPM packaging notes are generated from this file at release time
 
 Work since **1.4.26** (2026-12-13).
 
+### Added
+
+- The chat model popover filters by connection and has Search Models. Desktop focuses that search when the popover opens. Android titles the popover Models and uses a search button.
+- Settings → Models filters by connection, with the combo to the left of Search Models and the default connection selected on open.
+
 ### Changed
 
 - New-file `<<write>>` streams open the editor on the first chunk from the local buffer instead of read-back from the file server.
 - Existing-file agent edits stage until the response ends, then save once per path; Accept and Reject on staged parts wait until that flush.
 - Call each RPC library's `rpc_register()` before connect; apps using live handlers must register those too.
 - Review queue refresh opens a newly arrived file only when no file is open, and does not switch away when the current file leaves the queue.
+- Accepting the last hunk stays on that file. A new edit toasts only when a hidden review bar appears.
+- Chatter and Just Ask no longer receive `<<write>>` instructions while the editor is hidden.
+- A non-Ollama model shows only the sampling controls named in `supported_parameters`, and hides **Remove model from server**.
 
 ### Fixed
 
 - Connections UI strips a trailing `/v1` from the host so OpenAI-compatible URLs such as OpenRouter `/api/v1` no longer request `/v1/v1/…`. Adding or verifying an LLM connection toasts the failure.
 - OpenAI-compatible model lists keep the `/v1/models` `id` as the chat model name, and skip Ollama `/show` when the server is not Ollama-native.
+- Saved Ollama hosts such as `http://localhost:11434/api` list models and chat again, and a failed verify toasts the error text.
 - Project invalidate during a live new-file write no longer reloads the open buffer from the daemon.
 - Reconnect redial registers wire types before retrying the session.
 - Review bar hold and end-of-review accept/reject behavior.
+- The editor stays locked while a hunk or file decision is in flight, and extra Accept or Reject clicks wait until that decision finishes.
+- A files-daemon call that loses the connection retries once and toasts that it is retrying. The next failure shows a connection-lost dialog with Retry and Close.
+- A successful `<<write>>` SEARCH/REPLACE changes only the matched ranges. The open editor keeps the same buffer, and a selection or mark outside those ranges stays on the same text.
 - Add Model search parses the current ollama.com HTML, including namespaced `user/model` rows, descriptions, pull counts, and tags-page downloads.
 - Add Model shows the selected model name as the search placeholder and loads that model’s weight tags.
+- After a successful delete, the model row leaves the Settings → Models list.
+- Adding an OpenRouter connection no longer aborts when Settings tries to focus a row.
+- The desktop chat model popover stays list-width and attached to the model button.
 
 ## [1.4.26] - 2026-12-13
 
