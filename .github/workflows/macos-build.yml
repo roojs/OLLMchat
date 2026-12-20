@@ -1,11 +1,16 @@
 # Compile-only smoke on Apple Silicon. Prefer a later report for .dmg / Release attach.
 # Iterate with: gh workflow run macos-build.yml --ref <branch>
-# Release calls this with continue-on-error, so a failure does not skip Publish.
+# Release calls this with continue_on_error, so a failure does not skip Publish.
 name: X - Native macOS Homebrew compile
 
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      continue_on_error:
+        description: Do not fail the caller when the macOS compile fails
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,6 +19,7 @@ jobs:
   build-macos:
     name: Native macOS Homebrew compile
     runs-on: macos-latest
+    continue-on-error: ${{ inputs.continue_on_error == true }}
 
     steps:
       - uses: actions/checkout@v5
