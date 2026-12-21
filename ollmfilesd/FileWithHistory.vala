@@ -198,7 +198,7 @@ SELECT
 			AND
 				file_history.reviewed = 0
 		ORDER BY
-			file_history.timestamp DESC
+			file_history.id ASC
 		LIMIT 1
 	) AS approve_id,
 	(

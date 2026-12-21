@@ -157,9 +157,9 @@ namespace OLLMchat.Call
 		 * Default no-op; {@link Chat}, {@link Create}, and {@link Pull} override.
 		 * @return false to abort NDJSON streaming (fatal chunk handling); true to continue.
 		 */
-		protected virtual bool process_streaming_chunk(Response.Chunk chunk)
+		public virtual bool process_streaming_chunk(Response.Chunk? chunk, bool replay = false)
 		{
-			// Intentionally empty: only Chat / Create / Pull override; Base only parses and dispatches here.
+			// Intentionally empty: only Chat / ChatCompletions / Create / Pull override.
 			return true;
 		}
 

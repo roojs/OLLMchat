@@ -17,7 +17,7 @@ namespace OLLMtools.EditMode
 	public class Stream : Markdown.RenderBase
 	{
 		// Parent Request reference (for UI messages)
-		private OLLMtools.EditMode.Request request;
+		internal OLLMtools.EditMode.Request request { get; private set; }
 		private bool watch_actions = false;
 
 		private enum Phase {

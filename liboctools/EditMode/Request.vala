@@ -155,6 +155,9 @@ Edit mode is on for this path. In this same assistant message only:
 			this.tool = tool;
 			tool.capture = new Stream.with_tool(tool, this);
 			manager.stream_chunk.connect((text, is_thinking, response) => {
+				if (this.agent == null) {
+					this.agent = manager.session.agent;
+				}
 				if (is_thinking || !tool.active) {
 					return;
 				}

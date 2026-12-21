@@ -107,6 +107,12 @@ namespace OLLMchat.Agent
 		public Gee.HashMap<int, OLLMchat.Tool.RequestBase> monitored_requests {
 			get; set; default = new Gee.HashMap<int, OLLMchat.Tool.RequestBase>();
 		}
+
+		public bool paused { get; private set; default = false; }
+
+		public Gee.ArrayList<OLLMchat.Response.Chunk> holding {
+			get; set; default = new Gee.ArrayList<OLLMchat.Response.Chunk>();
+		}
 		
 		/**
 		 * Constructor.
@@ -465,6 +471,23 @@ namespace OLLMchat.Agent
 		public Call.ChatBase chat()
 		{
 			return this.chat_call;
+		}
+
+		public override void pause(bool on, bool replay = true)
+		{
+			if (on) {
+				this.paused = true;
+				return;
+			}
+			this.paused = false;
+			if (!replay) {
+				this.holding.clear();
+				return;
+			}
+			if (this.chat_call == null) {
+				return;
+			}
+			this.chat_call.process_streaming_chunk(null, true);
 		}
 
 		/**

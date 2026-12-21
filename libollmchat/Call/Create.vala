@@ -122,9 +122,12 @@ namespace OLLMchat.Call
 			this.streaming_response = new Response.Create(connection);
 		}
 
-		protected override bool process_streaming_chunk(Response.Chunk chunk)
+		public override bool process_streaming_chunk(Response.Chunk? chunk, bool replay = false)
 		{
-			this.progress_chunk(chunk);
+			if (replay || chunk == null) {
+				return true;
+			}
+			this.progress_chunk((!) chunk);
 			return true;
 		}
 

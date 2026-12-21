@@ -1672,3 +1672,4 @@ Keep `contents()` for unsaved editor edits. If that getter only dropped the stag
 - ℹ️ `existing`, `remote`, and `remote-headless` still never set `turn_done`. Do not add `turn_done` to those cases here.
 - ℹ️ `test-review-flow` now stays on the reviewed file after finish, and a later change notification does not switch away. Spec **4.1**.
 - ✅ User confirmed the whole SEARCH/REPLACE buffer fix and asked to close this report.
+- ✅ 2026-12-21 — archived. Remaining review-stack / incremental repaint work lives in [`docs/bugs/2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md`](../2026-11-24-ISSUE-stacked-modified-chunk-approval-loop.md).

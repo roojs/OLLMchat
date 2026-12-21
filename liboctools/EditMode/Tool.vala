@@ -136,12 +136,18 @@ replacement lines
 				return;
 			}
 			capture.applying += 1;
+			if (capture.request != null && capture.request.agent != null) {
+				capture.request.agent.pause(true);
+			}
 			OLLMfiles.File? loaded = null;
 			try {
 				loaded = yield this.project_manager.active_project.fetch_file(path);
 			} catch (GLib.Error e) {
 				capture.changes.add(new OLLMfiles.FileChange.with_error(
 					null, "Error loading " + path + ": " + e.message));
+				if (capture.request != null && capture.request.agent != null) {
+					capture.request.agent.pause(false, false);
+				}
 				capture.applying -= 1;
 				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
 					capture.flush.begin();
@@ -172,6 +178,9 @@ replacement lines
 					} catch (GLib.Error e) {
 						edit.result = "Error loading " + path + ": " + e.message;
 						capture.changes.add(edit);
+						if (capture.request != null && capture.request.agent != null) {
+							capture.request.agent.pause(false, false);
+						}
 						capture.applying -= 1;
 						if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
 							capture.flush.begin();
@@ -186,6 +195,9 @@ replacement lines
 			yield edit.apply_changes();
 			capture.changes.add(edit);
 			if (edit.result != "applied") {
+				if (capture.request != null && capture.request.agent != null) {
+					capture.request.agent.pause(false, false);
+				}
 				capture.applying -= 1;
 				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
 					capture.flush.begin();
@@ -214,6 +226,9 @@ replacement lines
 				this.project_manager.file_staged(file);
 			}
 			this.change_done(path, edit);
+			if (capture.request != null && capture.request.agent != null) {
+				capture.request.agent.pause(false);
+			}
 			capture.applying -= 1;
 			if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
 				capture.flush.begin();

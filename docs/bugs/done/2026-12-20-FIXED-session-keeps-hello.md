@@ -1,11 +1,10 @@
 # The session drops the hello reply after connect
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
-- 💩 Argus firewall hello still returns a version string. `finish_hello` no longer copies that string, so `firewall_send` `Session.connect` fails until that Argus hello returns a daemon. That Argus edit is outside this tree.
-- 💩 Argus can drop the second hello and read `session.hello`. That edit stays in the Argus tree.
+None.
 
 ### User reported
 
@@ -284,3 +283,4 @@ No new methods.
 - ℹ️ /home/alan/gitlive/argusrm/docs/rpc-upgrades.md
 - ℹ️ /home/alan/gitlive/argusrm/server/Application.vala
 - ℹ️ /home/alan/gitlive/gnome-shell-rpc/src/server/rpc/Daemon.vala
+- ✅ 2026-12-21 — user confirmed whole report done for this tree (`Session.hello`, `finish_hello`, tests). Argus firewall string hello and dropping the second hello remain follow-up in Argus.

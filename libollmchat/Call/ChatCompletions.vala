@@ -485,40 +485,7 @@ namespace OLLMchat.Call
 					// GLib.debug("exec_stream: deserialize returned null");
 					continue;
 				}
-				var token = resp.addChunk(chunk);
-
-				if (resp.is_first_chunk) {
-					resp.is_first_chunk = false;
-					this.stream_start();
-					if (this.agent != null) {
-						this.agent.handle_stream_started();
-					}
-				}
-
-				bool usage_only = chunk.prompt_eval_count > 0 || chunk.eval_count > 0;
-				if (resp.new_thinking.length == 0 &&
-					resp.new_content.length == 0 &&
-					!resp.done &&
-					token == "" &&
-					!usage_only) {
-					continue;
-				}
-
-				if (resp.new_thinking.length > 0 ||
-					resp.new_content.length > 0 ||
-					resp.done) {
-					bool is_thinking = resp.new_thinking.length > 0;
-					string new_text = is_thinking ? resp.new_thinking : resp.new_content;
-					this.stream_chunk(new_text, is_thinking, resp);
-					if (this.agent != null) {
-						this.agent.handle_stream_chunk(new_text, is_thinking, resp);
-					}
-				}
-
-				if (token == "") {
-					continue;
-				}
-				if (!resp.detect_looping(token)) {
+				if (!this.process_streaming_chunk(chunk, false)) {
 					throw new OllmError.FAILED(
 						"Streaming stopped: output repeated; possible infinite generation loop.");
 				}
@@ -536,11 +503,74 @@ namespace OLLMchat.Call
 				resp.is_thinking.to_string(),
 				resp.done_reason
 			);
-			this.stream_chunk("", false, resp);
-			if (this.agent != null) {
-				this.agent.handle_stream_chunk("", false, resp);
-			}
+			var end_chunk = new OLLMchat.Response.Chunk() {
+				done = true
+			};
+			this.process_streaming_chunk(end_chunk, false);
 			return resp;
+		}
+
+		public override bool process_streaming_chunk(OLLMchat.Response.Chunk? chunk, bool replay = false)
+		{
+			if (replay) {
+				if (this.agent == null) {
+					return true;
+				}
+				var queued = this.agent.holding;
+				this.agent.holding = new Gee.ArrayList<OLLMchat.Response.Chunk>();
+				foreach (var held in queued) {
+					if (!this.process_streaming_chunk(held, false)) {
+						return false;
+					}
+				}
+				return true;
+			}
+			if (chunk == null) {
+				return true;
+			}
+			if (this.agent != null && this.agent.paused) {
+				this.agent.holding.add(chunk);
+				return true;
+			}
+			var resp = (OLLMchat.Response.Chat) this.streaming_response;
+
+			var token = resp.addChunk(chunk);
+
+			if (resp.is_first_chunk) {
+				resp.is_first_chunk = false;
+				this.stream_start();
+				if (this.agent != null) {
+					this.agent.handle_stream_started();
+				}
+			}
+
+			bool usage_only = chunk.prompt_eval_count > 0 || chunk.eval_count > 0;
+			if (resp.new_thinking.length == 0 &&
+				resp.new_content.length == 0 &&
+				!resp.done &&
+				token == "" &&
+				!usage_only) {
+				return true;
+			}
+
+			if (resp.new_thinking.length > 0 ||
+				resp.new_content.length > 0 ||
+				resp.done) {
+				bool is_thinking = resp.new_thinking.length > 0;
+				string new_text = is_thinking ? resp.new_thinking : resp.new_content;
+				this.stream_chunk(new_text, is_thinking, resp);
+				if (this.agent != null) {
+					this.agent.handle_stream_chunk(new_text, is_thinking, resp);
+				}
+			}
+
+			if (token == "") {
+				return true;
+			}
+			if (!resp.detect_looping(token)) {
+				return false;
+			}
+			return true;
 		}
 
 	}

@@ -1,6 +1,6 @@
 # Release workflow is invalid after the macOS caller job
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -129,3 +129,4 @@ jobs:
 - 🚫 Do not put `continue-on-error` back on the Release caller job.
 - 🚫 Do not add `runs-on` to the Release macOS caller.
 - ✔️ Applied the caller `uses`/`with` shape and moved `continue-on-error` onto the macOS job.
+- ✅ 2026-12-21 — user confirmed whole report done. Release workflow caller shape is correct on `main`.

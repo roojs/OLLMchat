@@ -31,6 +31,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 	private int writes = 0;
 	private OLLMrpc.Request? first_write = null;
 	internal bool stream_failed = false;
+	private int64 parts_request_history_id = -1;
 
 	public ReviewFlowTest()
 	{
@@ -177,6 +178,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 
 			case "FileHistory.parts":
 				var history_id = request.args.get(0).get_int64();
+				this.parts_request_history_id = history_id;
 				var matched = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
 				foreach (var part in this.parts) {
 					if (part.file_history_id != history_id) {
@@ -247,6 +249,16 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		Gtk.init();
 		if (path_case == "offline-review") {
 			yield this.offline(command_line);
+			this.stream_failed = false;
+			return;
+		}
+		if (path_case == "gtktest1-bare-existing") {
+			yield this.gtktest1_bare_existing(command_line);
+			this.stream_failed = false;
+			return;
+		}
+		if (path_case == "gtktest1-review-baseline" || path_case == "gtktest1-review-newest") {
+			yield this.gtktest1_review_paint(command_line, path_case);
 			this.stream_failed = false;
 			return;
 		}
@@ -445,6 +457,191 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 	 *
 	 * @param command_line test output and exit status
 	 */
+	/**
+	 * gtktest1 session shape: bare whole-file body on an existing project file.
+	 * Target: {@link OLLMfiles.FileChange.apply_changes} errors, buffer unchanged.
+	 */
+	private async void gtktest1_bare_existing(ApplicationCommandLine command_line) throws Error
+	{
+		var stamp = GLib.get_monotonic_time().to_string();
+		var path = "/tmp/ollm-gtktest1-bare-" + stamp + ".txt";
+		var lines = new string[25];
+		for (var i = 0; i < lines.length; i++) {
+			lines[i] = "Line %d".printf(i + 1);
+		}
+		var before = string.joinv("\n", lines) + "\n";
+		GLib.FileUtils.set_contents(path, before, before.length);
+		this.manager = new OLLMfiles.ProjectManager();
+		this.manager.buffer_provider = new OLLMcoder.BufferProvider();
+		var file = new OLLMfiles.File(this.manager) {
+			path = path,
+			id = 1,
+			is_text = true
+		};
+		this.manager.buffer_provider.create_buffer(file);
+		file.buffer.replace_text(before);
+		var bare = "";
+		for (var j = 23; j <= 35; j++) {
+			bare += "Line %d\n".printf(j);
+		}
+		var change = new OLLMfiles.FileChange(file) {
+			replacement = bare
+		};
+		yield change.apply_changes();
+		command_line.print("gtktest1-bare-existing result=%s error=%s buffer_lines=%d\n",
+			change.result, change.has_error.to_string(), file.buffer.get_line_count());
+		this.check(command_line, change.has_error,
+			"gtktest1-bare-existing: expected has_error");
+		this.check(command_line, change.has_error && change.result.has_prefix("Rejected:") &&
+			change.result.contains("no SEARCH/REPLACE hunks") &&
+			change.result.contains("<<<<<<< SEARCH"),
+			"gtktest1-bare-existing: wrong result " + change.result);
+		this.check(command_line, file.buffer.contents() == before,
+			"gtktest1-bare-existing: buffer must not change");
+		GLib.FileUtils.remove(path);
+	}
+
+	/**
+	 * gtktest1 stacked pending rows: oldest backup (25 lines) vs newest (13)
+	 * with disk at 35 lines. Stub ''approve_id'' picks which
+	 * ''FileHistory.parts'' row the editor loads.
+	 */
+	private async void gtktest1_review_paint(
+		ApplicationCommandLine command_line,
+		string case_name
+	) throws Error
+	{
+		const int64 OLDEST_HIST = 43320;
+		const int64 NEWEST_HIST = 43324;
+		var want_oldest = case_name == "gtktest1-review-baseline";
+		var approve_id = want_oldest ? OLDEST_HIST : NEWEST_HIST;
+		var stamp = GLib.get_monotonic_time().to_string();
+		this.project_path = "/tmp/ollm-gtktest1-review-" + stamp;
+		var file_path = this.project_path + "/testing_file.txt";
+		var disk_lines = new string[35];
+		for (var i = 0; i < disk_lines.length; i++) {
+			disk_lines[i] = "Line %d".printf(i + 1);
+		}
+		this.bodies.set(file_path, string.joinv("\n", disk_lines) + "\n");
+		var append = "";
+		for (var j = 26; j <= 35; j++) {
+			append += "Line %d\n".printf(j);
+		}
+		this.parts.clear();
+		this.pending.clear();
+		this.parts_request_history_id = -1;
+		this.parts.add(this.gtktest1_append_hunk(OLDEST_HIST, 1, 26, append));
+		this.parts.add(this.gtktest1_append_hunk(NEWEST_HIST, 2, 1, "Line twenty-three\n"));
+		this.pending.add(new OLLMfiles.FileWithHistory() {
+			id = 113069,
+			path = file_path,
+			last_change_type = "modified",
+			approve_id = approve_id,
+			reject_id = NEWEST_HIST
+		});
+		OLLMfiles.rpc_register();
+		OLLMrpc.Request.register_mock(this);
+		var sock = GLib.Path.build_filename(GLib.Environment.get_tmp_dir(),
+			"ollm-gtktest1-review-" + stamp + ".sock");
+		this.listen = new OLLMrpc.Transport.SocketListen(sock);
+		this.check(command_line, this.listen.start(), "stub socket did not listen");
+		this.manager = new OLLMfiles.ProjectManager();
+		var rpc = new OLLMrpc.Client.SocketSession("", "gtktest1-review.pid", sock);
+		this.manager.replace_rpc(rpc);
+		this.manager.buffer_provider = new OLLMcoder.BufferProvider();
+		var connected = yield rpc.connect(new OLLMrpc.Request() {
+			method = "RPC-Daemon.hello",
+			args = OLLMrpc.args("iss", 1, "gtktest1-review", OLLMchat.VERSION)
+		});
+		this.check(command_line, connected, "connect failed " + rpc.connect_error);
+		this.editor = new OLLMcoder.SourceView(this.manager);
+		var child = this.editor.get_first_child();
+		while (child != null) {
+			if (child is OLLMcoder.Diff.ReviewBar) {
+				this.bar = (OLLMcoder.Diff.ReviewBar) child;
+			}
+			child = child.get_next_sibling();
+		}
+		this.check(command_line, this.bar != null, "review bar missing");
+		var project = new OLLMfiles.Folder(this.manager) {
+			path = this.project_path,
+			is_project = true
+		};
+		yield this.manager.activate_project(project, true);
+		yield this.editor.open_file(new OLLMfiles.File(this.manager) {
+			path = file_path,
+			is_text = true
+		});
+		yield this.settle();
+		command_line.print("%s parts_request=%lld bar_history=%lld bar_parts=%d\n",
+			case_name, this.parts_request_history_id,
+			this.bar.parts.size > 0 ? this.bar.parts.get(0).file_history_id : (int64) 0,
+			this.bar.parts.size);
+		this.check(command_line, this.parts_request_history_id == approve_id,
+			case_name + ": FileHistory.parts used wrong history id");
+		this.check(command_line, this.bar.parts.size > 0 &&
+			this.bar.parts.get(0).file_history_id == approve_id,
+			case_name + ": review bar loaded wrong history");
+		this.check(command_line, this.editor.current_buffer.get_line_count() == 35,
+			case_name + ": editor line count");
+		if (want_oldest) {
+			this.check(command_line,
+				this.editor.current_buffer.get_source_marks_at_line(0, "diff-add").length() == 0,
+				case_name + ": line 1 must not be green");
+			for (var line = 25; line < 35; line++) {
+				this.check(command_line,
+					this.editor.current_buffer.get_source_marks_at_line(line, "diff-add").length() > 0,
+					case_name + ": line %d should be green append".printf(line + 1));
+			}
+			this.check(command_line, this.gtktest1_count_diff_add_lines() == 10,
+				case_name + ": expected ten green append lines");
+		}
+		if (!want_oldest) {
+			this.check(command_line,
+				this.editor.current_buffer.get_source_marks_at_line(0, "diff-add").length() > 0,
+				case_name + ": line 1 green reproduces wrong newest backup");
+			this.check(command_line,
+				this.editor.current_buffer.get_source_marks_at_line(25, "diff-add").length() == 0,
+				case_name + ": EOF must stay white with newest baseline");
+			this.check(command_line, this.gtktest1_count_diff_add_lines() == 1,
+				case_name + ": expected one green line at top");
+		}
+		this.listen.stop();
+	}
+
+	private int gtktest1_count_diff_add_lines()
+	{
+		var n = 0;
+		for (var line = 0; line < this.editor.current_buffer.get_line_count(); line++) {
+			if (this.editor.current_buffer.get_source_marks_at_line(line, "diff-add").length() > 0) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	private OLLMfiles.FileDiffPart gtktest1_append_hunk(
+		int64 history_id,
+		int64 part_id,
+		int line_start,
+		string added
+	) {
+		var line_count = added.split("\n").length;
+		if (added.has_suffix("\n")) {
+			line_count--;
+		}
+		return new OLLMfiles.FileDiffPart() {
+			id = part_id,
+			file_history_id = history_id,
+			hunk_remove = "",
+			hunk_add = added,
+			old_line_start = line_start,
+			old_line_end = line_start,
+			new_line_start = line_start,
+			new_line_end = line_start + line_count - 1
+		};
+	}
+
 	private async void offline(ApplicationCommandLine command_line) throws Error
 	{
 		this.manager = new OLLMfiles.ProjectManager();

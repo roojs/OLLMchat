@@ -391,8 +391,28 @@ namespace OLLMchat.Call
 		}
 
 
-		protected override bool process_streaming_chunk(Response.Chunk stream_chunk)
+		public override bool process_streaming_chunk(Response.Chunk? stream_chunk, bool replay = false)
 		{
+			if (replay) {
+				if (this.agent == null) {
+					return true;
+				}
+				var queued = this.agent.holding;
+				this.agent.holding = new Gee.ArrayList<OLLMchat.Response.Chunk>();
+				foreach (var held in queued) {
+					if (!this.process_streaming_chunk(held, false)) {
+						return false;
+					}
+				}
+				return true;
+			}
+			if (stream_chunk == null) {
+				return true;
+			}
+			if (this.agent != null && this.agent.paused) {
+				this.agent.holding.add(stream_chunk);
+				return true;
+			}
 			var response = (Response.Chat) this.streaming_response;
 
 			var token = response.addChunk(stream_chunk);

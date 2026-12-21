@@ -621,6 +621,21 @@ test('test-review-flow',
   suite: 'coder',
   timeout: 30,
 )
+test('test-review-gtktest1-bare-existing',
+  test_review_flow,
+  args: ['gtktest1-bare-existing'],
+  suite: 'coder',
+)
+test('test-review-gtktest1-review-baseline',
+  test_review_flow,
+  args: ['gtktest1-review-baseline'],
+  suite: 'coder',
+)
+test('test-review-gtktest1-review-newest',
+  test_review_flow,
+  args: ['gtktest1-review-newest'],
+  suite: 'coder',
+)
 foreach path_case : ['fresh', 'deleted', 'existing', 'remote', 'remote-headless', 'remote-review', 'offline-review']
   test('test-review-write-stream-' + path_case,
     test_review_flow,

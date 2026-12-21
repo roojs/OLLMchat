@@ -413,6 +413,42 @@ namespace OLLMfiles
 			}
 			this.file.manager.buffer_provider.create_buffer(this.file);
 			if (this.parts.size == 0) {
+				var existing_file = GLib.FileUtils.test(
+					this.file.path, GLib.FileTest.EXISTS);
+				if (!existing_file && this.from_source && this.source_text.strip() != "") {
+					existing_file = true;
+				}
+				if (!existing_file && !this.from_source) {
+					if (!this.file.buffer.is_loaded) {
+						try {
+							yield this.file.buffer.read_async();
+						} catch (GLib.Error e) {
+							// not on disk yet — whole-file create is still allowed
+						}
+					}
+					if (this.file.buffer.is_loaded &&
+						this.file.buffer.get_text().strip() != "") {
+						existing_file = true;
+					}
+				}
+				if (existing_file) {
+					this.result = $@"Rejected: '{this.file.path}' already exists, but this <<write>> block had no SEARCH/REPLACE hunks.
+
+You sent only raw file body text. On an existing path that would replace the whole file and drop any lines not included in your message. The buffer and disk were not changed.
+
+To edit part of an existing file, put one or more hunks inside <<write>> like this:
+
+<<<<<<< SEARCH
+whole lines copied from the current file (must match; add surrounding lines if SEARCH matches more than once)
+=======
+replacement lines
+>>>>>>> REPLACE
+
+Use another SEARCH/REPLACE pair in the same block for further edits. Whole-file body with no SEARCH markers is only for creating a new file that does not exist yet.";
+					this.has_error = true;
+					this.completed = true;
+					return;
+				}
 				if (this.from_source) {
 					this.source_text = this.replacement;
 					this.result = "applied";

@@ -1,6 +1,6 @@
 # macOS Meson setup cannot find Homebrew FAISS
 
-**Status:** ✔️
+**Status:** ✅
 
 ### User decisions required
 
@@ -179,7 +179,7 @@ and the `libomp` `LDFLAGS` / `CPPFLAGS` lines.
 
 - ℹ️ macOS job: https://github.com/roojs/OLLMchat/actions/runs/50565697174/job/156026025740
 - ℹ️ Prior Darwin MVP: [`docs/bugs/2026-12-19-FEATURE-macos-mvp-build.md`](2026-12-19-FEATURE-macos-mvp-build.md)
-- ℹ️ `continue_on_error` caller fix: [`docs/bugs/2026-12-20-ISSUE-release-workflow-macos-caller-invalid.md`](2026-12-20-ISSUE-release-workflow-macos-caller-invalid.md)
+- ℹ️ `continue_on_error` caller fix: [`docs/bugs/done/2026-12-20-FIXED-release-workflow-macos-caller-invalid.md`](done/2026-12-20-FIXED-release-workflow-macos-caller-invalid.md)
 - ℹ️ `eval "$(brew shellenv)"` sets `PATH`. It does not add `/opt/homebrew/lib` to the linker search path.
 - ℹ️ FAISS formula is not keg-only. The failed link line never passed `-L/opt/homebrew/lib`.
 - ℹ️ After FAISS is found, Option A still has to compile `faiss_c_wrapper.cpp` against Homebrew headers and link OpenBLAS or Accelerate.
@@ -192,3 +192,4 @@ and the `libomp` `LDFLAGS` / `CPPFLAGS` lines.
 - 🚫 Option B was not applied.
 - ⏳ Darwin compile is unverified on this Linux host. The next `macos-build.yml` run is the check. That workflow is not on GitHub until this change is pushed.
 - ℹ️ Agents must not run `scripts/release.sh`.
+- ✅ 2026-12-21 — user confirmed whole report done. Darwin FAISS / Homebrew prefix fix is on `main`.

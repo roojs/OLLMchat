@@ -106,13 +106,24 @@ namespace OLLMchat.Agent
 		}
 
 		/**
-		 * Count one tool that will {@link want_reply} before this
-		 * message can continue.
+		 * Pause or resume assistant stream delivery.
 		 *
-		 * Call it on the done chunk, before the save finishes.
+		 * @param on true — queue wire {@link Response.Chunk} rows in
+		 *     {@link Agent.Base.holding}; false — resume
+		 * @param replay when resuming, true replays via
+		 *     {@link Call.Base.process_streaming_chunk} with replay=true
+		 */
+		public virtual void pause(bool on, bool replay = true)
+		{
+		}
+
+		/**
+		 * Count one tool that will {@link want_reply} before this
+		 * assistant turn can continue.
+		 *
+		 * Call on the stream done chunk, before the message save finishes.
 		 * {@link Agent.Base.finish_message} and
-		 * {@link Agent.Base.execute_tools} wait until each hold
-		 * is released.
+		 * {@link Agent.Base.execute_tools} wait until each hold is released.
 		 */
 		public virtual void hold_reply()
 		{
