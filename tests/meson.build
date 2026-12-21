@@ -631,9 +631,9 @@ test('test-review-gtktest1-review-baseline',
   args: ['gtktest1-review-baseline'],
   suite: 'coder',
 )
-test('test-review-gtktest1-review-newest',
+test('test-review-gtktest1-review-legacy-parts',
   test_review_flow,
-  args: ['gtktest1-review-newest'],
+  args: ['gtktest1-review-legacy-parts'],
   suite: 'coder',
 )
 foreach path_case : ['fresh', 'deleted', 'existing', 'remote', 'remote-headless', 'remote-review', 'offline-review']

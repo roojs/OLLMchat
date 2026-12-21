@@ -456,7 +456,7 @@ namespace OLLMfilesd
 				"FileHistory", typeof(FileHistory),
 				"rpc_approve", "sx",
 				"rpc_revert", "sx",
-				"parts", "x",
+				"parts", "xb",
 				"decide", "xi"
 			);
 		}
@@ -481,10 +481,30 @@ namespace OLLMfilesd
 		 * and replies with that array.
 		 *
 		 * @param request inbound RPC
-		 * @param id file_history.id
+		 * @param id ''file_history.id'', or ''filebase.id'' when
+		 *     ''oldest_pending'' is true
+		 * @param oldest_pending when true, ''id'' is ''filebase.id''
+		 *     and the oldest ''reviewed = 0'' row is diffed vs disk
 		 */
-		public void parts(OLLMrpc.Request request, int64 id)
+		public void parts(OLLMrpc.Request request, int64 id, bool oldest_pending)
 		{
+			if (oldest_pending) {
+				var oldest = new Gee.ArrayList<FileHistory>();
+				FileHistory.query(this.rpc_manager.db).select(
+					"WHERE filebase_id = %lld AND reviewed = 0 ORDER BY id ASC LIMIT 1".printf(
+						id),
+					oldest
+				);
+				if (oldest.size < 1) {
+					request.reply(new OLLMrpc.Response() {
+						id = request.id,
+						error = new OLLMrpc.Error.INTERNAL_ERROR(
+							"no pending history for file")
+					});
+					return;
+				}
+				id = oldest.get(0).id;
+			}
 			var histories = new Gee.ArrayList<FileHistory>();
 			FileHistory.query(this.rpc_manager.db).select(
 				"WHERE id = %lld".printf(id),

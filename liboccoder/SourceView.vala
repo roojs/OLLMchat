@@ -192,10 +192,6 @@ namespace OLLMcoder
 							|| (this.source_view.buffer as GtkSource.Buffer).get_modified()) {
 							return;
 						}
-						if (this.change_view.parts.size > 0 && !this.deleted_banner.visible) {
-							this.show_pending_diff.begin(file);
-							return;
-						}
 						if (file.writing_live) {
 							return;
 						}
@@ -314,7 +310,7 @@ namespace OLLMcoder
 					var editor = this.current_file;
 					this.manager.rpc.call.begin(new OLLMrpc.Request() {
 						method = "FileHistory.parts",
-						args = OLLMrpc.args("x", row.approve_id)
+						args = OLLMrpc.args("xb", row.id, true)
 					}, (obj, res) => {
 						OLLMrpc.Response response;
 						try {
@@ -1055,9 +1051,8 @@ namespace OLLMcoder
 			/**
 			 * Paint ''file'' through the current change view.
 			 *
-			 * Pending paths load one ''FileHistory.parts'' reply
-			 * for ''approve_id'' into ''parts''. That array is the
-			 * hunks for that history row. Any other path leaves
+			 * Pending paths load ''FileHistory.parts'' with
+			 * ''oldest_pending'' true (filebase id). Any other path leaves
 			 * ''parts'' empty.
 			 * {@link ChangeView.proposal} then {@link ChangeView.apply}.
 			 * A deleted file that is not on the review list
@@ -1077,8 +1072,9 @@ namespace OLLMcoder
 					try {
 						response = yield this.manager.rpc.call(new OLLMrpc.Request() {
 							method = "FileHistory.parts",
-							args = OLLMrpc.args("x",
-								this.manager.review_files.file_map.get(file.path).approve_id)
+							args = OLLMrpc.args("xb",
+								this.manager.review_files.file_map.get(file.path).id,
+								true)
 						});
 					} catch (GLib.Error e) {
 						GLib.warning("Failed to load diff parts for %s: %s", file.path, e.message);
@@ -1099,10 +1095,9 @@ namespace OLLMcoder
 					return;
 				}
 				var refresh_place = false;
-				if (this.review_bar.parts.size > 0 &&
-					this.manager.review_files.file_map.has_key(file.path)) {
+				if (this.review_bar.parts.size > 0 && parts.size > 0) {
 					refresh_place = this.review_bar.parts.get(0).file_history_id ==
-						this.manager.review_files.file_map.get(file.path).approve_id;
+						parts.get(0).file_history_id;
 				}
 				if (refresh_place) {
 					this.save_scroll_position();

@@ -1,10 +1,10 @@
 # gtktest1 append test: write, stacked history, and review diff wrong
 
-**Status:** ⏳
+**Status:** ✔️ code + meson; ⏳ you confirm on real gtktest1 (see below)
 
 ### User decisions required
 
-- 💩 Approve **Proposed fix → Phase 1** scratch hooks + harness green, before **Phase 3** product edits.
+None.
 
 ### User reported
 
@@ -50,9 +50,9 @@
 - [`libocfiles/FileChange.vala`](../../libocfiles/FileChange.vala) — `parts.size == 0` whole-file **`applied`** on existing files.
 - [`liboctools/EditMode/Stream.vala`](../../liboctools/EditMode/Stream.vala) — **`All changes were applied.`** when all changes report `applied`.
 - Stream **`pause(bool)`** — [2026-12-21-ISSUE-agent-stream-buffer-hold-replay.md](2026-12-21-ISSUE-agent-stream-buffer-hold-replay.md).
-- [`ollmfilesd/FileWithHistory.vala`](../../ollmfilesd/FileWithHistory.vala) — `approve_id` was **newest** pending row; product uses **oldest** (`ORDER BY id ASC`).
+- [`ollmfilesd/FileWithHistory.vala`](../../ollmfilesd/FileWithHistory.vala) — `approve_id` = **newest** pending row; paint uses **`FileHistory.parts(..., oldest_pending=true)`**.
 - [`ollmfilesd/FileHistory.vala`](../../ollmfilesd/FileHistory.vala) — `rebuild_parts(history)` diffs **that** row’s backup vs disk.
-- [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) — `FileHistory.parts(approve_id)`; invalidate may skip `file.read` when `change_view.parts` non-empty.
+- [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala) — paint uses `oldest_pending`; invalidate reloads disk before repaint (was: skip `file.read` when parts already painted).
 - [`liboccoder/ChangeView.vala`](../../liboccoder/ChangeView.vala) — tag span from line range vs full `hunk_add` text (check after baseline fix).
 - Spec [**2.2**](../../specifications/file-02-agent-editing-flow.md) / [**2.3**](../../specifications/file-02-agent-editing-flow.md) — create vs `SEARCH`/`REPLACE`; end-of-response save for existing files.
 
@@ -72,30 +72,23 @@ None.
 
 ### Proposed fix
 
-**Stream `pause`:** ✔️ — edit apply uses **`pause`**; flush already omits **`All changes were applied.`** when every change failed. This report: bare write + review baseline.
+**Automated (meson)** ✔️
+- `test-review-gtktest1-bare-existing` — bare body on existing file → error, buffer unchanged.
+- `test-review-gtktest1-review-baseline` — stacked pending rows; paint oldest → disk, `approve_id` stays newest.
+- `test-review-gtktest1-review-legacy-parts` — direct `parts(newest, false)` still matches old wrong baseline (regression guard).
 
-Workflow: **harness repro → scratch hooks → approve → ship → re-run live**.
+No gtktest1 meson test yet for **bash changing disk while review is open** (prepend step in session `2026-12-20-11-43-57`); other review tests hit `invalidate_cache` in different shapes only.
 
-**Phase 0 — Reproduce** ✔️
-- **R1** ✔️ — `meson test test-review-gtktest1-bare-existing`.
-- **R2** ✔️ — `test-review-gtktest1-review-baseline` (oldest **43320**, ten green lines at EOF) and `test-review-gtktest1-review-newest` (newest **43324**, line 1 only).
+**Product** ✔️
+- Reject bare `<<write>>` on existing ([`FileChange.apply_changes`](../../libocfiles/FileChange.vala)); stream **`pause`** ([pause report](2026-12-21-ISSUE-agent-stream-buffer-hold-replay.md)).
+- Review paint via [`FileHistory.parts(..., oldest_pending=true)`](../../ollmfilesd/FileHistory.vala) ([`SourceView`](../../liboccoder/SourceView.vala), [`Stream`](../../liboctools/EditMode/Stream.vala)).
+- Invalidate: reload disk then repaint when file changed under review ([`SourceView`](../../liboccoder/SourceView.vala)).
+- Tool help: body-only `<<write>>` is create-only ([`EditMode.Tool`](../../liboctools/EditMode/Tool.vala)).
 
-**Phase 1 — Scratch hooks** ⏳
-- `apply_changes` reject bare existing (scratch).
-- `parts_for_oldest_pending` (scratch) vs `approve_id`.
+**Confirm in the app (optional close-out)** — not “we forgot to run meson”:
+- Open gtktest1, repeat the append/review flow (or the bad session) once in the real UI/daemon and eyeball diff + prepend-while-review if you care about that path. Mark this report ✅ when you’re satisfied.
 
-**Phase 2 — Approve** (**💩** above).
-
-**Phase 3 — Apply** ⏳
-- ✔️ [`libocfiles/FileChange.vala`](../../libocfiles/FileChange.vala) — reject bare body on existing.
-- ✔️ [`ollmfilesd/FileWithHistory.vala`](../../ollmfilesd/FileWithHistory.vala) — `approve_id` = oldest `reviewed = 0` row (`ORDER BY id ASC`).
-- ⏳ Invalidate reload per [**2.3**](../../docs/specifications/file-02-agent-editing-flow.md) when disk moves under open review.
-- ⏳ [`liboctools/EditMode/Tool.vala`](../../liboctools/EditMode/Tool.vala) — copy for create-only bare body (see Phase **5** for optional `overwrite=yes`).
-- ✔️ **`pause`** on apply window.
-
-**Phase 4 — Re-run** — drop R1 `should_fail`; gtktest1 manual replay.
-
-**Phase 5 — `overwrite=yes` on `<<write>>` (later, after gtktest1 close)** ⏳
+**Later — `overwrite=yes` on `<<write>>`** ⏳
 - 🔷 **Product (not started)** — support `<<write file="PATH" overwrite="yes">>` so an intentional whole-file replace on an existing path is allowed; without it, keep today’s reject + SEARCH/REPLACE guidance. Wire attr in [`ActionBlock`](../../libocmarkdown/ActionBlock.vala) / [`EditMode.Tool`](../../liboctools/EditMode/Tool.vala) / [`FileChange.apply_changes`](../../libocfiles/FileChange.vala); mention in tool help and in the rejection blurb.
 - 🔷 **LLM check** — after that ships, run several models with the updated text; see whether they use `overwrite=yes` only for real full replace, not on mistaken bare append (gtktest1-style). Tune wording before treating Phase 5 as done.
 

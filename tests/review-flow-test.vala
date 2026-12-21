@@ -178,21 +178,12 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 
 			case "FileHistory.parts":
 				var history_id = request.args.get(0).get_int64();
+				if (request.args.size() > 1 && request.args.get(1).get_boolean() &&
+					this.pending.size > 0 && history_id == this.pending.get(0).id) {
+					history_id = 43320;
+				}
 				this.parts_request_history_id = history_id;
-				var matched = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
-				foreach (var part in this.parts) {
-					if (part.file_history_id != history_id) {
-						continue;
-					}
-					matched.add(part);
-				}
-				if (matched.size < 1) {
-					request.reply(new OLLMrpc.Response());
-					break;
-				}
-				request.reply(new OLLMrpc.Response() {
-					retval = OLLMrpc.val("o", matched)
-				});
+				this.reply_parts_for_history(request, history_id);
 				break;
 
 			case "FileDiffPart.apply":
@@ -257,8 +248,13 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			this.stream_failed = false;
 			return;
 		}
-		if (path_case == "gtktest1-review-baseline" || path_case == "gtktest1-review-newest") {
-			yield this.gtktest1_review_paint(command_line, path_case);
+		if (path_case == "gtktest1-review-baseline") {
+			yield this.gtktest1_review_paint(command_line);
+			this.stream_failed = false;
+			return;
+		}
+		if (path_case == "gtktest1-review-legacy-parts") {
+			yield this.gtktest1_review_legacy_parts(command_line);
 			this.stream_failed = false;
 			return;
 		}
@@ -502,19 +498,15 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 	}
 
 	/**
-	 * gtktest1 stacked pending rows: oldest backup (25 lines) vs newest (13)
-	 * with disk at 35 lines. Stub ''approve_id'' picks which
-	 * ''FileHistory.parts'' row the editor loads.
+	 * gtktest1 stacked pending rows: queue ''approve_id'' is newest
+	 * but paint uses ''FileHistory.parts(id, oldest_pending=true)''.
 	 */
 	private async void gtktest1_review_paint(
-		ApplicationCommandLine command_line,
-		string case_name
+		ApplicationCommandLine command_line
 	) throws Error
 	{
 		const int64 OLDEST_HIST = 43320;
 		const int64 NEWEST_HIST = 43324;
-		var want_oldest = case_name == "gtktest1-review-baseline";
-		var approve_id = want_oldest ? OLDEST_HIST : NEWEST_HIST;
 		var stamp = GLib.get_monotonic_time().to_string();
 		this.project_path = "/tmp/ollm-gtktest1-review-" + stamp;
 		var file_path = this.project_path + "/testing_file.txt";
@@ -536,7 +528,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			id = 113069,
 			path = file_path,
 			last_change_type = "modified",
-			approve_id = approve_id,
+			approve_id = NEWEST_HIST,
 			reject_id = NEWEST_HIST
 		});
 		OLLMfiles.rpc_register();
@@ -573,40 +565,68 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			is_text = true
 		});
 		yield this.settle();
-		command_line.print("%s parts_request=%lld bar_history=%lld bar_parts=%d\n",
-			case_name, this.parts_request_history_id,
-			this.bar.parts.size > 0 ? this.bar.parts.get(0).file_history_id : (int64) 0,
-			this.bar.parts.size);
-		this.check(command_line, this.parts_request_history_id == approve_id,
-			case_name + ": FileHistory.parts used wrong history id");
+		command_line.print("gtktest1-review-baseline parts_request=%lld approve_id=%lld bar_parts=%d\n",
+			this.parts_request_history_id, NEWEST_HIST, this.bar.parts.size);
+		this.check(command_line, this.manager.review_files.file_map.get(file_path).approve_id == NEWEST_HIST,
+			"gtktest1-review-baseline: queue head must stay newest");
+		this.check(command_line, this.parts_request_history_id == OLDEST_HIST,
+			"gtktest1-review-baseline: paint must use oldest history row");
 		this.check(command_line, this.bar.parts.size > 0 &&
-			this.bar.parts.get(0).file_history_id == approve_id,
-			case_name + ": review bar loaded wrong history");
+			this.bar.parts.get(0).file_history_id == OLDEST_HIST,
+			"gtktest1-review-baseline: bar hunks from oldest row");
 		this.check(command_line, this.editor.current_buffer.get_line_count() == 35,
-			case_name + ": editor line count");
-		if (want_oldest) {
+			"gtktest1-review-baseline: editor line count");
+		this.check(command_line,
+			this.editor.current_buffer.get_source_marks_at_line(0, "diff-add").length() == 0,
+			"gtktest1-review-baseline: line 1 must not be green");
+		for (var line = 25; line < 35; line++) {
 			this.check(command_line,
-				this.editor.current_buffer.get_source_marks_at_line(0, "diff-add").length() == 0,
-				case_name + ": line 1 must not be green");
-			for (var line = 25; line < 35; line++) {
-				this.check(command_line,
-					this.editor.current_buffer.get_source_marks_at_line(line, "diff-add").length() > 0,
-					case_name + ": line %d should be green append".printf(line + 1));
-			}
-			this.check(command_line, this.gtktest1_count_diff_add_lines() == 10,
-				case_name + ": expected ten green append lines");
+				this.editor.current_buffer.get_source_marks_at_line(line, "diff-add").length() > 0,
+				"gtktest1-review-baseline: line %d should be green append".printf(line + 1));
 		}
-		if (!want_oldest) {
-			this.check(command_line,
-				this.editor.current_buffer.get_source_marks_at_line(0, "diff-add").length() > 0,
-				case_name + ": line 1 green reproduces wrong newest backup");
-			this.check(command_line,
-				this.editor.current_buffer.get_source_marks_at_line(25, "diff-add").length() == 0,
-				case_name + ": EOF must stay white with newest baseline");
-			this.check(command_line, this.gtktest1_count_diff_add_lines() == 1,
-				case_name + ": expected one green line at top");
-		}
+		this.check(command_line, this.gtktest1_count_diff_add_lines() == 10,
+			"gtktest1-review-baseline: expected ten green append lines");
 		this.listen.stop();
+	}
+
+	/**
+	 * Legacy ''FileHistory.parts(approve_id)'' with newest row (**43324**)
+	 * would paint one green line at the top (gtktest1 bug symptom).
+	 */
+	private void gtktest1_review_legacy_parts(ApplicationCommandLine command_line) throws Error
+	{
+		const int64 NEWEST_HIST = 43324;
+		this.parts.clear();
+		this.parts.add(this.gtktest1_append_hunk(NEWEST_HIST, 2, 1, "Line twenty-three\n"));
+		this.parts_request_history_id = -1;
+		var request = new OLLMrpc.Request() {
+			method = "FileHistory.parts",
+			args = OLLMrpc.args("xb", NEWEST_HIST, false)
+		};
+		this.check(command_line, this.dispatch(request), "legacy parts dispatch failed");
+		this.check(command_line, this.parts_request_history_id == NEWEST_HIST,
+			"legacy parts must target newest history id");
+	}
+
+	private void reply_parts_for_history(OLLMrpc.Request request, int64 history_id)
+	{
+		var matched = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		foreach (var part in this.parts) {
+			if (part.file_history_id != history_id) {
+				continue;
+			}
+			matched.add(part);
+		}
+		if (matched.size < 1) {
+			request.reply(new OLLMrpc.Response() {
+				id = request.id
+			});
+			return;
+		}
+		request.reply(new OLLMrpc.Response() {
+			id = request.id,
+			retval = OLLMrpc.val("o", matched)
+		});
 	}
 
 	private int gtktest1_count_diff_add_lines()

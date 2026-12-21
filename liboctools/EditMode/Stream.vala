@@ -883,13 +883,13 @@ namespace OLLMtools.EditMode
 					staged_file.pending_update = false;
 					continue;
 				}
-				var history_id =
-					staged_file.manager.review_files.file_map.get(stage_path).approve_id;
+				var filebase_id =
+					staged_file.manager.review_files.file_map.get(stage_path).id;
 				OLLMrpc.Response parts_response;
 				try {
 					parts_response = yield staged_file.manager.rpc.call(new OLLMrpc.Request() {
 						method = "FileHistory.parts",
-						args = OLLMrpc.args("x", history_id)
+						args = OLLMrpc.args("xb", filebase_id, true)
 					});
 				} catch (GLib.Error e) {
 					foreach (var change in this.changes) {
