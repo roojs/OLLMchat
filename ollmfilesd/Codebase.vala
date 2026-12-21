@@ -206,11 +206,13 @@ namespace OLLMfilesd
 				true,
 				(obj, res) => {
 					var queued_count = scan.queueProject.end(res);
+					var queue_msg = "ok";
+					if (queued_count > 0) {
+						queue_msg = queued_count.to_string();
+					}
 					request.reply(new OLLMrpc.Response() {
 						id = request.id,
-						msg = queued_count > 0
-							? queued_count.to_string()
-							: "ok"
+						msg = queue_msg
 					});
 				}
 			);
@@ -402,11 +404,15 @@ namespace OLLMfilesd
 				));
 			}
 
+			var search_msg = "";
+			if (format == "json") {
+				search_msg = yield this.format_results_json(results);
+			} else {
+				search_msg = yield this.format_results(results);
+			}
 			request.reply(new OLLMrpc.Response() {
 				id = request.id,
-				msg = format == "json"
-					? yield this.format_results_json(results)
-					: yield this.format_results(results)
+				msg = search_msg
 			});
 		}
 

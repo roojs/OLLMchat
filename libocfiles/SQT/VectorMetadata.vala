@@ -381,10 +381,14 @@ namespace OLLMfiles.SQT
 			
 			// Use SQ.Query API to execute query and populate objects
 			var query = VectorMetadata.query(db);
+			var file_id_clause = "";
+			if (file_ids.length > 0) {
+				file_id_clause = "file_id IN (" + string.joinv(",", file_id_strings) + ") AND ";
+			}
 			var stmt = query.selectPrepare(
 				"SELECT * FROM vector_metadata " +
 				"WHERE " +
-				(file_ids.length > 0 ? "file_id IN (" + string.joinv(",", file_id_strings) + ") AND " : "") +
+				file_id_clause +
 				"(ast_path = '" + escaped_path + "' OR ast_path LIKE '%" + escaped_path + "%') " +
 				"ORDER BY CASE WHEN (ast_path = '" + escaped_path + "') THEN 1 ELSE 0 END DESC"
 			);

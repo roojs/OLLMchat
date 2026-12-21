@@ -311,7 +311,9 @@ namespace OLLMfilesd
 					break; /* same: best-effort map so far */
 				}
 				eof = eof || n_read == 0;
-				window = n_read > 0 ? window + (string) chunk_buf[0:n_read] : window;
+				if (n_read > 0) {
+					window += (string) chunk_buf[0:n_read];
+				}
 				if (this.locate_in_window(window, needle, line_base, eof, case_sensitive, result)) {
 					var keep_from = window.length - needle.length;
 					line_base += keep_from > 0

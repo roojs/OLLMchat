@@ -163,10 +163,11 @@ Examples:
 				opt_context.set_help_enabled(true);
 				opt_context.add_main_entries(app_options, null);
 				var custom_help = this.get_help_text(this.help, args[0], opt_context);
-				command_line.print(
-					"%s",
-					custom_help != null ? custom_help : opt_context.get_help(true, null)
-				);
+				var help_text = opt_context.get_help(true, null);
+				if (custom_help != null) {
+					help_text = custom_help;
+				}
+				command_line.print("%s", help_text);
 				return 0;
 			}
 

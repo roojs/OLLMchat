@@ -98,13 +98,15 @@ namespace OLLMfilesd.Vector
 					&& snippet.length > 80 * max_snippet_lines) {
 				snippet = snippet.substring(0, 80 * max_snippet_lines);
 				parts = snippet.split("\n");
-				snippet = parts.length < 2 ? snippet :
-					string.joinv("\n", parts[0:parts.length - 1]);
+				if (parts.length >= 2) {
+					snippet = string.joinv("\n", parts[0:parts.length - 1]);
+				}
 			}
 			var line_count = this.metadata.end_line - this.metadata.start_line + 1;
-			var more_lines = (line_count > parts.length)
-				? "... (" + (line_count - parts.length).to_string() + " more lines)\n"
-				: "";
+			var more_lines = "";
+			if (line_count > parts.length) {
+				more_lines = "... (" + (line_count - parts.length).to_string() + " more lines)\n";
+			}
 			var ast_line = this.metadata.ast_path != "" ?
 				"- **ast-path** " + this.metadata.ast_path + "\n" : "";
 			var ref_path = file.path + (this.metadata.ast_path != "" ?

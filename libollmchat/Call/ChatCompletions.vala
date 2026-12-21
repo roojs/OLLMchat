@@ -503,10 +503,11 @@ namespace OLLMchat.Call
 				resp.is_thinking.to_string(),
 				resp.done_reason
 			);
-			var end_chunk = new OLLMchat.Response.Chunk() {
-				done = true
-			};
-			this.process_streaming_chunk(end_chunk, false);
+			// Finalize without addChunk — a blank Chunk would zero usage and duration.
+			this.stream_chunk("", false, resp);
+			if (this.agent != null) {
+				this.agent.handle_stream_chunk("", false, resp);
+			}
 			return resp;
 		}
 

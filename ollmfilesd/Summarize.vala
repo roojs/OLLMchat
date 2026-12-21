@@ -434,10 +434,12 @@ namespace OLLMfilesd
 			// show_lines is true
 			if (this.show_lines) {
 				// Show line numbers
+				var line_range = start_line.to_string();
+				if (end_line != start_line) {
+					line_range += "-" + end_line.to_string();
+				}
 				this.output += indent + "* " + type + " " + name + " lines "
-					+ start_line.to_string()
-					+ (end_line != start_line ? "-" + end_line.to_string() : "")
-					+ description + "\n";
+					+ line_range + description + "\n";
 				return;
 			}
 			
@@ -449,10 +451,12 @@ namespace OLLMfilesd
 			}
 			
 			// Fallback to line numbers if AST path not available
+			var fallback_range = start_line.to_string();
+			if (end_line != start_line) {
+				fallback_range += "-" + end_line.to_string();
+			}
 			this.output += indent + "* " + type + " " + name + " lines "
-				+ start_line.to_string()
-				+ (end_line != start_line ? "-" + end_line.to_string() : "")
-				+ description + "\n";
+				+ fallback_range + description + "\n";
 		}
 	}
 }

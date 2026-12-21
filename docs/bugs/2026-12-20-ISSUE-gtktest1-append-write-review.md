@@ -23,7 +23,7 @@ None.
 ### Success scenario
 
 - Session **`2026-12-20-11-43-57`** on `gtktest1/testing_file.txt` can be re-run (or replayed from harness) and:
-  - Bare `<<write>>` on the existing path fails with a **multi-line** tool reply (rejects whole-file body, explains SEARCH/REPLACE); no truncate; no success summary for that block.
+  - Bare `<<write>>` on the existing path fails with a brief **Rejected:** reply (path, nothing written, SEARCH/REPLACE vs create-only); no full hunk tutorial in the error; no truncate; no success summary for that block.
   - Review diff: **oldest unreviewed backup → current disk** (e.g. 25 → 35 lines, ten green lines at EOF), not newest backup (**43324**, 13 lines).
   - After disk changes while review is open, editor text matches disk; `FileHistory.parts` use the same baseline rule.
 - After stream **`pause`**: failure → **`pause(false, false)`**; success → **`pause(false)`** replays trailing bytes.
@@ -95,4 +95,5 @@ No gtktest1 meson test yet for **bash changing disk while review is open** (prep
 ### LLM
 
 - ℹ️ Two issues (2026-12-21): **this file** — wrong backup, bare write; **stream `pause(bool)`** — ✔️ [pause report](2026-12-21-ISSUE-agent-stream-buffer-hold-replay.md).
+- ℹ️ Dec 21 gtktest1 retest crash (correct write, editor abort): [review diff crash](2026-12-21-ISSUE-review-diff-utf8-crash-gtktest1.md) — separate report, ⏳.
 - ℹ️ Session `fid` `2026-12-20-11-43-57`, model `qwen4:latest`, project `/home/alan/gitlive/gtktest1`.

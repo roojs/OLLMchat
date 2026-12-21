@@ -114,12 +114,18 @@ namespace OLLMfilesd
 				row.path = path;
 				row.id = -1;
 			}
+			var msg = "";
+			if (row.is_text) {
+				msg = (string) data;
+			} else {
+				msg = GLib.Base64.encode(
+					data[0:data.length > 0 ? data.length - 1 : 0]
+				);
+			}
 			request.reply(new OLLMrpc.Response() {
 				id = request.id,
 				retval = OLLMrpc.val("o", row),
-				msg = row.is_text ? (string) data : GLib.Base64.encode(
-					data[0:data.length > 0 ? data.length - 1 : 0]
-				),
+				msg = msg,
 				msg_encode = row.is_text ? 0 : 1
 			});
 		}

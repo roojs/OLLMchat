@@ -432,19 +432,11 @@ namespace OLLMfiles
 					}
 				}
 				if (existing_file) {
-					this.result = $@"Rejected: '{this.file.path}' already exists, but this <<write>> block had no SEARCH/REPLACE hunks.
+					this.result = @"Rejected: $(this.file.path) already exists.
 
-You sent only raw file body text. On an existing path that would replace the whole file and drop any lines not included in your message. The buffer and disk were not changed.
+This <<write>> block had only raw file body, no SEARCH/REPLACE hunks. The buffer and disk were not changed.
 
-To edit part of an existing file, put one or more hunks inside <<write>> like this:
-
-<<<<<<< SEARCH
-whole lines copied from the current file (must match; add surrounding lines if SEARCH matches more than once)
-=======
-replacement lines
->>>>>>> REPLACE
-
-Use another SEARCH/REPLACE pair in the same block for further edits. Whole-file body with no SEARCH markers is only for creating a new file that does not exist yet.";
+Use SEARCH/REPLACE to edit this path. Body-only <<write>> is for creating a new file.";
 					this.has_error = true;
 					this.completed = true;
 					return;

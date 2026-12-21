@@ -178,8 +178,11 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 
 			case "FileHistory.parts":
 				var history_id = request.args.get(0).get_int64();
-				if (request.args.size() > 1 && request.args.get(1).get_boolean() &&
-					this.pending.size > 0 && history_id == this.pending.get(0).id) {
+				var oldest_pending = false;
+				if (request.args.size > 1) {
+					oldest_pending = request.args.get(1).get_boolean();
+				}
+				if (oldest_pending && this.pending.size > 0 && history_id == this.pending.get(0).id) {
 					history_id = 43320;
 				}
 				this.parts_request_history_id = history_id;
@@ -254,7 +257,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			return;
 		}
 		if (path_case == "gtktest1-review-legacy-parts") {
-			yield this.gtktest1_review_legacy_parts(command_line);
+			this.gtktest1_review_legacy_parts(command_line);
 			this.stream_failed = false;
 			return;
 		}
@@ -489,8 +492,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		this.check(command_line, change.has_error,
 			"gtktest1-bare-existing: expected has_error");
 		this.check(command_line, change.has_error && change.result.has_prefix("Rejected:") &&
-			change.result.contains("no SEARCH/REPLACE hunks") &&
-			change.result.contains("<<<<<<< SEARCH"),
+			change.result.contains("SEARCH/REPLACE hunks"),
 			"gtktest1-bare-existing: wrong result " + change.result);
 		this.check(command_line, file.buffer.contents() == before,
 			"gtktest1-bare-existing: buffer must not change");

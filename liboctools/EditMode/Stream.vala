@@ -883,8 +883,8 @@ namespace OLLMtools.EditMode
 					staged_file.pending_update = false;
 					continue;
 				}
-				var filebase_id =
-					staged_file.manager.review_files.file_map.get(stage_path).id;
+				var review_entry = staged_file.manager.review_files.file_map.get(stage_path);
+				var filebase_id = review_entry.id;
 				OLLMrpc.Response parts_response;
 				try {
 					parts_response = yield staged_file.manager.rpc.call(new OLLMrpc.Request() {
@@ -959,7 +959,7 @@ namespace OLLMtools.EditMode
 						}
 					}
 				}
-				staged_file.keep_review(save_text, server_parts, history_id, true);
+				staged_file.keep_review(save_text, server_parts, review_entry.approve_id, true);
 				staged_file.pending_update = false;
 			}
 			foreach (var stage_path in paths) {

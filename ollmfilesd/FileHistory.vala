@@ -668,9 +668,13 @@ namespace OLLMfilesd
 				});
 				return;
 			}
+			var delete_msg = "";
+			if (delete_id > 0) {
+				delete_msg = delete_id.to_string();
+			}
 			request.reply(new OLLMrpc.Response() {
 				id = request.id,
-				msg = delete_id > 0 ? delete_id.to_string() : "",
+				msg = delete_msg,
 				retval = OLLMrpc.val("o", this.live.get(id))
 			});
 		}

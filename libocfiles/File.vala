@@ -215,10 +215,16 @@ namespace OLLMfiles
 				}
 				if (when.get_year() == now.get_year()) {
 					var same_year = when.format("%e %b");
-					return same_year != null ? same_year.strip() : "";
+					if (same_year != null) {
+						return same_year.strip();
+					}
+					return "";
 				}
 				var older = when.format("%e %b %Y");
-				return older != null ? older.strip() : "";
+				if (older != null) {
+					return older.strip();
+				}
+				return "";
 			}
 		}
 
@@ -497,9 +503,10 @@ namespace OLLMfiles
 			if (this.buffer == null) {
 				this.manager.buffer_provider.create_buffer(this);
 			}
-			var contents = response.msg_encode == 1
-				? (string) GLib.Base64.decode(response.msg)
-				: response.msg;
+			var contents = response.msg;
+			if (response.msg_encode == 1) {
+				contents = (string) GLib.Base64.decode(response.msg);
+			}
 			this.buffer.replace_text(contents);
 			this.buffer.is_modified = false;
 			this.buffer.last_read_timestamp = GLib.get_monotonic_time();
