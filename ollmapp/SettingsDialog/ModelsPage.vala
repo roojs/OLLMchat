@@ -49,6 +49,12 @@ namespace OLLMapp.SettingsDialog
 		private Gtk.Button add_model_btn;
 		private Gtk.Button refresh_btn;
 		private Gtk.ScrolledWindow scrolled_window;
+		/**
+		 * Overlay for toasts on this tab.
+		 *
+		 * The model remove hold button adds its short-click hint here.
+		 */
+		public Adw.ToastOverlay toast_overlay { get; private set; }
 		private Adw.PreferencesGroup group;
 		private Gtk.ListBox boxed_list;
 		private Gtk.Box loading_box;
@@ -175,7 +181,9 @@ namespace OLLMapp.SettingsDialog
 			};
 			this.scrolled_window.set_child(this.group);
 			this.scrolled_window.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
-			this.append(this.scrolled_window);
+			this.toast_overlay = new Adw.ToastOverlay();
+			this.toast_overlay.set_child(this.scrolled_window);
+			this.append(this.toast_overlay);
 
 			this.dialog.pull_manager.model_complete.connect((model_name) => {
 				this.connection_models.refresh.begin();

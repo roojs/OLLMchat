@@ -10,12 +10,14 @@ None.
 
 - 🔷 Last session appended content to the file, but the green area did not get highlighted on the source view.
 - 🔷 The review bar did get a green marker area, but the source view did not.
+- 🔷 Opening the last edited file, which still had a pending approval, showed the review bar. The source view did not paint the pending change.
 
 ### Success scenario
 
 - After the same gtktest1 append, the review bar shows the pending hunk.
 - The source view paints the added lines green.
 - Unchanged lines stay unhighlighted.
+- Opening the last edited file while that approval is still pending paints the same pending hunk in the source view.
 
 ### Current behavior
 
@@ -35,6 +37,11 @@ None.
   - Lines 30–40 are the new append.
   - Review bar became visible with one hunk.
   - Source view did not show the green highlight.
+- Startup restore, 2026-12-23 morning
+  - The last edited file opened.
+  - That file still had a pending approval.
+  - The review bar showed the pending review.
+  - The source view did not paint the pending change.
 
 ### Codebase observed behavior
 
@@ -43,14 +50,22 @@ None.
   - Does not need source-buffer marks.
 - [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala)
   - `show_pending_diff` loads `FileHistory.parts`.
-  - May `file.read()`, then `ChangeView.proposal` + `ChangeView.apply`.
-  - Invalidate reload calls `file.read()` and then `show_pending_diff`.
+  - When `!file.pending_update`, it clears parts, `yield file.read()`, then `ChangeView.proposal` + `ChangeView.apply`.
+  - Invalidate starts `show_pending_diff` after `check_changed`. Disk reload is inside paint.
 - [`liboccoder/ChangeView.vala`](../../liboccoder/ChangeView.vala)
   - `apply` writes the proposal into the editor buffer.
   - Adds `diff-add` tags and source marks on added lines.
 - [`libocfiles/File.vala`](../../libocfiles/File.vala)
   - `read` calls `buffer.replace_text`.
   - That replaces buffer text and drops tags/marks.
+- [`liboccoder/AgentPi/Factory.vala`](../../liboccoder/AgentPi/Factory.vala)
+  - Startup restore calls `restore_active_state`, then `editor.open_file` on the last active file.
+- [`liboccoder/SourceView.vala`](../../liboccoder/SourceView.vala)
+  - `open_file` yields `review_files.refresh`, then `sync_pending`, then `show_pending_diff`.
+  - `sync_pending` can show the review bar before the source buffer is tagged.
+  - `opening_file` skips `review_files.refreshed` paints during open.
+  - `event.project.invalidate_cache` can still start `show_pending_diff` during open.
+  - A stale `show_pending_diff` still `yield file.read()` after a newer paint has started. `replace_text` then drops tags. The stale run returns on the serial check and does not `apply`.
 
 ### Debugging
 
@@ -71,6 +86,8 @@ None.
 10:37:28.279: review bar visible=true files=1 parts=1 hunks=1
 ```
 
+- **This machine, 2026-12-23 afternoon** — live Dec 22/23 client and daemon logs are gone. Current `~/.cache/ollmchat/ollmchat.debug.log` and `files.sqlite` are from 2026-12-18. `/home/alan/gitlive/gtktest1` is not present.
+
 - **Daemon** — `~/.cache/ollmchat/ollmfilesd.debug.log`, same run.
 
 ```
@@ -82,7 +99,7 @@ None.
 
 #### Debug code added (remove when complete)
 
-None. Investigation parked.
+None.
 
 ### Proposed fix
 
@@ -133,3 +150,8 @@ Remove the `file.read()` callback before `show_pending_diff.begin` on `event.pro
 - ✔️ Harness stub `old_line_end = line_start` (wrong insert encoding) failed `editor line count`; fixed to `line_start - 1`.
 - ✔️ **2026-12-23 (startup)** — Green bar, plain source on restore: `open_file` → `review_files.refresh` fired `refreshed` → concurrent `show_pending_diff`; one path updated the bar, another could `read` and bail leaving no tags. `opening_file` + `pending_paint_serial` applied.
 - ℹ️ Confirm: rebuild, gtktest1 startup restore, append-after-write in the app.
+- ℹ️ **2026-12-23 afternoon** — user restated the restore symptom. No live gtktest1 data, session, or Dec 22/23 debug logs on this host.
+- ℹ️ `/usr/bin/ollmchat`, `/usr/bin/ollmfilesd`, and `build/ollmapp/ollmchat` on this host are 2026-12-18 16:06. `liboccoder/SourceView.vala` is 2026-12-23 11:47. A run of those binaries would not include the morning paint changes.
+- 💩 Remaining hole after the applied serial check: `pending_paint_serial` is tested after `yield file.read()`. An older paint can finish `File.read` / `replace_text` after a newer paint has already tagged the buffer, then return without `apply`. Review bar parts from the newer paint stay; source marks are gone.
+- 💩 `opening_file` does not block the invalidate-cache path, so restore can still overlap two paints.
+- ⏳ Need a rebuilt binary and a pending last-file restore to confirm whether the morning fix holds, or whether the stale `file.read()` wipe is the remaining cause.

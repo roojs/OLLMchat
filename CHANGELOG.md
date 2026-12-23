@@ -22,6 +22,7 @@ Work since **1.4.27** (2026-12-20).
 ### Changed
 
 - Client hello now expects a daemon object. A version-string reply is no longer accepted.
+- Settings → Models removes a model by holding **Remove model from server**. A short click toasts the hold hint, and the Delete Model confirmation dialog is gone.
 
 ### Fixed
 

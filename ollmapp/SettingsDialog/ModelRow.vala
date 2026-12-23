@@ -177,17 +177,20 @@ namespace OLLMapp.SettingsDialog
 				return;
 			}
 
-			var remove_btn = new Gtk.Button.with_label("Remove model from server") {
-				css_classes = { "destructive-action" },
+			var remove_btn = new OLLMcoder.HoldButton() {
+				label = "Remove model from server",
 				vexpand = false,
 				valign = Gtk.Align.CENTER
 			};
 			var remove_row = new Adw.ActionRow();
 			remove_row.add_suffix(remove_btn);
-			remove_row.set_activatable_widget(remove_btn);
 			this.add_row(remove_row);
 
-			remove_btn.clicked.connect(() => {
+			remove_btn.short_click.connect(() => {
+				this.models_page.toast_overlay.add_toast(
+					new Adw.Toast("Hold to remove model from server"));
+			});
+			remove_btn.confirmed.connect(() => {
 				this.confirm_and_delete.begin();
 			});
 
@@ -310,17 +313,6 @@ namespace OLLMapp.SettingsDialog
 
 		private async void confirm_and_delete()
 		{
-			var message = "Are you sure you want to delete '%s'? This will permanently remove the model from the server. Models are large files and re-downloading them may take a significant amount of time. Only delete if you're certain or running low on disk space.".printf(this.model.name);
-			var dialog = new Adw.AlertDialog("Delete Model?", message);
-			dialog.add_response("cancel", "Cancel");
-			dialog.add_response("delete", "Delete");
-			dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE);
-
-			var response = yield dialog.choose(this.models_page.dialog, null);
-			if (response != "delete") {
-				return;
-			}
-
 			this.expanded = false;
 			this.sensitive = false;
 			try {
