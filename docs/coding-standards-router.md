@@ -4,9 +4,10 @@
 section slug marked **yes**, union with **universal**, then read each matching
 block in **`docs/coding-standards.md`** in full (grep `section: <slug>`). Do **not**
 read the whole file unless every section below is in your set (rare). Do **not**
-implement until required reads are done. **Top mistakes: helper methods, gratuitous line-length chopping**
-(`ensure_*`, “extract for clarity”, DRY) — **inline** in the method you are
-already editing unless user or plan names the helper (`method-names-new-methods`).
+implement until required reads are done. **Top mistakes: any new method without explicit user permission**, gratuitous line-length chopping —
+**new methods (including every helper) are banned** unless the user explicitly
+permits one or the plan names it (`method-names-new-methods`); **inline** in
+the constructor, handler, or method you are already editing (duplication OK).
 Short `if` / `||` lines stay on one line unless genuinely long (`line-length-breaking`).
 When a condition wraps, `&&` and `||` end the line; they do not start the next one.
 **Long** method/constructor definitions: **one parameter per line**, then
@@ -38,7 +39,7 @@ say the task is done.
 | Add or change **`if`** / **`else`** / nested branches? | `reducing-nesting` | Added gratuitous `else` instead of early return or separate `if (!cond)` |
 | Compare **enum** or **permission response** values (`if (x == A \|\| x == B)`)? | `switch-case` | Used `\|\|` / `else if` chains instead of `switch` for discrete values |
 | Add a **null check**, empty guard, or “just in case” validation? | `defensive-code-null-checks` | Duplicated checks already enforced upstream (UI, permission, caller) |
-| Tempted to add a **helper method** (`ensure_*`, extract “for clarity”)? | `method-names-new-methods` | Added a helper the user or plan did not name — **inline instead** |
+| Tempted to add **any new method** (helper, `sync_*`, `ensure_*`, DRY extract)? | `method-names-new-methods` | Added **any** method without **explicit user permission** or a plan that **names** it — **revert and inline** |
 | Add a **new named constant** (`const`)? | `method-names-new-methods` | New `const` without user/plan approval — use literal at use site |
 | Add or change **`if`** / **`while`** / **`for`** with `\|\|` / `&&`? | `line-length-breaking` | Split a condition that fits on one line, or put `&&` / `\|\|` at the start of the next line |
 | Add or change a **method/constructor definition**? | `brace-placement`, `line-length-breaking` | Wrapped a short signature, grouped a long definition, hung `) {` off the last parameter, or put `{` on a line by itself after `)` |

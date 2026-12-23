@@ -1761,9 +1761,9 @@ public int max_name_width_chars { get; construct; default = -1; }
 public int max_chars { get; construct; default = -1; }
 ```
 
-**IMPORTANT:** **Do not add new methods** unless the **user** or the **written plan** explicitly asks for one. Default to putting logic in an **existing** method or location the task already touches. Do **not** introduce a “helper” or `merge_*` / `build_*` method because it seems tidy — the **user** decides if extraction is appropriate.
+**BANNED:** Adding **any** new method — `private`, `protected`, `public`, `internal`, or `static` — is **forbidden** unless the **user** gave **explicit permission in this task** (e.g. “add a method …”, “extract …”) or an approved **written plan** names that method (exact name or signature). That includes every “helper”, `sync_*`, `ensure_*`, `merge_*`, `build_*`, and DRY extraction. Agent judgment (“cleaner”, “readable”, “avoid duplication”) is **not** permission. **Inline** in the constructor, lambda, or existing method you are already editing; duplicated blocks are acceptable.
 
-**IMPORTANT:** If a change can be done by a few lines inside **`get_request_body()`**, **`serialize_property()`**, or another existing entry point, do that first. Only when the user approves a new method should you add one, and then keep the name **short**.
+**IMPORTANT:** Prefer **short, concise** names when a new method **is** permitted (see naming rule above). If a change fits in a few lines inside **`get_request_body()`**, **`serialize_property()`**, or another existing entry point, do that — do not add a method without permission.
 
 **Bad (long name; also assumes new method without user approval):**
 ```vala
@@ -1864,7 +1864,7 @@ Run these checks on **every file you changed**. Fix violations; do not hand-wave
 | Check | How |
 |-------|-----|
 | **`var` on locals** | Review explicit local types against the exceptions in [Temporary Variables](#temporary-variables). |
-| **No new private methods** | Diff adds no `private`/`protected` method unless user or plan asked |
+| **No new methods** | Diff adds **no** new method (`private`/`protected`/`public`/`internal`/`static`) unless the user **explicitly permitted** it in this task or the plan **named** it — helpers included |
 | **No `handle_*` for signals** | Button/signal handlers inline in lambda, not new `handle_*` methods |
 | **No gratuitous `else`** | New `else` / `else if` chains restructure to early return/`continue` |
 | **No gratuitous line breaks** | Short `if`, `\|\|`, `&&`, **calls**, and **short** method signatures stay on one line; wrap only when genuinely long (past ~100). When a condition wraps, `&&` and `\|\|` **end** the line; they do not start the next line. **format-string calls (`throw` / error ctor / `GLib.debug`/`warning`/`critical`): message on the call line**; if a **call** wraps, group remaining args (not one-per-line). **Long definitions**: one parameter per line, then `) {` on its own line. Docblocks: a line may be as long as `The title is Installation status. On a wide window that title is the header, and`. A few short sentences about what the type is for. A wrapped paragraph is useless, and so is a stack of trivial ones. |
