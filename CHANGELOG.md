@@ -23,10 +23,16 @@ Work since **1.4.27** (2026-12-20).
 
 - Client hello now expects a daemon object. A version-string reply is no longer accepted.
 - Settings → Models removes a model by holding **Remove model from server**. A short click toasts the hold hint, and the Delete Model confirmation dialog is gone.
+- A body-only `<<write>>` on a path that already exists is rejected. SEARCH/REPLACE hunks are required to edit that file.
+- Review diffs the oldest unreviewed backup against the current disk text. `FileHistory.parts` takes the file id and an oldest-pending flag.
+- While a `<<write>>` block is applying, later assistant bytes wait. A failed apply drops those bytes.
 
 ### Fixed
 
 - macOS Meson finds Homebrew FAISS and OpenBLAS.
+- After a v1 streaming reply, completion metrics stay on the response instead of being cleared at finalize.
+- Opening review after a write no longer aborts the editor when a file-read string was freed too early.
+- A failed `<<write>>` reports that nothing was applied.
 
 ## [1.4.27] - 2026-12-20
 

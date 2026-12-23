@@ -674,6 +674,14 @@ namespace OLLMapp
 			
 			this.file_change_banner.refresh_button.clicked.connect(() => {
 				this.file_change_banner.hide();
+				if (this.project_manager.review_files.file_map.has_key(
+					this.project_manager.active_file.path)) {
+					var tabs = (Adw.ViewStack) this.tab_view();
+					var coder = (OLLMcoder.CoderView) tabs.get_child_by_name(
+						this.history_manager.get_active_agent().name + "-widget");
+					coder.editor.show_pending_diff.begin(coder.editor.current_file);
+					return;
+				}
 				this.project_manager.reload_file_from_disk.begin();
 			});
 			
@@ -691,6 +699,14 @@ namespace OLLMapp
 					}
 					if (this.project_manager.active_file.buffer.is_modified) {
 						this.file_change_banner.show(GLib.Path.get_basename(this.project_manager.active_file.path));
+						return;
+					}
+					if (this.project_manager.review_files.file_map.has_key(
+						this.project_manager.active_file.path)) {
+						var tabs = (Adw.ViewStack) this.tab_view();
+						var coder = (OLLMcoder.CoderView) tabs.get_child_by_name(
+							this.history_manager.get_active_agent().name + "-widget");
+						coder.editor.show_pending_diff.begin(coder.editor.current_file);
 						return;
 					}
 					this.project_manager.reload_file_from_disk.begin();

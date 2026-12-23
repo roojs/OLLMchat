@@ -1144,6 +1144,19 @@ namespace OLLMcoder
 				}
 				var proposal = this.change_view.proposal(file, parts);
 				this.change_view.apply(proposal);
+				Gtk.TextIter last_line;
+				(this.source_view.buffer as GtkSource.Buffer).get_iter_at_line(
+					out last_line,
+					(this.source_view.buffer as GtkSource.Buffer).get_line_count() - 1);
+				GLib.debug(
+					"pending paint path=%s parts=%d pending_update=%s lines=%d add_len=%u new_start=%d new_end=%d last_add_tag=%d",
+					file.path, parts.size, file.pending_update.to_string(),
+					(this.source_view.buffer as GtkSource.Buffer).get_line_count(),
+					parts.size > 0 ? parts.get(0).hunk_add.length : 0,
+					parts.size > 0 ? parts.get(0).new_line_start : 0,
+					parts.size > 0 ? parts.get(0).new_line_end : 0,
+					last_line.has_tag(
+						(this.source_view.buffer as GtkSource.Buffer).tag_table.lookup("diff-add")) ? 1 : 0);
 				(this.source_view.buffer as GtkSource.Buffer).set_modified(false);
 				if (!this.manager.review_files.file_map.has_key(file.path)) {
 					this.review_bar.update_diff(new Gee.ArrayList<OLLMfiles.FileDiffPart>(), -1);
