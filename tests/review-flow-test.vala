@@ -576,6 +576,10 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		this.check(command_line, this.bar.parts.size > 0 &&
 			this.bar.parts.get(0).file_history_id == OLDEST_HIST,
 			"gtktest1-review-baseline: bar hunks from oldest row");
+		command_line.print("gtktest1-review-baseline lines=%d diff_add=%d text_lines=%d\n",
+			this.editor.current_buffer.get_line_count(),
+			this.gtktest1_count_diff_add_lines(),
+			this.editor.current_buffer.text.split("\n").length);
 		this.check(command_line, this.editor.current_buffer.get_line_count() == 35,
 			"gtktest1-review-baseline: editor line count");
 		this.check(command_line,
@@ -658,7 +662,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			hunk_remove = "",
 			hunk_add = added,
 			old_line_start = line_start,
-			old_line_end = line_start,
+			old_line_end = line_start - 1,
 			new_line_start = line_start,
 			new_line_end = line_start + line_count - 1
 		};

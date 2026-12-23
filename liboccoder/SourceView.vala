@@ -115,6 +115,19 @@ namespace OLLMcoder
 			private bool follow_new_change = false;
 
 			/**
+			 * True while {@link open_file} is running. A nested
+			 * ''review_files.refreshed'' must not start a second
+			 * {@link show_pending_diff} beside the open path.
+			 */
+			private bool opening_file = false;
+
+			/**
+			 * Bumped at each {@link show_pending_diff} entry. Yields
+			 * abandon when a newer paint started (avoids read without apply).
+			 */
+			private ulong pending_paint_serial = 0;
+
+			/**
 			 * Emitted when opening a file starts.
 			 *
 			 * {@link CoderView} shows the loading overlay here. The
@@ -195,13 +208,7 @@ namespace OLLMcoder
 						if (file.writing_live) {
 							return;
 						}
-						file.read.begin((read_obj, read_res) => {
-							file.read.end(read_res);
-							if (this.current_file != file) {
-								return;
-							}
-							this.show_pending_diff.begin(file);
-						});
+						this.show_pending_diff.begin(file);
 					});
 				});
 
@@ -271,7 +278,9 @@ namespace OLLMcoder
 						});
 					}
 					if (this.current_file != null && now.has_key(this.current_file.path)) {
-						this.show_pending_diff.begin(this.current_file);
+						if (!this.opening_file) {
+							this.show_pending_diff.begin(this.current_file);
+						}
 						return;
 					}
 					if (this.current_file != null && previous.has_key(this.current_file.path)) {
@@ -296,7 +305,9 @@ namespace OLLMcoder
 								this.review_bar.parts, this.review_bar.file_index);
 							return;
 						}
-						this.show_pending_diff.begin(this.current_file);
+						if (!this.opening_file) {
+							this.show_pending_diff.begin(this.current_file);
+						}
 						return;
 					}
 					if (this.review_bar.queue.size < 1) {
@@ -699,6 +710,8 @@ namespace OLLMcoder
 			public async void open_file(OLLMfiles.File file, int line_number = -1)
 			{
 				this.file_opening();
+				this.opening_file = true;
+				try {
 				// Leave diff before saving state (save reads source_view.buffer)
 				if (this.diff_active) {
 					this.clear_diff();
@@ -846,6 +859,9 @@ namespace OLLMcoder
 			
 				// Update placeholder text with file basename
 				// Note: selected_file is now read-only and set when dialog closes
+				} finally {
+					this.opening_file = false;
+				}
 			}
 
 			/**
@@ -1063,11 +1079,12 @@ namespace OLLMcoder
 			 */
 			public async void show_pending_diff(OLLMfiles.File file)
 			{
+				this.pending_paint_serial++;
+				var paint_serial = this.pending_paint_serial;
 				var parts = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
 				if (file.pending_update && file.staged_parts.size > 0) {
 					parts = file.staged_parts;
-				}
-				if (!file.pending_update && this.manager.review_files.file_map.has_key(file.path)) {
+				} else if (this.manager.review_files.file_map.has_key(file.path)) {
 					OLLMrpc.Response response;
 					try {
 						response = yield this.manager.rpc.call(new OLLMrpc.Request() {
@@ -1080,7 +1097,7 @@ namespace OLLMcoder
 						GLib.warning("Failed to load diff parts for %s: %s", file.path, e.message);
 						return;
 					}
-					if (this.current_file != file) {
+					if (paint_serial != this.pending_paint_serial || this.current_file != file) {
 						return;
 					}
 					if (response.error != null) {
@@ -1091,7 +1108,7 @@ namespace OLLMcoder
 						parts = (Gee.ArrayList<OLLMfiles.FileDiffPart>) response.retval.get_object();
 					}
 				}
-				if (this.current_file != file) {
+				if (paint_serial != this.pending_paint_serial || this.current_file != file) {
 					return;
 				}
 				var refresh_place = false;
@@ -1105,23 +1122,25 @@ namespace OLLMcoder
 				if (this.diff_active) {
 					this.clear_diff();
 				}
-				var repaint = this.change_view.parts.size > 0;
 				if (!file.pending_update) {
 					this.change_view.parts.clear();
 					this.change_view.empty = true;
+					if (!this.deleted_banner.visible) {
+						try {
+							yield file.read();
+						} catch (GLib.Error e) {
+							GLib.warning(
+								"Failed to reload file for diff repaint %s: %s",
+								file.path, e.message);
+							return;
+						}
+						if (paint_serial != this.pending_paint_serial || this.current_file != file) {
+							return;
+						}
+					}
 				}
-				if (repaint && !this.deleted_banner.visible && !file.pending_update) {
-					try {
-						yield file.read();
-					} catch (GLib.Error e) {
-						GLib.warning(
-							"Failed to reload file for diff repaint %s: %s",
-							file.path, e.message);
-						return;
-					}
-					if (this.current_file != file) {
-						return;
-					}
+				if (paint_serial != this.pending_paint_serial || this.current_file != file) {
+					return;
 				}
 				var proposal = this.change_view.proposal(file, parts);
 				this.change_view.apply(proposal);

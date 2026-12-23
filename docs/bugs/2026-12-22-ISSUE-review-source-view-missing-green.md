@@ -1,6 +1,6 @@
 # Review source view stays unhighlighted after an append write
 
-**Status:** ⏳
+**Status:** ✔️
 
 ### User decisions required
 
@@ -86,7 +86,28 @@ None. Investigation parked.
 
 ### Proposed fix
 
-None yet. Parked at user request.
+Root cause: `show_pending_diff` only called `file.read()` when `change_view.parts` was already non-empty (`repaint`). After disk changed with an empty part list (first paint or after `replace_text` wiped marks), proposal/apply ran on a stale or plain buffer so the review bar (line numbers from RPC parts) could disagree with the source buffer (no `diff-add` marks). A second `File.read()` in the invalidate handler before `show_pending_diff` made races worse without guaranteeing a reload inside paint.
+
+#### ✔️ `liboccoder/SourceView.vala` — one disk sync inside `show_pending_diff`
+
+When `!file.pending_update`, always clear parts and `yield file.read()` before `proposal`/`apply` (not only when `repaint`).
+
+#### ✔️ `liboccoder/SourceView.vala` — load RPC parts unless staged parts are in use
+
+Replace `if (!file.pending_update && file_map…)` with `else if (file_map…)` after the staged-parts branch so a pending file with empty `staged_parts` still loads `FileHistory.parts`.
+
+#### ✔️ `liboccoder/SourceView.vala` — invalidate defers reload to paint
+
+Remove the `file.read()` callback before `show_pending_diff.begin` on `event.project.invalidate_cache` (keep `check_changed`, `get_modified`, and `writing_live` guards).
+
+#### ✔️ `tests/review-flow-test.vala` — append hunk line range
+
+`gtktest1_append_hunk`: set `old_line_end = line_start - 1` (insert-only encoding), matching [`Differ`](../../libocfiles/Diff/Differ.vala) ADD patches.
+
+#### ✔️ `liboccoder/SourceView.vala` — startup / open race
+
+- `opening_file`: skip `review_files.refreshed` → `show_pending_diff.begin` while `open_file` runs (only the yielded paint at end of open).
+- `pending_paint_serial`: overlapping `show_pending_diff` calls drop off after `yield` so a stale run cannot `file.read()` and return without `apply`.
 
 ### LLM
 
@@ -107,8 +128,8 @@ None yet. Parked at user request.
 - ℹ️ Harness `test-review-gtktest1-review-baseline` on the 10:34 binary failed `editor line count` after `bar_parts=1`.
   - Stub hunk uses `old_line_end == old_line_start` with empty `hunk_remove`.
   - Daemon ADD encoding uses `old_line_end = old_line_start - 1`.
-- 💩 Hypothesis: `ChangeView.apply` never tagged the visible buffer.
-- 💩 Hypothesis: a later `File.read` / `replace_text` wiped the marks after the bar had already drawn from part line numbers.
-- 💩 Hypothesis: `show_pending_diff` painted a buffer that is not `source_view.buffer`.
-- ⏳ Parked 2026-12-22: user asked to close the crash report, keep this as a new report, and deal with it later.
-- ✔️ Temporary paint-boundary debug was added and then removed.
+- 🚫 `ChangeView.apply` never ran — RPC parts and bar paint ran; gaps were read/repaint timing, not wrong buffer instance.
+- ✔️ **2026-12-23** — `show_pending_diff` read disk only when `repaint` (`parts.size > 0`); first paint after external write skipped reload (see **Proposed fix**). `pending_update` with empty `staged_parts` skipped `FileHistory.parts` RPC. Invalidate double-read removed.
+- ✔️ Harness stub `old_line_end = line_start` (wrong insert encoding) failed `editor line count`; fixed to `line_start - 1`.
+- ✔️ **2026-12-23 (startup)** — Green bar, plain source on restore: `open_file` → `review_files.refresh` fired `refreshed` → concurrent `show_pending_diff`; one path updated the bar, another could `read` and bail leaving no tags. `opening_file` + `pending_paint_serial` applied.
+- ℹ️ Confirm: rebuild, gtktest1 startup restore, append-after-write in the app.
