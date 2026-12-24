@@ -399,6 +399,7 @@ namespace OLLMfilesd
 		 */
 		public async void write_real(uint8[] contents) throws Error
 		{
+			GLib.debug("disk write path=%s bytes=%d", this.file.path, contents.length);
 			yield this.write_to_disk(contents);
 			if (this.file.id == -1) {
 				return;

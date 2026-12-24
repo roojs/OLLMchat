@@ -298,6 +298,9 @@ namespace OLLMfilesd
 						end = this.new_line_start + span,
 						replacement = insert
 					});
+					GLib.debug("part write path=%s action=%d start=%d span=%d insert_chars=%d new_start=%d new_end=%d old_start=%d old_end=%d",
+						file.path, action, this.new_line_start, span, insert.length,
+						this.new_line_start, this.new_line_end, this.old_line_start, this.old_line_end);
 					yield file.buffer.apply_edits(changes);
 					var delta = inserted - span;
 					this.new_line_end = inserted == 0

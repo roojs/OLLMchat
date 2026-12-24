@@ -24,9 +24,12 @@
 - What you said
   - After rejecting, a grey area is on the bar. Clicking it cannot revert or undo. That was the design.
 - Observable outcome
-  - Reject restored the 40-line file.
+  - On the 22:19 run, reject restored the 40-line file.
   - The review bar stayed visible with one hunk after the file left the queue.
   - About fourteen seconds later the bar hid.
+  - On the 22:26 run, reject again left `files=0 parts=1 hunks=1`.
+  - About thirteen seconds later the bar hid.
+  - Disk after that later hide is 25 lines.
 
 ### Codebase observed behavior
 
@@ -85,6 +88,17 @@
 ```
 
 - **DB** — `file_history` 43329 `reviewed=1`. `file_diff_part` 177 `accepted=-1`. Disk is 2464 bytes.
+
+- **Client** — `~/.cache/ollmchat/ollmchat.debug.log`, 2026-12-23 22:26, restarted Phase 2 client.
+
+```
+22:26:54.816: id=10 method=FileDiffPart.apply
+22:26:55.029: review bar visible=true files=0 parts=1 hunks=1
+22:27:07.873: id=13 method=File.read
+22:27:07.876: review bar visible=false files=0 parts=0 hunks=0
+```
+
+- **DB after 22:26** — `file_history` 43330 `reviewed=1`. `file_diff_part` 179 `accepted=-1`. Disk is 1518 bytes.
 
 #### Debug code added (remove when complete)
 
@@ -148,5 +162,8 @@
 - ✔️ 22:19:24 reject left `files=0 parts=1 hunks=1`. The gray band was still on the bar.
 - ✔️ No second `FileDiffPart.apply` appears after that reject, so Unapprove never reached the daemon.
 - 💩 22:19:38 `File.read` and `parts=0` may be a later reopen or `show_pending_diff` after the file left `review_files`. The click failure does not need that line.
+- ✔️ 22:26:55 repeated the retained gray bar: `files=0 parts=1 hunks=1`.
+- ✔️ 22:27:07 `File.read` then `parts=0` hid that bar again.
+- ℹ️ The 25-line disk after 22:27:07 is recorded in [`docs/bugs/2026-12-22-ISSUE-review-source-view-missing-green.md`](2026-12-22-ISSUE-review-source-view-missing-green.md).
 - 🚫 Do not hide the finished gray band to match the failed click.
 - ⏳ Proposed fix waits on approval.

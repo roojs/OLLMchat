@@ -1034,6 +1034,17 @@ namespace OLLMcoder
 				var proposal = this.change_view.proposal(file, parts);
 				if (this.change_view.parts.size < 1) {
 					this.change_view.apply(proposal);
+					Gtk.TextIter empty_line1;
+					Gtk.TextIter empty_hunk;
+					gtk.get_iter_at_line(out empty_line1, 0);
+					gtk.get_iter_at_line(out empty_hunk,
+						parts.size > 0 ? int.max(parts.get(0).new_line_start - 1, 0) : 0);
+					GLib.debug("staged paint path=%s parts=%d proposal=%d lines=%d new_start=%d new_end=%d line1_add=%d hunk_add=%d",
+						file.path, parts.size, proposal.parts.size, gtk.get_line_count(),
+						parts.size > 0 ? parts.get(0).new_line_start : 0,
+						parts.size > 0 ? parts.get(0).new_line_end : 0,
+						empty_line1.has_tag(add_tag) ? 1 : 0,
+						empty_hunk.has_tag(add_tag) ? 1 : 0);
 					this.review_bar.update_diff(parts, this.review_bar.file_index);
 					return;
 				}
@@ -1061,6 +1072,17 @@ namespace OLLMcoder
 					this.change_view.parts.add(live);
 				}
 				this.change_view.apply(proposal);
+				Gtk.TextIter staged_line1;
+				Gtk.TextIter staged_hunk;
+				gtk.get_iter_at_line(out staged_line1, 0);
+				gtk.get_iter_at_line(out staged_hunk,
+					parts.size > 0 ? int.max(parts.get(0).new_line_start - 1, 0) : 0);
+				GLib.debug("staged paint path=%s parts=%d proposal=%d lines=%d new_start=%d new_end=%d line1_add=%d hunk_add=%d",
+					file.path, parts.size, proposal.parts.size, gtk.get_line_count(),
+					parts.size > 0 ? parts.get(0).new_line_start : 0,
+					parts.size > 0 ? parts.get(0).new_line_end : 0,
+					staged_line1.has_tag(add_tag) ? 1 : 0,
+					staged_hunk.has_tag(add_tag) ? 1 : 0);
 				this.review_bar.update_diff(parts, this.review_bar.file_index);
 			}
 
@@ -1134,6 +1156,12 @@ namespace OLLMcoder
 								file.path, e.message);
 							return;
 						}
+						GLib.debug("pending reload path=%s chars=%d lines=%d parts=%d new_start=%d new_end=%d",
+							file.path, file.buffer.get_text().length,
+							(this.source_view.buffer as GtkSource.Buffer).get_line_count(),
+							parts.size,
+							parts.size > 0 ? parts.get(0).new_line_start : 0,
+							parts.size > 0 ? parts.get(0).new_line_end : 0);
 						if (paint_serial != this.pending_paint_serial || this.current_file != file) {
 							return;
 						}
@@ -1142,21 +1170,25 @@ namespace OLLMcoder
 				if (paint_serial != this.pending_paint_serial || this.current_file != file) {
 					return;
 				}
+				var view_parts = this.change_view.parts.size;
 				var proposal = this.change_view.proposal(file, parts);
 				this.change_view.apply(proposal);
-				Gtk.TextIter last_line;
-				(this.source_view.buffer as GtkSource.Buffer).get_iter_at_line(
-					out last_line,
-					(this.source_view.buffer as GtkSource.Buffer).get_line_count() - 1);
-				GLib.debug(
-					"pending paint path=%s parts=%d pending_update=%s lines=%d add_len=%u new_start=%d new_end=%d last_add_tag=%d",
+				Gtk.TextIter line1;
+				Gtk.TextIter hunk_line;
+				(this.source_view.buffer as GtkSource.Buffer).get_iter_at_line(out line1, 0);
+				(this.source_view.buffer as GtkSource.Buffer).get_iter_at_line(out hunk_line,
+					parts.size > 0 ? int.max(parts.get(0).new_line_start - 1, 0) : 0);
+				GLib.debug("pending paint path=%s parts=%d pending_update=%s view_parts=%d proposal=%d prop0_unchanged=%s prop0_start=%d lines=%d add_len=%u new_start=%d new_end=%d line1_add=%d hunk_add=%d",
 					file.path, parts.size, file.pending_update.to_string(),
+					view_parts, proposal.parts.size,
+					proposal.parts.size > 0 ? proposal.parts.get(0).unchanged.to_string() : "none",
+					proposal.parts.size > 0 ? proposal.parts.get(0).new_line_start : 0,
 					(this.source_view.buffer as GtkSource.Buffer).get_line_count(),
 					parts.size > 0 ? parts.get(0).hunk_add.length : 0,
 					parts.size > 0 ? parts.get(0).new_line_start : 0,
 					parts.size > 0 ? parts.get(0).new_line_end : 0,
-					last_line.has_tag(
-						(this.source_view.buffer as GtkSource.Buffer).tag_table.lookup("diff-add")) ? 1 : 0);
+					line1.has_tag((this.source_view.buffer as GtkSource.Buffer).tag_table.lookup("diff-add")) ? 1 : 0,
+					hunk_line.has_tag((this.source_view.buffer as GtkSource.Buffer).tag_table.lookup("diff-add")) ? 1 : 0);
 				(this.source_view.buffer as GtkSource.Buffer).set_modified(false);
 				if (!this.manager.review_files.file_map.has_key(file.path)) {
 					this.review_bar.update_diff(new Gee.ArrayList<OLLMfiles.FileDiffPart>(), -1);

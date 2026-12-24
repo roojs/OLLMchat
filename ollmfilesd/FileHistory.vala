@@ -772,6 +772,8 @@ namespace OLLMfilesd
 				project = file.buffer.get_text();
 				stamp = file.mtime_on_disk();
 			}
+			GLib.debug("rebuild path=%s backup_chars=%d project_chars=%d project_lines=%d",
+				history.path, backup.length, project.length, (int) project.split("\n").length);
 			var differ = new OLLMfiles.Diff.Differ(backup, project);
 			var patches = differ.diff();
 			var fresh = new Gee.ArrayList<FileDiffPart>();
