@@ -253,6 +253,10 @@ namespace OLLMcoder
 					blobs += part.hunk_add;
 				}
 			}
+			Gtk.TextIter mark_start;
+			Gtk.TextIter mark_end;
+			this.buffer.get_bounds(out mark_start, out mark_end);
+			this.buffer.remove_source_marks(mark_start, mark_end, null);
 			this.buffer.set_text(string.joinv("\n", blobs), -1);
 			var at = 0;
 			for (var n = 0; n < next.parts.size; n++) {

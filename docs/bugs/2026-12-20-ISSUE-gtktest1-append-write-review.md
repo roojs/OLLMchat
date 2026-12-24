@@ -96,5 +96,5 @@ No gtktest1 meson test yet for **bash changing disk while review is open** (prep
 
 - ℹ️ Two issues (2026-12-21): **this file** — wrong backup, bare write; **stream `pause(bool)`** — ✔️ [pause report](2026-12-21-ISSUE-agent-stream-buffer-hold-replay.md).
 - ℹ️ Dec 21 gtktest1 retest crash (correct write, editor abort): [review diff crash](done/2026-12-21-FIXED-review-diff-utf8-crash-gtktest1.md) — closed.
-- ℹ️ Dec 22 gtktest1 append: review bar green, source view not highlighted: [review source view missing green](2026-12-22-ISSUE-review-source-view-missing-green.md) — parked.
+- ℹ️ Dec 22 gtktest1 append: review bar green, source view not highlighted: [review source view missing green](done/2026-12-22-FIXED-review-source-view-missing-green.md) — closed.
 - ℹ️ Session `fid` `2026-12-20-11-43-57`, model `qwen4:latest`, project `/home/alan/gitlive/gtktest1`.

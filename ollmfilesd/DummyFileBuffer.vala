@@ -81,6 +81,10 @@ namespace OLLMfilesd
 		public async string read_async() throws Error
 		{
 			var contents = yield read_async_real();
+			GLib.debug("cache reload path=%s cached_lines=%d disk_chars=%d",
+				this.file.path,
+				this.lines != null ? this.lines.length : 0,
+				contents.length);
 			this.lines = contents.split("\n");
 			return contents;
 		}
@@ -475,14 +479,12 @@ namespace OLLMfilesd
 			}
 			var lines_after = this.lines[end_idx:this.lines.length];
 			
-			// Build new lines array efficiently using GLib.Array
-			var array = new GLib.Array<string>(false, true, sizeof(string));
-			array.append_vals(lines_before, lines_before.length);
-			array.append_vals(replacement_lines, replacement_lines.length);
-			array.append_vals(lines_after, lines_after.length);
-			
-			// Take ownership to avoid array copying
-			this.lines = (owned) array.data;
+			var edited = new Gee.ArrayList<string>();
+			edited.add_all_array(lines_before);
+			edited.add_all_array(replacement_lines);
+			edited.add_all_array(lines_after);
+			this.lines = edited.to_array();
+			GLib.debug("apply_edit path=%s lines=%d", this.file.path, this.lines.length);
 		}
 		
 		/**

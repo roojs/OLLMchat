@@ -85,4 +85,4 @@ Applied. See git history.
   - Investigation was blocked by client-only rebuild.
   - Client RPC showed `rem0_valid=1` while crash persisted.
 - ✔️ User closed this report after the matched rebuild run no longer aborted.
-- ℹ️ Missing source-view green highlight is a separate parked report: [review source view missing green](../../2026-12-22-ISSUE-review-source-view-missing-green.md).
+- ℹ️ Missing source-view green highlight is a separate parked report: [review source view missing green](2026-12-22-FIXED-review-source-view-missing-green.md).

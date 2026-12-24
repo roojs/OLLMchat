@@ -841,6 +841,7 @@ namespace OLLMfilesd
 				this.manager.buffer_provider.create_buffer(this);
 			}
 			yield this.buffer.write_real(content);
+			GLib.debug("realize reload path=%s bytes=%d", this.path, content.length);
 			yield this.buffer.read_async();
 			if (unix_mode == 0) {
 				return;

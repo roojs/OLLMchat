@@ -96,6 +96,7 @@ namespace OLLMfilesd
 			if (code_content == null || code_content == "") {
 				throw new GLib.IOError.NOT_FOUND("File is empty or cannot be read: " + this.file.path);
 			}
+			GLib.debug("load content path=%s chars=%d", this.file.path, code_content.length);
 			
 			// Split into lines
 			this.lines = code_content.split("\n");

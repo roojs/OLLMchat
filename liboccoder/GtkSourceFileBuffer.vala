@@ -109,6 +109,10 @@ namespace OLLMcoder
 		 */
 		public void replace_text(string contents)
 		{
+			Gtk.TextIter start;
+			Gtk.TextIter end;
+			this.get_bounds(out start, out end);
+			this.remove_source_marks(start, end, null);
 			this.text = contents;
 			this.is_loaded = true;
 			this.detection_done = false;
