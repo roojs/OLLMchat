@@ -44,15 +44,15 @@ namespace OLLMrpc.Client
 		)
 		{
 			if (this.connected) {
-				this.connect_error = "";
+				this.connect_error = null;
 				return true;
 			}
 			Response hello;
 			try {
 				hello = yield this.http.call(hello_request);
 			} catch (GLib.Error e) {
-				this.connect_error = e.message;
-				GLib.critical("connect %s: %s", this.base_url, this.connect_error);
+				this.connect_error = new Error.from_glib(e);
+				GLib.critical("connect %s: %s", this.base_url, this.connect_error.message);
 				return false;
 			}
 			var daemon = new OLLMrpc.Daemon();
@@ -61,7 +61,7 @@ namespace OLLMrpc.Client
 			}
 			this.hello = daemon;
 			this.connected = true;
-			this.connect_error = "";
+			this.connect_error = null;
 			return true;
 		}
 

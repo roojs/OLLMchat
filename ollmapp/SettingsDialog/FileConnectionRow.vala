@@ -196,9 +196,9 @@ namespace OLLMapp.SettingsDialog
 				method = "RPC-Daemon.hello",
 				args = OLLMrpc.args("iss", 1, "ollmchat", OLLMchat.VERSION)
 			})) {
-				GLib.debug("file connection check: %s", rpc.connect_error);
+				GLib.debug("file connection check: %s", rpc.connect_error.message);
 				this.check_button.sensitive = true;
-				this.expander.subtitle = "Requested: " + rpc.connect_error;
+				this.expander.subtitle = "Requested: " + rpc.connect_error.message;
 				return;
 			}
 			this.expander.subtitle = "Active";
@@ -272,7 +272,7 @@ namespace OLLMapp.SettingsDialog
 				this.win.notification(new OLLMrpc.Notification() {
 					method = "Alert.show",
 					message = (remote ? "File server: " : "Filesystem daemon: ")
-						+ rpc.connect_error
+						+ rpc.connect_error.message
 				});
 				if (!remote) {
 					return;
@@ -284,7 +284,7 @@ namespace OLLMapp.SettingsDialog
 #endif
 				this.client.state = FilesdClient.State.UNREACHABLE;
 				this.win.app.config.save();
-				this.expander.subtitle = "Unreachable: " + rpc.connect_error;
+				this.expander.subtitle = "Unreachable: " + rpc.connect_error.message;
 				yield this.reconnect(false);
 				return;
 			}

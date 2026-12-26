@@ -50,7 +50,7 @@
  *     method = "RPC-Daemon.hello",
  *     args = OLLMrpc.args("iss", 1, "my-app", OLLMchat.VERSION)
  * }, new OLLMrpc.ClientBoot())) {
- *     GLib.error("%s", rpc.connect_error);
+ *     GLib.error("%s", rpc.connect_error.message);
  * }
  * var resp = yield rpc.call(new OLLMrpc.Request() {
  *     method = "ProjectManager.db_projects"

@@ -37,7 +37,7 @@
  * var rpc = new OLLMrpc.Client.TlsSession("tcp://host:817");
  * rpc.configure_tls.connect((link) => { ... });
  * if (!yield rpc.connect(hello)) {
- *     GLib.error("%s", rpc.connect_error);
+ *     GLib.error("%s", rpc.connect_error.message);
  * }
  * var resp = yield rpc.call(request);
  * }}}

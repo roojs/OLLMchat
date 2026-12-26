@@ -250,7 +250,7 @@ public class StackedReviewScenarioTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			method = "RPC-Daemon.hello",
 			args = OLLMrpc.args("iss", 1, "stacked-review-scenario", OLLMchat.VERSION)
 		});
-		this.check(command_line, connected, "connect failed " + rpc.connect_error);
+		this.check(command_line, connected, "connect failed " + rpc.connect_error.message);
 		this.editor = new OLLMcoder.SourceView(this.manager);
 		var child = this.editor.get_first_child();
 		while (child != null) {

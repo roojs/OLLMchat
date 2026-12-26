@@ -791,7 +791,7 @@ namespace OLLMapp
 				}
 	#endif
 				if (!connected) {
-					var msg = manager.rpc.connect_error;
+					var msg = manager.rpc.connect_error.message;
 					if (msg == "") {
 						msg = "could not start or reach the filesystem daemon (ollmfilesd)";
 					}
@@ -924,7 +924,7 @@ namespace OLLMapp
 					};
 					rpc.connect.begin(hello, null, (obj, res) => {
 						if (!rpc.connect.end(res)) {
-							GLib.warning("file server: %s", rpc.connect_error);
+							GLib.warning("file server: %s", rpc.connect_error.message);
 							return;
 						}
 						saved.filesd_client.state = OLLMchat.Settings.FilesdClient.State.LIVE;

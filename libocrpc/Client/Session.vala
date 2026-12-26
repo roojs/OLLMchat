@@ -37,9 +37,11 @@ namespace OLLMrpc.Client
 
 		/**
 		 * Last {@link connect} failure (boot, socket, handshake, or hello).
-		 * Empty when {@link connected} is true.
+		 *
+		 * Null when {@link connected} is true, and before the first failure.
+		 * A hello error reply keeps that {@link OLLMrpc.Error}.
 		 */
-		public string connect_error { get; protected set; default = ""; }
+		public OLLMrpc.Error? connect_error { get; protected set; default = null; }
 
 		/**
 		 * Daemon from the hello or resume that followed the last
@@ -245,11 +247,13 @@ namespace OLLMrpc.Client
 			try {
 				hello = yield this.wait_response(entry, hello_request.method);
 			} catch (GLib.Error e) {
-				this.connect_error = e.message != ""
-					? e.message
-					: "could not start or reach the filesystem daemon (ollmfilesd)";
+				this.connect_error = new Error.from_glib(e) {
+					message = e.message != ""
+						? e.message
+						: "could not start or reach the filesystem daemon (ollmfilesd)"
+				};
 				GLib.critical("connect hello %s id=%d: %s",
-					hello_request.method, hello_request.id, this.connect_error);
+					hello_request.method, hello_request.id, this.connect_error.message);
 				if (this.redialing) {
 					return false;
 				}
@@ -257,10 +261,11 @@ namespace OLLMrpc.Client
 				return false;
 			}
 			if (hello.error != null) {
-				this.connect_error = hello.error.message != ""
-					? hello.error.message : "could not start or reach the filesystem daemon (ollmfilesd)";
-
-				GLib.critical("hello failed id=%d: %s", hello_request.id, this.connect_error);
+				hello.error.message = hello.error.message != ""
+					? hello.error.message
+					: "could not start or reach the filesystem daemon (ollmfilesd)";
+				this.connect_error = hello.error;
+				GLib.critical("hello failed id=%d: %s", hello_request.id, this.connect_error.message);
 				if (this.redialing) {
 					return false;
 				}
@@ -291,8 +296,9 @@ namespace OLLMrpc.Client
 				this.resume_bin = null;
 			}
 			if (daemon.compare(client_version, 2) < 0) {
-				this.connect_error = "The server is " + daemon.version + ". This client is " + client_version + ".";
-				GLib.critical("hello version id=%d: %s", hello_request.id, this.connect_error);
+				this.connect_error = new Error.INTERNAL_ERROR(
+					"The server is " + daemon.version + ". This client is " + client_version + ".");
+				GLib.critical("hello version id=%d: %s", hello_request.id, this.connect_error.message);
 				if (this.redialing) {
 					return false;
 				}
@@ -303,7 +309,7 @@ namespace OLLMrpc.Client
 				GLib.warning("This client is %s. The server is %s.", client_version, daemon.version);
 			}
 			GLib.debug("connect ok hello id=%d", hello_request.id);
-			this.connect_error = "";
+			this.connect_error = null;
 			return true;
 		}
 
@@ -502,10 +508,7 @@ namespace OLLMrpc.Client
 			try {
 				response = yield this.wait_response(entry, request.method);
 			} catch (GLib.Error e) {
-				var transport_error = new Error.INTERNAL_ERROR(e.message);
-				transport_error.domain = e.domain.to_string();
-				transport_error.gerror_code = e.code;
-				this.failed(request, transport_error);
+				this.failed(request, new Error.from_glib(e));
 				throw e;
 			}
 			if (response.error == null) {

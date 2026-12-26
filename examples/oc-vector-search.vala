@@ -200,7 +200,7 @@ Examples:
 			method = "RPC-Daemon.hello",
 			args = OLLMrpc.args("iss", 1, "oc-vector-search", OLLMchat.VERSION)
 		}, new OLLMrpc.ClientBoot())) {
-			var msg = this.rpc.connect_error;
+			var msg = this.rpc.connect_error.message;
 			if (msg == "") {
 				msg = "could not start or reach the filesystem daemon (ollmfilesd)";
 			}

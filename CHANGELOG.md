@@ -11,7 +11,26 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.28] - Unreleased
+## [1.4.29] - Unreleased
+
+Work since **1.4.28** (2026-12-23).
+
+### Added
+
+- After `connect`, the session keeps the last failure as `connect_error`. Callers can test `connect_error.code == CERT_NOT_REGISTERED` without matching the message.
+- `OLLMrpc.Error.from_glib` wraps a caught `GLib.Error` as an `INTERNAL_ERROR` wire error, including `domain` and `gerror_code`.
+
+### Changed
+
+- `Session.connect_error` is the last connect `OLLMrpc.Error`, or null after success. Callers read `connect_error.message` for the text.
+
+### Fixed
+
+- Client `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them.
+- Review source-view highlighting stays on the pending change after an append write.
+- The file daemon stays up on the append write after the buffer reload.
+
+## [1.4.28] - 2026-12-23
 
 Work since **1.4.27** (2026-12-20).
 

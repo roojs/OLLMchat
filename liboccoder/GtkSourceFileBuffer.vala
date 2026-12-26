@@ -159,7 +159,11 @@ namespace OLLMcoder
 					line++;
 				}
 				this.delete(ref start, ref end);
-				this.insert(ref start, edit.replacement, -1);
+				var inserted = edit.replacement;
+				if (inserted != "" && !inserted.has_suffix("\n") && !start.is_end()) {
+					inserted += "\n";
+				}
+				this.insert(ref start, inserted, -1);
 			}
 			this.end_user_action();
 		}

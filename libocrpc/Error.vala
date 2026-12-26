@@ -117,6 +117,23 @@ namespace OLLMrpc
 		}
 
 		/**
+		 * Wrap a caught {@link GLib.Error} as an {@link RpcErrorCode.INTERNAL_ERROR} wire error.
+		 *
+		 * Copies {@link GLib.Error.message}, the domain quark string, and the GLib code.
+		 *
+		 * @param e caught {@link GLib.Error}
+		 */
+		public Error.from_glib(GLib.Error e)
+		{
+			Object(
+				code: (int) RpcErrorCode.INTERNAL_ERROR,
+				message: e.message,
+				domain: e.domain.to_string(),
+				gerror_code: e.code
+			);
+		}
+
+		/**
 		 * Build an RPC operation not implemented error.
 		 *
 		 * @param message wire error message

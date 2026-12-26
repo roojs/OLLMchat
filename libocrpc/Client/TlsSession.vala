@@ -41,7 +41,7 @@ namespace OLLMrpc.Client
 		)
 		{
 			if (this.connected && !this.redialing) {
-				this.connect_error = "";
+				this.connect_error = null;
 				return true;
 			}
 			this.redial_hello = hello_request;
@@ -54,11 +54,13 @@ namespace OLLMrpc.Client
 					yield boot.ensure_daemon();
 					this.socket = yield boot.connect();
 				} catch (GLib.Error e) {
-					this.connect_error = e.message != ""
-						? e.message
-						: "could not start or reach the filesystem daemon (ollmfilesd)";
+					this.connect_error = new Error.from_glib(e) {
+						message = e.message != ""
+							? e.message
+							: "could not start or reach the filesystem daemon (ollmfilesd)"
+					};
 					GLib.critical("connect %s: %s",
-						this.socket_path, this.connect_error);
+						this.socket_path, this.connect_error.message);
 					return false;
 				}
 			} else {
@@ -77,9 +79,9 @@ namespace OLLMrpc.Client
 					this.socket = yield client.connect_to_host_async(
 						host, (uint16) port, null);
 				} catch (GLib.Error e) {
-					this.connect_error = e.message;
+					this.connect_error = new Error.from_glib(e);
 					GLib.critical("connect %s: %s",
-						this.socket_path, this.connect_error);
+						this.socket_path, this.connect_error.message);
 					return false;
 				}
 			}
@@ -103,8 +105,8 @@ namespace OLLMrpc.Client
 					bin_in = this.tls_reply_in;
 					bin_out = tls_link.get_output_stream();
 				} catch (GLib.Error e) {
-					this.connect_error = e.message;
-					GLib.critical("connect %s: %s", this.socket_path, this.connect_error);
+					this.connect_error = new Error.from_glib(e);
+					GLib.critical("connect %s: %s", this.socket_path, this.connect_error.message);
 					return false;
 				}
 			}
@@ -207,6 +209,9 @@ namespace OLLMrpc.Client
 				this.read_watch_id = 0;
 			}
 			this.read_channel = null;
+			if (this.allow_resume && this.resume_bin == null) {
+				this.resume_bin = this.bin;
+			}
 			this.bin = null;
 			this.input = null;
 			this.output = null;

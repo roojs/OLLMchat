@@ -275,7 +275,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			method = "RPC-Daemon.hello",
 			args = OLLMrpc.args("iss", 1, "review-flow", OLLMchat.VERSION)
 		});
-		this.check(command_line, connected, "connect failed " + rpc.connect_error);
+		this.check(command_line, connected, "connect failed " + rpc.connect_error.message);
 		this.editor = new OLLMcoder.SourceView(this.manager);
 		var child = this.editor.get_first_child();
 		while (child != null) {
@@ -547,7 +547,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			method = "RPC-Daemon.hello",
 			args = OLLMrpc.args("iss", 1, "gtktest1-review", OLLMchat.VERSION)
 		});
-		this.check(command_line, connected, "connect failed " + rpc.connect_error);
+		this.check(command_line, connected, "connect failed " + rpc.connect_error.message);
 		this.editor = new OLLMcoder.SourceView(this.manager);
 		var child = this.editor.get_first_child();
 		while (child != null) {
@@ -2784,6 +2784,27 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			flush_save.escape(), staged_save.escape(), restored_save.escape());
 		this.check(command_line, restored_save == staged_save,
 			"offline-review: whole-file save dropped the staged trailing newline");
+
+		file.buffer.replace_text("aaa\nWanderlust\nPages turn slowly");
+		var eof_buffer = (GtkSource.Buffer) file.buffer;
+		Gtk.TextIter eof_start;
+		eof_buffer.get_iter_at_line(out eof_start, 2);
+		var eof_end = eof_start;
+		eof_end.forward_to_line_end();
+		eof_buffer.apply_tag(eof_buffer.tag_table.lookup("diff-remove"), eof_start, eof_end);
+		var eof_edits = new Gee.ArrayList<OLLMfiles.FileChange>();
+		eof_edits.add(new OLLMfiles.FileChange(file) {
+			start = 2,
+			end = 3,
+			replacement = "Wanderlust\nNEW LAST"
+		});
+		file.buffer.apply_ranges(eof_edits, "aaa\nWanderlust\nNEW LAST");
+		command_line.print("offline eof contents=%s text=%s\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape());
+		this.check(command_line,
+			file.buffer.contents() == "aaa\nWanderlust\nNEW LAST" &&
+			file.buffer.get_text().contains("NEW LAST\nPages turn slowly"),
+			"offline-review: last-line write glued a red review line");
 	}
 
 	/**

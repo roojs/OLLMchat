@@ -44,12 +44,12 @@ namespace OLLMrpc.Client
 		)
 		{
 			if (this.connected) {
-				this.connect_error = "";
+				this.connect_error = null;
 				return true;
 			}
 			this.http_session = new Soup.Session();
 			this.connected = true;
-			this.connect_error = "";
+			this.connect_error = null;
 			return true;
 		}
 

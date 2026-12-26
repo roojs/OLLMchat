@@ -633,7 +633,7 @@ namespace OLLMapp
 				if (this.busy_dialog != null) {
 					this.busy_dialog.close();
 				}
-				var msg = this.project_manager.rpc.connect_error;
+				var msg = this.project_manager.rpc.connect_error.message;
 				if (msg == "") {
 					msg = "could not start or reach the filesystem daemon (ollmfilesd)";
 				}
