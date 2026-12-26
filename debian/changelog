@@ -1,3 +1,82 @@
+ollmchat (UNRELEASED) unstable; urgency=medium
+
+  * Release Unreleased
+
+ -- Alan Knowles <alan@roojs.com>  Sat, 26 Dec 2026 00:00:00 +0000
+
+ollmchat (1.4.29-1) unstable; urgency=medium
+
+  * After `connect`, the session keeps the last failure as `connect_error`. Callers can test `connect_error.code == CERT_NOT_REGISTERED` without matching the message.
+  * `OLLMrpc.Error.from_glib` wraps a caught `GLib.Error` as an `INTERNAL_ERROR` wire error, including `domain` and `gerror_code`.
+  * `Session.connect_error` is the last connect `OLLMrpc.Error`, or null after success. Callers read `connect_error.message` for the text.
+  * Client `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them.
+  * Review source-view highlighting stays on the pending change after an append write.
+  * The file daemon stays up on the append write after the buffer reload.
+
+ -- Alan Knowles <alan@roojs.com>  Sat, 26 Dec 2026 00:00:00 +0000
+
+ollmchat (1.4.28-1) unstable; urgency=medium
+
+  * After a successful RPC connect, the session keeps the hello daemon. Callers can read the server version from that object.
+  * Client hello now expects a daemon object. A version-string reply is no longer accepted.
+  * Settings → Models removes a model by holding **Remove model from server**. A short click toasts the hold hint, and the Delete Model confirmation dialog is gone.
+  * A body-only `<<write>>` on a path that already exists is rejected. SEARCH/REPLACE hunks are required to edit that file.
+  * Review diffs the oldest unreviewed backup against the current disk text. `FileHistory.parts` takes the file id and an oldest-pending flag.
+  * While a `<<write>>` block is applying, later assistant bytes wait. A failed apply drops those bytes.
+  * macOS Meson finds Homebrew FAISS and OpenBLAS.
+  * After a v1 streaming reply, completion metrics stay on the response instead of being cleared at finalize.
+  * Opening review after a write no longer aborts the editor when a file-read string was freed too early.
+  * A failed `<<write>>` reports that nothing was applied.
+
+ -- Alan Knowles <alan@roojs.com>  Wed, 23 Dec 2026 00:00:00 +0000
+
+ollmchat (1.4.27-1) unstable; urgency=medium
+
+  * The chat model popover filters by connection and has Search Models. Desktop focuses that search when the popover opens. Android titles the popover Models and uses a search button.
+  * Settings → Models filters by connection, with the combo to the left of Search Models and the default connection selected on open.
+  * New-file `<<write>>` streams open the editor on the first chunk from the local buffer instead of read-back from the file server.
+  * Existing-file agent edits stage until the response ends, then save once per path; Accept and Reject on staged parts wait until that flush.
+  * Call each RPC library's `rpc_register()` before connect; apps using live handlers must register those too.
+  * Review queue refresh opens a newly arrived file only when no file is open, and does not switch away when the current file leaves the queue.
+  * Accepting the last hunk stays on that file. A new edit toasts only when a hidden review bar appears.
+  * Chatter and Just Ask no longer receive `<<write>>` instructions while the editor is hidden.
+  * A non-Ollama model shows only the sampling controls named in `supported_parameters`, and hides **Remove model from server**.
+  * Connections UI strips a trailing `/v1` from the host so OpenAI-compatible URLs such as OpenRouter `/api/v1` no longer request `/v1/v1/…`. Adding or verifying an LLM connection toasts the failure.
+  * OpenAI-compatible model lists keep the `/v1/models` `id` as the chat model name, and skip Ollama `/show` when the server is not Ollama-native.
+  * Saved Ollama hosts such as `http://localhost:11434/api` list models and chat again, and a failed verify toasts the error text.
+  * Project invalidate during a live new-file write no longer reloads the open buffer from the daemon.
+  * Reconnect redial registers wire types before retrying the session.
+  * Review bar hold and end-of-review accept/reject behavior.
+  * The editor stays locked while a hunk or file decision is in flight, and extra Accept or Reject clicks wait until that decision finishes.
+  * A files-daemon call that loses the connection retries once and toasts that it is retrying. The next failure shows a connection-lost dialog with Retry and Close.
+  * A successful `<<write>>` SEARCH/REPLACE changes only the matched ranges. The open editor keeps the same buffer, and a selection or mark outside those ranges stays on the same text.
+  * Add Model search parses the current ollama.com HTML, including namespaced `user/model` rows, descriptions, pull counts, and tags-page downloads.
+  * Add Model shows the selected model name as the search placeholder and loads that model’s weight tags.
+  * After a successful delete, the model row leaves the Settings → Models list.
+  * Adding an OpenRouter connection no longer aborts when Settings tries to focus a row.
+  * The desktop chat model popover stays list-width and attached to the model button.
+
+ -- Alan Knowles <alan@roojs.com>  Sun, 20 Dec 2026 00:00:00 +0000
+
+ollmchat (1.4.26-1) unstable; urgency=medium
+
+  * Hold Accept all and Reject all on the review bar. A short click does not decide every file.
+  * A tool can hold the agent reply until it calls `want_reply`.
+  * Opt-in `allow_resume` keeps binary RPC wire-name tables across a reconnect. The client sends `RPC-Daemon.resume` instead of `hello`, with the session UUID.
+  * Opt-in `allow_reconnect` redials a dropped socket up to three times before the session is marked disconnected. Calls made during the redial stay queued.
+  * A file change can match `source_text` instead of the open buffer, and each applied hunk records the lines it replaced.
+
+ -- Alan Knowles <alan@roojs.com>  Sun, 13 Dec 2026 00:00:00 +0000
+
+ollmchat (1.4.25-1) unstable; urgency=medium
+
+  * `PairPublish.server_uuid` is the persisted pairing UUID. Linux stores it as `server-uuid` in the user data directory and publishes it as TXT `id`.
+  * File contents are read through the file daemon. A buffer with unsaved edits keeps that text.
+  * `<<write>>` SEARCH/REPLACE matches whole lines and ignores leading indentation. Several matches in one file are an error, and a failed hunk leaves the buffer unchanged.
+  * A successful edit updates the matched ranges in the open editor instead of replacing the whole buffer.
+
+ -- Alan Knowles <alan@roojs.com>  Fri, 11 Dec 2026 00:00:00 +0000
+
 ollmchat (1.4.24-1) unstable; urgency=medium
 
   * On Linux, `libocrpc` callers can add custom TXT fields to pairing advertisements without overriding the server's `id`.

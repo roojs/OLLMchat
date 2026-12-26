@@ -11,7 +11,9 @@ Debian and RPM packaging notes are generated from this file at release time
 
 **AI agents:** Read that document before editing this file.
 
-## [1.4.29] - Unreleased
+## [Unreleased]
+
+## [1.4.29] - 2026-12-26
 
 Work since **1.4.28** (2026-12-23).
 
