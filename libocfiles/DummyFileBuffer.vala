@@ -87,6 +87,15 @@ namespace OLLMfiles
 		/**
 		 * {@inheritDoc}
 		 */
+		public void insert_text(int offset, string text)
+		{
+			var kept = this.get_text();
+			this.replace_text(kept.substring(0, offset) + text + kept.substring(offset));
+		}
+
+		/**
+		 * {@inheritDoc}
+		 */
 		public string contents()
 		{
 			return this.get_text();

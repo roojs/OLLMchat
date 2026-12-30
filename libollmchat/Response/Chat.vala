@@ -72,6 +72,13 @@ namespace OLLMchat.Response
 		/** Newest streaming delta at index 0; used by {@link check_back_token}. Max 200 entries. Not serialized to JSON. */
 		public Gee.ArrayList<string> back_tokens { get; set; default = new Gee.ArrayList<string>(); }
 
+		/**
+		 * Parsed OpenAI-style stream tool-call objects held until {@link parse_buffer}.
+		 * Empty when the connection delivers complete tool calls.
+		 */
+		public Gee.ArrayList<Response.ToolCall> tool_buffer { 
+			get; set; default = new Gee.ArrayList<Response.ToolCall>(); }
+
 		// Computed properties (hidden from serialization/deserialization)
 		public double total_duration_s {
 			get { return (double)this.total_duration / 1e9; }
@@ -215,6 +222,7 @@ namespace OLLMchat.Response
 				case "tokens_per_second":
 				case "call":
 				case "back-tokens":
+				case "tool-buffer":
 					// Exclude computed properties, call (circular), streaming loop state
 					return null;
 				case "choices":
@@ -321,12 +329,67 @@ namespace OLLMchat.Response
 					this.is_thinking = true;
 				}
 				this.message.role = chunk.message.role;
-				foreach (Response.ToolCall tool_call in chunk.message.tool_calls) {
-					this.message.tool_calls.add(tool_call);
+				if (this.connection.ollama_native == 1) {
+					foreach (Response.ToolCall tool_call in chunk.message.tool_calls) {
+						this.message.tool_calls.add(tool_call);
+					}
+				}
+				if (this.connection.ollama_native != 1) {
+					foreach (Response.ToolCall tool_call in chunk.message.tool_calls) {
+						this.tool_buffer.add(tool_call);
+					}
 				}
 			}
 
+			if (this.done) {
+				this.parse_buffer();
+			}
+
 			return this.new_thinking.length > 0 ? this.new_thinking : this.new_content;
+		}
+
+		/**
+		 * Rebuild complete tool calls from {@link tool_buffer}.
+		 *
+		 * Joins parsed stream objects in buffer order, parses the finished arguments
+		 * string, and appends those calls to {@link message}.
+		 */
+		public void parse_buffer()
+		{
+			if (this.tool_buffer.size == 0) {
+				return;
+			}
+			var calls = this.message.tool_calls;
+			foreach (var buffered in this.tool_buffer) {
+				if (calls.size == 0 ||
+					buffered.index < 0 ||
+					calls.get(calls.size - 1).index != buffered.index) {
+					calls.add(buffered);
+					continue;
+				}
+				if (buffered.id != "") {
+					calls.get(calls.size - 1).id = buffered.id;
+				}
+				if (buffered.function.name != "") {
+					calls.get(calls.size - 1).function.name = buffered.function.name;
+				}
+				calls.get(calls.size - 1).function.args_buffer += buffered.function.args_buffer;
+			}
+			for (var i = 0; i < calls.size; i++) {
+				if (calls.get(i).function.args_buffer == "") {
+					continue;
+				}
+				var parser = new Json.Parser();
+				try {
+					parser.load_from_data(calls.get(i).function.args_buffer, -1);
+				} catch (Error e) {
+					continue;
+				}
+				if (parser.get_root() == null || parser.get_root().get_node_type() != Json.NodeType.OBJECT) {
+					continue;
+				}
+				calls.get(i).function.arguments = parser.get_root().get_object();
+			}
 		}
 		
 		/**

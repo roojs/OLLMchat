@@ -159,6 +159,25 @@ replacement lines
 			if (file == null) {
 				file = new OLLMfiles.File.new_fake(this.project_manager, path);
 			}
+			if (capture.streamed) {
+				var streamed_edit = new OLLMfiles.FileChange(file);
+				streamed_edit.result = "applied";
+				capture.changes.add(streamed_edit);
+				if (this.project_manager.active_file == file) {
+					file.pending_update = true;
+					this.project_manager.file_staged(file);
+				}
+				this.change_done(path, streamed_edit);
+				if (capture.request != null && capture.request.agent != null) {
+					capture.request.agent.pause(false);
+				}
+				capture.applying -= 1;
+				capture.streamed = false;
+				if (capture.turn_done && capture.applying == 0 && capture.changes.size > 0) {
+					capture.flush.begin();
+				}
+				return;
+			}
 			var parts = new Gee.ArrayList<OLLMfiles.FileChangePart>();
 			foreach (var row in block.changes) {
 				parts.add(new OLLMfiles.FileChangePart((int) row.kind, row.body));

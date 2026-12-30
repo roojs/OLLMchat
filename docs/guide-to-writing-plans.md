@@ -65,6 +65,15 @@ Applies when implementing **feature or refactor work** from **`docs/plans/*`**, 
 
 **Bug fixes** follow **`docs/bug-fix-process.md`** (debug → understand → propose → approval → apply). This workflow adds the **revert + plan update + approval** loop when **planned implementation** hits design gaps.
 
+## Bug reports
+
+Bug and feature reports follow **`docs/guide-to-writing-bug-reports.md`**. That file is the format standard.
+
+- **User decisions required** lists only unanswered choices: a material product, API, persistence, security, or compatibility choice; a device action only the user can do; or permission to edit another repository.
+- **🚫** Do **not** add `Approve Proposed fix` or `Approve Phase N` as a user decision.
+- **User reported** keeps only pertinent information about that bug or feature. Process talk, guide edits, and other unrelated chat do not go there.
+- Write the proposal under **Proposed fix**. Do **not** implement a plan that is not approved. That wait is the **B** stop in the bug-report guide, not a **User decisions required** line.
+
 ## Audience
 
 - **Humans** skim **title**, **status**, **`## Purpose`**, then the **phase or topic section** they are implementing (proposals are **in that section**). Long narrative sections are **rarely read** — do not rely on them for requirements.

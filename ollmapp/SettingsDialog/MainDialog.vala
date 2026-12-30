@@ -287,20 +287,20 @@ namespace OLLMapp.SettingsDialog
 			
 			
 			foreach (var connection in this.app.config.connections.items) {
+				// Test connection by calling models endpoint directly with short timeout
+				var original_timeout = connection.timeout;
+				connection.timeout = 5;  // 5 seconds - connection check should be quick
 				try {
-					// Test connection by calling models endpoint directly with short timeout
-					var original_timeout = connection.timeout;
-					connection.timeout = 5;  // 5 seconds - connection check should be quick
-					try {
-						var models_call = new OLLMchat.Call.Models(connection);
-						yield models_call.exec_models();
-						connection.is_working = true;
-					} finally {
-						connection.timeout = original_timeout;
-					}
+					var models_call = new OLLMchat.Call.Models(connection);
+					yield models_call.exec_models();
+					connection.is_working = true;
+					connection.check_error = null;
 				} catch (Error e) {
 					connection.is_working = false;
+					connection.check_error = e;
 					GLib.debug("Connection %s is not working: %s", connection.url, e.message);
+				} finally {
+					connection.timeout = original_timeout;
 				}
 			}
 			

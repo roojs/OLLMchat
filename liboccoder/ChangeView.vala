@@ -418,18 +418,17 @@ namespace OLLMcoder
 					span = old_n + new_n;
 				}
 				Gtk.TextIter at_iter;
-				var at_end = !this.buffer.get_iter_at_line(out at_iter, at);
-				if (at_end) {
+				if (!this.buffer.get_iter_at_line(out at_iter, at) || at_iter.is_end()) {
 					this.buffer.get_end_iter(out at_iter);
 				}
 				if (text == "" && span > 0) {
 					var blanks = span;
-					if (at_end) {
+					if (at_iter.is_end()) {
 						blanks = span - 1;
 					}
 					text = string.nfill(blanks, '\n');
 				}
-				if (text != "" && !at_end) {
+				if (text != "" && !at_iter.is_end()) {
 					text = text + "\n";
 				}
 				if (text != "") {

@@ -67,6 +67,14 @@ namespace OLLMchat.Settings
 		public bool is_working = true;
 
 		/**
+		 * Last models-check failure.
+		 *
+		 * Null when {@link is_working} is true, and before the first failure.
+		 * Not saved to config.
+		 */
+		public GLib.Error? check_error;
+
+		/**
 		 * Ollama-native API support: -1 = not checked, 0 = no, 1 = yes.
 		 * Set once by detect_ollama() while still -1.
 		 */

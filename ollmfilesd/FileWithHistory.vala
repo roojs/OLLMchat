@@ -80,7 +80,9 @@ namespace OLLMfilesd
 			}
 			var pending_rows = new Gee.ArrayList<FileHistory>();
 			FileHistory.query(manager.db).select(
-				"WHERE reviewed = 0" + root_scope + " ORDER BY id DESC",
+				"WHERE reviewed = 0" +
+				" AND filebase_id IN (SELECT id FROM filebase WHERE is_need_approval = 1)" +
+				root_scope + " ORDER BY id DESC",
 				pending_rows);
 			var checked_ids = new Gee.HashSet<int64?>();
 			foreach (var head in pending_rows) {
@@ -181,6 +183,32 @@ namespace OLLMfilesd
 				bases.get(0).last_change_type = "";
 				bases.get(0).saveToDB(manager.db, null, false);
 			}
+			var delta = """
+	AND
+	(
+		file_history.reviewed = 0
+		AND
+		filebase.is_need_approval = 1
+	)
+""";
+			if (since_id > 0) {
+				delta = """
+	AND
+	(
+		(
+			file_history.reviewed != 0
+			AND
+			COALESCE(filebase.is_need_approval, 0) = 0
+		)
+		OR
+		(
+			file_history.reviewed = 0
+			AND
+			filebase.is_need_approval = 1
+		)
+	)
+""";
+			}
 			var q = """
 SELECT
 	file_history.filebase_id AS id,
@@ -243,20 +271,7 @@ WHERE
 		COALESCE(filebase.base_type, file_history.base_type) = 'f'
 	AND
 		COALESCE(filebase.is_ignored, 0) = 0
-	AND
-	(
-		(
-			file_history.reviewed != 0
-			AND
-			COALESCE(filebase.is_need_approval, 0) = 0
-		)
-		OR
-		(
-			file_history.reviewed = 0
-			AND
-			filebase.is_need_approval = 1
-		)
-	)
+""" + delta + """
 ORDER BY
 	file_history.id ASC,
 	file_history.since_id ASC

@@ -173,11 +173,13 @@ namespace OLLMchat.Response
 							continue;
 						}
 						var delta_obj = delta_node.get_object();
-						if (delta_obj.has_member("reasoning")) {
+						if (delta_obj.has_member("reasoning") &&
+							delta_obj.get_member("reasoning").get_node_type() == Json.NodeType.VALUE) {
 							msg.thinking = delta_obj.get_member("reasoning").get_string();
 							continue;
 						}
-						if (delta_obj.has_member("reasoning_content")) {
+						if (delta_obj.has_member("reasoning_content") &&
+							delta_obj.get_member("reasoning_content").get_node_type() == Json.NodeType.VALUE) {
 							msg.thinking = delta_obj.get_member("reasoning_content").get_string();
 							continue;
 						}

@@ -13,7 +13,7 @@ When you **end a turn** on bug or report work, stop **only** for a reason in the
 | Code | Stop when |
 | ---- | --------- |
 | **A** | A **minor** fix is **applied** in the tree (trivial or already-approved proposal; build/lint as usual). |
-| **B** | **Proposed fix** is written in the report under **Proposed fix** and you are **waiting** for user approval before changing product code (**DEBUG first** / non-trivial). Chat: e.g. “**B** — review **Proposed fix** (or named phase) in `docs/bugs/…`.” |
+| **B** | **Proposed fix** is written in the report under **Proposed fix** and you are **waiting** for user approval before changing product code (**DEBUG first** / non-trivial). Chat: e.g. “**B** — review **Proposed fix** (or named phase) in `docs/bugs/…`.” Do **not** implement an unapproved plan. Do **not** put that wait in **User decisions required**. |
 | **C** | The next step needs action **only the user** can do on the machine — things an unprivileged agent session cannot do (e.g. `sudo`, system package install, writing under `/usr`, release scripts the user runs, device-only verify). One sentence: what to run or check. |
 | **D** | The user asked for **documentation-only** work (report, guide, changelog note) and that request is **finished**. |
 | **E** | The fix or evidence belongs in **another repository** (not this workspace) — you will **not** edit that tree this turn. One sentence: you want a **bug report opened there** and **why** (single reason, not a write-up). Wait for explicit permission before creating or editing files outside this repo. |
@@ -94,15 +94,18 @@ Use these headings. **ISSUE** and **FEATURE** share the same skeleton; FEATURE r
 **First section after the header.** What the user must decide, approve, or do **before** work can continue — scan this before reading the rest.
 
 - Each open item: **💩** at the start of the line (per **`docs/guide-to-writing-plans.md`** — needs user input, not yet authoritative).
-- One short sentence per item: approve a **Proposed fix** phase, pick between options, run something on device, allow cross-repo work (**E**), etc.
-- When you **stop** the chat turn for **B**, **C**, **E**, or a material choice, **update this section** before ending — add or refresh **💩** lines; clear or replace items when the user answers.
+- List only choices the user still has to make: a material product, API, persistence, security, or compatibility choice; a device or machine action only the user can do; or permission to edit another repository.
+- **🚫** Do **not** add `Approve Proposed fix` or `Approve Phase N`. Write the proposal under **Proposed fix**. An unapproved plan still waits. That wait is the **B** stop, not a **User decisions required** line.
+- When you **stop** the chat turn for **B**, **C**, **E**, or a material choice, **update this section** before ending. On **B**, leave this section as the real open choices, or **`None.`** when the only wait is plan approval. Clear or replace items when the user answers.
 - When nothing is blocked on the user: a single plain line **`None.`** (no **💩**).
 
 ### User reported
 
 - Bullets prefixed with **🔷** only here (and only for **verbatim user intent**).
 - Light grammar fix only — **no** jargon rewrite, **no** analysis, **no** “we think” or evidence language.
-- Append new bullets when the user adds detail in chat; still **no** analysis.
+- Keep only information that belongs to **this** bug or feature: the reported problem, the desired behaviour, and later corrections to that same issue.
+- **🚫** Do **not** file process talk, guide edits, stop-point corrections, or other chat that is not about this report.
+- Append new bullets when the user adds detail about this issue; still **no** analysis.
 
 ### Success scenario
 
@@ -217,7 +220,7 @@ When this guide and **`docs/bug-fix-process.md`** disagree on **filename** or **
 
 - [ ] Header is title + **Status** only (**⏳**, **✔️**, or **✅**). **No** `**Pointer:**` or `---` divider immediately after **Status**.
 - [ ] **User decisions required** is up to date (**💩** or **`None.`**); refreshed on any stop turn.
-- [ ] **User reported** is user words (**🔷**), not analysis.
+- [ ] **User reported** is user words (**🔷**) about this bug or feature only, not analysis and not unrelated chat.
 - [ ] **Success scenario** matches what the user will accept as done.
 - [ ] **Current behavior** is **relevant only**: what you said, tool calls (ordered), tight observable outcomes — no essays, comparisons, or repro metadata (**LLM** / **Debugging**).
 - [ ] **Current behavior** vs **Codebase observed behavior** are separated (session facts vs what code does).

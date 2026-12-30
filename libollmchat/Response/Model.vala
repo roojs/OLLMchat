@@ -194,11 +194,11 @@ namespace OLLMchat.Response
 		 * values in format like "temperature 0.7\nnum_ctx 2048". When set, automatically
 		 * fills this.options with parsed values.
 		 */
-		private string _parameters = "";
+		private string backing_parameters = "";
 		public string parameters {
-			get { return this._parameters; }
+			get { return this.backing_parameters; }
 			set {
-				this._parameters = value;
+				this.backing_parameters = value;
 //				//GLib.debug("Model.parameters set for '%s': '%s'", this.name, value);
 				// Automatically fill options from parameters when set
 				if (value != "") {
@@ -215,25 +215,33 @@ namespace OLLMchat.Response
 		public OLLMchat.Call.Options options { get; set; default = new OLLMchat.Call.Options(); }
 
 		/**
-		 * Returns whether the model supports thinking output
+		 * Returns whether the model supports thinking output.
+		 *
+		 * True when show-API ''capabilities'' contains ''thinking'', or when
+		 * list-API ''supported_parameters'' contains ''reasoning''.
 		 */
 		public bool is_thinking {
 			get {
 				////GLib.debug("is_thinking: %s %s", this.name, 
 				//	this.capabilities.contains("thinking") ? "1" : "0");
-				return this.capabilities.contains("thinking");
+				return this.capabilities.contains("thinking") || 
+					this.supported_parameters.contains("reasoning");
 			}
 			private set { }
 		}
 
 		/**
-		 * Returns whether the model supports tool/function calling
+		 * Returns whether the model supports tool/function calling.
+		 *
+		 * True when show-API ''capabilities'' contains ''tools'', or when
+		 * list-API ''supported_parameters'' contains ''tools''.
 		 */
 		public bool can_call {
 			get {
 				////GLib.debug("can_call: %s %s", this.name, 
 				//	this.capabilities.contains("tools") ? "1" : "0");
-				return this.capabilities.contains("tools");
+				return this.capabilities.contains("tools") || 
+					this.supported_parameters.contains("tools");
 			}
 			private set { }
 		}

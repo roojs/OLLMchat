@@ -26,9 +26,17 @@ Work since **1.4.28** (2026-12-23).
 
 ### Fixed
 
+- Agent Pi sends tools to a non-Ollama model when list `supported_parameters` includes `tools`.
+- Thinking turns on for a non-Ollama model when list `supported_parameters` includes `reasoning`.
+- OpenRouter v1 stream deltas with JSON null `content` or `reasoning` no longer crash the chat send.
+- OpenAI-style streamed tool-call deltas are held until the stream finishes, then the built call is delivered to the tool.
 - Client `disconnect` keeps the resume name tables so the next `RPC-Daemon.resume` can restore them.
 - Review source-view highlighting stays on the pending change after an append write.
 - The file daemon stays up on the append write after the buffer reload.
+- Startup `Folder.fetch_pending_approvals` returns the current review set instead of walking all file history.
+- Cold project activate does not load gitignored directory trees from `filebase`.
+- Filesystem scan does not resolve an ignored symlink target (`.android-sdk` → `Android/Sdk`).
+- Desktop file nav expands the project row after `Folder.fetch_children`, so child folders show.
 
 ## [1.4.28] - 2026-12-23
 

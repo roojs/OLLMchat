@@ -171,6 +171,17 @@ namespace OLLMcoder
 		/**
 		 * {@inheritDoc}
 		 */
+		public void insert_text(int offset, string text)
+		{
+			var prefix = this.contents().substring(0, offset);
+			Gtk.TextIter iter;
+			this.get_iter_at_offset(out iter, prefix.char_count());
+			this.insert(ref iter, text, -1);
+		}
+
+		/**
+		 * {@inheritDoc}
+		 */
 		public string contents()
 		{
 			var remove_tag = this.tag_table.lookup("diff-remove");

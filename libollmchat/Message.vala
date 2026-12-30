@@ -462,9 +462,18 @@ namespace OLLMchat
 					value = Value(typeof(Gee.ArrayList));
 					value.set_object(this.tool_calls);
 					return true;
+				case "content":
+					if (property_node.get_node_type() == Json.NodeType.NULL) {
+						value = Value(typeof(string));
+						value.set_string("");
+						return true;
+					}
+					break;
+
 				default:
-					return default_deserialize_property(property_name, out value, pspec, property_node);
+					break;
 			}
+			return default_deserialize_property(property_name, out value, pspec, property_node);
 		}
 	}
 }

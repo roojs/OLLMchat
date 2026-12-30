@@ -40,6 +40,7 @@ namespace OLLMchat.Response
 	public class ToolCall : Object, Json.Serializable
 	{
 		public string id { get; set; default = ""; }
+		public int index { get; set; default = -1; }
 		public Response.CallFunction function { get; set; default = new Response.CallFunction(); }
 		
 		// used by desrialization

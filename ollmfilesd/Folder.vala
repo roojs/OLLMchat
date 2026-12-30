@@ -388,6 +388,21 @@ namespace OLLMfilesd
 					}
 				}
 			}
+			var with_counts = 0;
+			foreach (var obj in list) {
+				var child = obj as Folder;
+				if (child == null) {
+					continue;
+				}
+				if (child.file_count == 0 && child.folder_count == 0) {
+					continue;
+				}
+				with_counts++;
+			}
+			GLib.debug("children=%d with_counts=%d map=%d path=%s",
+				list.size, with_counts,
+				project != null ? project.project_files.folder_map.size : 0,
+				path);
 			request.reply(new OLLMrpc.Response() {
 				id = request.id,
 				retval = OLLMrpc.val("o", list),
@@ -1178,7 +1193,8 @@ namespace OLLMfilesd
 			
 			// we do not need to deal with DB/cache as 
 			// we have created the origial data from there.
-			if (new_item is FileAlias && new_item.points_to_id > -1 &&
+			if (!new_item.is_ignored &&
+					new_item is FileAlias && new_item.points_to_id > -1 &&
 					new_item.points_to != null) {
 				if (this.manager.projects.path_map.has_key(new_item.target_path)) {
 					new_item.points_to = this.manager.projects.path_map.get(new_item.target_path);
@@ -1462,11 +1478,32 @@ GROUP BY
 			}
 			
 			var query = FileBase.query(this.manager.db, this.manager);
+			var ignored_rows = new Gee.ArrayList<FileBase>();
+			yield query.select_async("WHERE (" +
+				string.joinv(" OR ", path_conds) +
+				") AND is_ignored = 1 AND delete_id = 0",
+				ignored_rows);
+			foreach (var ignored_row in ignored_rows) {
+				this.manager.db.exec(
+					"UPDATE filebase SET is_ignored = 1 WHERE delete_id = 0 AND is_ignored = 0 AND instr(path, '" +
+					ignored_row.path.replace("'", "''") + "/') = 1");
+			}
+			string[] skip_conds = {};
+			foreach (var ignored_row in ignored_rows) {
+				skip_conds += "instr(path, '" +
+					ignored_row.path.replace("'", "''") + "/') != 1";
+			}
+			var skip_sql = "";
+			if (skip_conds.length > 0) {
+				skip_sql = " AND " + string.joinv(" AND ", skip_conds);
+			}
 			var new_files = new Gee.ArrayList<FileBase>();
 			yield query.select_async("WHERE (" +
 				string.joinv(" OR ", path_conds) + ") AND id NOT IN (" +
-				string.joinv(", ", seen_ids.to_array()) + ") AND delete_id = 0",
+				string.joinv(", ", seen_ids.to_array()) +
+				") AND delete_id = 0" + skip_sql,
 				new_files);
+			GLib.debug("load children=%d ignored_roots=%d", new_files.size, ignored_rows.size);
 				
 			// If no new files found, we're done
 			if (new_files.size == 0) {
@@ -1489,6 +1526,9 @@ GROUP BY
 				
 				
 				// Use target_path to follow symlinks/aliases
+				if (file_base.is_ignored) {
+					continue;
+				}
 				if (file_base.target_path == "") {
 					continue;
 				}

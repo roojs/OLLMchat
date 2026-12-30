@@ -496,6 +496,7 @@ namespace OLLMchat.Call
 				resp.total_duration = elapsed_us * 1000;
 			}
 			resp.done = true;
+			resp.parse_buffer();
 			GLib.debug(
 				"stream finished think_total=%u content_total=%u last_think=%s done_reason=%s",
 				resp.message.thinking.length,

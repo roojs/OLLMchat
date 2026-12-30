@@ -275,7 +275,9 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			method = "RPC-Daemon.hello",
 			args = OLLMrpc.args("iss", 1, "review-flow", OLLMchat.VERSION)
 		});
-		this.check(command_line, connected, "connect failed " + rpc.connect_error.message);
+		if (!connected) {
+			this.fail(command_line, "connect failed " + rpc.connect_error.message);
+		}
 		this.editor = new OLLMcoder.SourceView(this.manager);
 		var child = this.editor.get_first_child();
 		while (child != null) {
@@ -547,7 +549,9 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			method = "RPC-Daemon.hello",
 			args = OLLMrpc.args("iss", 1, "gtktest1-review", OLLMchat.VERSION)
 		});
-		this.check(command_line, connected, "connect failed " + rpc.connect_error.message);
+		if (!connected) {
+			this.fail(command_line, "connect failed " + rpc.connect_error.message);
+		}
 		this.editor = new OLLMcoder.SourceView(this.manager);
 		var child = this.editor.get_first_child();
 		while (child != null) {
@@ -2805,6 +2809,53 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 			file.buffer.contents() == "aaa\nWanderlust\nNEW LAST" &&
 			file.buffer.get_text().contains("NEW LAST\nPages turn slowly"),
 			"offline-review: last-line write glued a red review line");
+
+		file.buffer.replace_text("aaa\nWanderlust");
+		var eof_append = new Gee.ArrayList<OLLMfiles.FileDiffPart>();
+		eof_append.add(new OLLMfiles.FileDiffPart() {
+			old_line_start = 3,
+			old_line_end = 2,
+			new_line_start = 3,
+			new_line_end = 4,
+			hunk_add = "dew\ndoor"
+		});
+		eof_append.get(0).update_sum();
+		file.buffer.replace_text("aaa\nWanderlust\ndew\ndoor");
+		var eof_view = new OLLMcoder.ChangeView((GtkSource.Buffer) file.buffer);
+		var eof_next = eof_view.proposal(file, eof_append);
+		var eof_kept = eof_view.proposal(file, new Gee.ArrayList<OLLMfiles.FileDiffPart>());
+		var eof_lines = eof_kept.parts.get(0).hunk_add.split("\n");
+		eof_view.parts.clear();
+		for (var i = 0; i < eof_next.parts.size; i++) {
+			var inc = eof_next.parts.get(i);
+			var add = "";
+			if (inc.new_line_end >= inc.new_line_start &&
+				inc.new_line_start >= 1 &&
+				inc.new_line_end <= eof_lines.length) {
+				add = string.joinv("\n", eof_lines[inc.new_line_start - 1:inc.new_line_end]);
+			}
+			var live = new OLLMfiles.FileDiffPart() {
+				unchanged = true,
+				old_line_start = inc.old_line_start,
+				old_line_end = inc.old_line_end,
+				new_line_start = inc.new_line_start,
+				new_line_end = inc.new_line_end,
+				hunk_add = add
+			};
+			live.update_sum();
+			eof_view.parts.add(live);
+		}
+		eof_view.apply(eof_next);
+		eof_next = eof_view.proposal(file, eof_append);
+		eof_view.apply(eof_next);
+		command_line.print("offline eof append contents=%s text=%s lines=%d\n",
+			file.buffer.contents().escape(), file.buffer.get_text().escape(),
+			((GtkSource.Buffer) file.buffer).get_line_count());
+		this.check(command_line,
+			file.buffer.contents() == "aaa\nWanderlust\ndew\ndoor" &&
+			file.buffer.get_text() == "aaa\nWanderlust\ndew\ndoor" &&
+			((GtkSource.Buffer) file.buffer).get_line_count() == 4,
+			"offline-review: EOF append paint added extra blank lines");
 	}
 
 	/**
@@ -2823,6 +2874,7 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 		try {
 			if (path_case == "existing") {
 				GLib.FileUtils.set_contents(path, "old\n");
+				this.bodies.set(path, "old\n");
 			}
 			// avoid async vala ctor bug
 			var project = new OLLMfiles.Folder(this.manager);
@@ -3134,17 +3186,36 @@ public class ReviewFlowTest : RpcTestAppBase, OLLMrpc.MockDispatch
 				this.check(command_line, this.writes == 0 && opened == 0, "opener wrote or opened the file");
 				tool.capture.parser.add("first\n");
 				if (path_case == "existing") {
-					yield this.settle();
-					this.check(command_line, this.writes == 0 && notifications == 0,
-						"existing file wrote or signaled before close");
-					tool.capture.parser.add("second\n<</write>>\n", true);
+					tool.capture.parser.add("<<<<<<< SEARCH\nold\n=======\n", true);
 					tool.capture.parser.flush();
-					yield this.wait_until(() => this.writes > 0 && tool.capture.applying == 0);
-					this.check(command_line, this.writes == 1 && notifications == 0,
-						"existing file did not write exactly once on close");
+					yield this.settle();
+					this.check(command_line, this.writes == 0, "existing file wrote before REPLACE");
+					tool.capture.parser.add("ne");
+					yield this.wait_until(() => opened > 0 || notifications > 0);
+					this.check(command_line, this.writes == 0 && notifications == 1 && opened == 1,
+						"existing file did not stream REPLACE into the editor");
+					this.check(command_line, this.editor.source_view.buffer.text.contains("ne") &&
+						!this.editor.source_view.buffer.text.contains("old"),
+						"existing file editor did not append the first REPLACE chunk");
+					tool.capture.parser.add("w\n");
+					yield this.wait_until(() => this.editor.source_view.buffer.text.contains("new"));
+					this.check(command_line, this.editor.source_view.buffer.text.contains("new"),
+						"existing file editor did not append the second REPLACE chunk");
+					var disk_now = "";
+					GLib.FileUtils.get_contents(path, out disk_now);
+					this.check(command_line, disk_now == "old\n", "existing file saved before response end");
+					tool.capture.parser.add(">>>>>>> REPLACE\n<</write>>\n", true);
+					tool.capture.parser.flush();
+					yield this.wait_until(() => tool.capture.applying == 0 && tool.capture.changes.size > 0);
+					this.check(command_line, this.writes == 0 && notifications == 1,
+						"existing file wrote or reopened on close");
+					tool.capture.turn_done = true;
+					tool.capture.flush.begin();
+					yield this.wait_until(() => this.writes > 0);
+					this.check(command_line, this.writes == 1, "existing file did not write once at flush");
 					var saved = "";
 					GLib.FileUtils.get_contents(path, out saved);
-					this.check(command_line, saved == "first\nsecond\n", "existing file has wrong final bytes");
+					this.check(command_line, saved == "new\n", "existing file has wrong final bytes");
 					return;
 				}
 

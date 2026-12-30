@@ -326,7 +326,7 @@ namespace OLLMcoder.Folder
 				expander.list_row = tree_row;
 				var folder = (OLLMfiles.Folder) tree_row.item;
 				expander.hide_expander = folder.is_project;
-				if (folder.is_project && !this.folders.loading && !tree_row.expanded) {
+				if (folder.is_project && !tree_row.expanded) {
 					tree_row.expanded = true;
 				}
 				if (folder.is_project && tree_row.get_data<bool>("keep-open") != true) {
@@ -517,6 +517,15 @@ namespace OLLMcoder.Folder
 				}
 				this.tree_selection.selected = Gtk.INVALID_LIST_POSITION;
 				tree_view.opacity = 1;
+				var model = (Gtk.TreeListModel) this.tree_selection.model;
+				if (model.get_n_items() > 0) {
+					var row = model.get_row(0);
+					if (!row.expanded) {
+						row.expanded = true;
+					}
+					GLib.debug("tree n=%u expanded=%s",
+						model.get_n_items(), row.expanded.to_string());
+				}
 			});
 			this.append(status);
 			this.append(new Gtk.ScrolledWindow() {

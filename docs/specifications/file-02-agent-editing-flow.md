@@ -46,7 +46,10 @@ Next chunk: "two\n"
   - **New files:** follow **2.2**. Stream the text to the client buffer and to the file server as the write arrives.
   - **Existing files:** keep one working copy of the real file text per path. Apply each successful `SEARCH`/`REPLACE` to that working copy in the order the model emits it. Do not match or save the red review-only lines.
 - 🔷 **Open editor while staging**
-  - If the path is the currently open file, apply each successful closed block to the open buffer as that block finishes, so the user can see the edit while the response continues.
+  - After `SEARCH` matches one range, remove that range and append later `REPLACE` text as it arrives.
+  - If that path is already open, append those bytes into the same buffer.
+  - If no file is open, open the written path with the same `file_writing` rule as a new-file stream.
+  - If another file is open, stay on that file.
   - That visible update is still a local buffer change. It is not yet a file-server save or a review-history entry.
   - Mark the open file as pending an update for this chat response. The editor can show add and remove blocks from the staged text even though the server does not have that history yet.
 - 🔷 **Review decisions while the file is pending an update**

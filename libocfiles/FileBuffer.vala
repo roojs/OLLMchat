@@ -99,6 +99,17 @@ namespace OLLMfiles
 		public abstract void apply_ranges(Gee.List<FileChange> edits, string contents);
 
 		/**
+		 * Insert text at a byte offset in {@link contents}.
+		 *
+		 * Used while REPLACE streams into an existing file. Does not
+		 * replace the rest of the buffer.
+		 *
+		 * @param offset byte offset in {@link contents}
+		 * @param text bytes to insert
+		 */
+		public abstract void insert_text(int offset, string text);
+
+		/**
 		 * File text for matching and saving.
 		 *
 		 * Red review lines are left out. Those lines are old text

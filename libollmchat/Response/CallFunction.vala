@@ -42,6 +42,7 @@ namespace OLLMchat.Response
 	{
 		public string name { get; set; default = ""; }
 		public Json.Object arguments { get; set; default = new Json.Object(); }
+		public string args_buffer { get; set; default = ""; }
 		
 		public CallFunction()
 		{
@@ -78,9 +79,11 @@ namespace OLLMchat.Response
 				case "arguments":
 					// arguents are sometings json inside a string for some reason (openai on ollama)
 					this.arguments = new Json.Object();
+					this.args_buffer = "";
 					value = Value(typeof(Json.Object));
 					if (property_node.get_node_type() == Json.NodeType.OBJECT) {
 						this.arguments = property_node.get_object();
+						this.args_buffer = Json.to_string(property_node, false);
 						value.set_boxed(this.arguments);
 						return true;
 					}
@@ -88,10 +91,11 @@ namespace OLLMchat.Response
 						value.set_boxed(this.arguments);
 						return true;
 					}
+					this.args_buffer = property_node.get_string() != null ? property_node.get_string() : "";
 					Json.Node? parsed = null;
 					var parser = new Json.Parser();
 					try {
-						parser.load_from_data(property_node.get_string(), -1);
+						parser.load_from_data(this.args_buffer, -1);
 						parsed = parser.get_root();
 					} catch (Error e) {
 						value.set_boxed(this.arguments);

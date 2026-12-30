@@ -86,7 +86,8 @@ namespace OLLMchat.Settings
 		 * property based on the verification result.
 		 * 
 		 * Returns false if connection is empty, model is empty, connection is not found,
-		 * or if there's an error fetching models. Returns true only if the model is available.
+		 * the connection is not working, or if there's an error fetching models.
+		 * Returns true only if the model is available.
 		 * Sets {@link fault}. {@link detail} holds the list-models error, if any.
 		 *
 		 * @param config The Config2 instance containing the connection configuration
@@ -115,6 +116,13 @@ namespace OLLMchat.Settings
 			if (connection_obj == null) {
 				this.is_valid = false;
 				this.fault = SearchFault.UNKNOWN_CONNECTION;
+				return false;
+			}
+
+			if (!connection_obj.is_working) {
+				this.is_valid = false;
+				this.fault = SearchFault.LIST_FAILED;
+				this.detail = connection_obj.check_error.message;
 				return false;
 			}
 

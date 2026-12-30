@@ -24,7 +24,8 @@ namespace OLLMtools.EditMode
 			OFF,
 			CHECK,
 			HOLD,
-			LIVE
+			LIVE,
+			EDIT
 		}
 
 		private enum State {
@@ -37,6 +38,17 @@ namespace OLLMtools.EditMode
 		private State state = State.OPEN;
 		private string held = "";
 		private OLLMfiles.File? new_file = null;
+		private Markdown.ActionBlock live_block;
+		public bool streamed = false;
+		private bool in_replace = false;
+		private bool opened_live = false;
+		private string search_text = "";
+		private string block_before = "";
+		private string hunk_before = "";
+		private bool matched = false;
+		private int insert_at = 0;
+		private int search_len = 0;
+		private int pushed = 0;
 
 		private Tool apply_tool;
 		public int applying { get; set; default = 0; }
@@ -128,20 +140,7 @@ namespace OLLMtools.EditMode
 			if (!this.apply_tool.active) {
 				return;
 			}
-			if (!is_start) {
-				if (this.phase != Phase.OFF) {
-					if (this.state == State.BUSY || this.phase == Phase.CHECK) {
-						this.state = State.CLOSED;
-						return;
-					}
-					this.state = State.CLOSED;
-					if (this.phase == Phase.HOLD && this.held.length > 0) {
-						this.push_stream.begin();
-					} else if (this.new_file != null) {
-						this.new_file.writing_live = false;
-					}
-					return;
-				}
+			if (!is_start && this.phase == Phase.OFF) {
 				if (block.has_error) {
 					this.changes.add(new OLLMfiles.FileChange.with_error(
 						null, "<<" + block.tag + ">> ended without <</" + block.tag + ">>."));
@@ -150,10 +149,42 @@ namespace OLLMtools.EditMode
 				this.apply_tool.apply_action.begin(block, this);
 				return;
 			}
+			if (!is_start) {
+				if (this.state == State.BUSY || this.phase == Phase.CHECK) {
+					this.state = State.CLOSED;
+					this.live_block = block;
+					return;
+				}
+				this.state = State.CLOSED;
+				this.live_block = block;
+				if (this.phase == Phase.HOLD && this.held.length > 0) {
+					this.push_stream.begin();
+					return;
+				}
+				if (this.phase == Phase.EDIT) {
+					this.push_stream.begin();
+					return;
+				}
+				if (this.new_file != null) {
+					this.new_file.writing_live = false;
+				}
+				return;
+			}
 			this.phase = Phase.OFF;
 			this.state = State.OPEN;
 			this.held = "";
 			this.new_file = null;
+			this.streamed = false;
+			this.in_replace = false;
+			this.opened_live = false;
+			this.search_text = "";
+			this.block_before = "";
+			this.hunk_before = "";
+			this.matched = false;
+			this.insert_at = 0;
+			this.search_len = 0;
+			this.pushed = 0;
+			this.live_block = block;
 			if (block.tag != "write" || !block.attrs.has_key("file")) {
 				return;
 			}
@@ -186,12 +217,14 @@ namespace OLLMtools.EditMode
 					GLib.warning("Could not check whether %s exists: %s", file.path, e.message);
 				}
 				if (!missing) {
-					file.writing_live = false;
-					this.phase = Phase.OFF;
-					this.new_file = null;
+					this.phase = Phase.EDIT;
+					file.writing_live = true;
 					if (this.state == State.CLOSED) {
-						this.apply_tool.apply_action.begin(block, this);
+						this.apply_tool.apply_action.begin(this.live_block, this);
+						file.writing_live = false;
+						return;
 					}
+					this.push_stream.begin();
 					return;
 				}
 				this.apply_tool.project_manager.buffer_provider.create_buffer(file);
@@ -221,6 +254,44 @@ namespace OLLMtools.EditMode
 			if (this.phase == Phase.CHECK || this.state == State.BUSY) {
 				return;
 			}
+			if (this.phase == Phase.EDIT && !this.in_replace) {
+				return;
+			}
+			this.push_stream.begin();
+		}
+
+		/**
+		 * Hunk marker on an existing-file write.
+		 * SEARCH end starts REPLACE streaming. REPLACE end keeps that hunk.
+		 *
+		 * @param is_start true at marker start
+		 * @param kind SEARCH, divider, or REPLACE
+		 */
+		public override void on_action_marker(bool is_start, Markdown.ActionKind kind)
+		{
+			if (!this.watch_actions || !this.apply_tool.active) {
+				return;
+			}
+			if (this.phase != Phase.EDIT && this.phase != Phase.CHECK) {
+				return;
+			}
+			if (kind == Markdown.ActionKind.SEARCH && is_start) {
+				this.held = "";
+				this.search_text = "";
+				this.in_replace = false;
+				return;
+			}
+			if (kind == Markdown.ActionKind.DIVIDER && !is_start) {
+				this.search_text = this.held;
+				this.held = "";
+				this.in_replace = true;
+				this.push_stream.begin();
+				return;
+			}
+			if (kind != Markdown.ActionKind.REPLACE || is_start) {
+				return;
+			}
+			this.in_replace = false;
 			this.push_stream.begin();
 		}
 
@@ -231,6 +302,10 @@ namespace OLLMtools.EditMode
 		 */
 		private async void push_stream()
 		{
+			if (this.phase == Phase.EDIT) {
+				yield this.push_edit();
+				return;
+			}
 			if (this.phase != Phase.HOLD && this.phase != Phase.LIVE) {
 				return;
 			}
@@ -285,6 +360,191 @@ namespace OLLMtools.EditMode
 			if (file.writing_live && this.held == snap && this.state == State.CLOSED) {
 				file.writing_live = false;
 			}
+		}
+
+		/**
+		 * Stream REPLACE into an existing file after SEARCH matches.
+		 *
+		 * Callers fire this through {@link push_stream}. Disk stays unsaved until
+		 * response-end {@link flush}.
+		 */
+		private async void push_edit()
+		{
+			var file = this.new_file;
+			if (this.state == State.BUSY || file == null) {
+				return;
+			}
+			var snap = this.held;
+			var was_closed = this.state == State.CLOSED;
+			this.state = State.BUSY;
+			if (this.block_before == "" || this.new_file.id <= 0) {
+				OLLMfiles.File? loaded = null;
+				try {
+					loaded = yield this.apply_tool.project_manager.active_project.fetch_file(file.path);
+				} catch (GLib.Error e) {
+					GLib.warning("Could not load %s for live write: %s", file.path, e.message);
+				}
+				if (loaded != null) {
+					file.writing_live = false;
+					this.new_file = loaded;
+					file = loaded;
+					file.writing_live = true;
+				}
+				if (file.buffer == null || !file.buffer.is_loaded) {
+					this.apply_tool.project_manager.buffer_provider.create_buffer(file);
+					try {
+						yield file.buffer.read_async();
+					} catch (GLib.Error e) {
+						GLib.warning("Could not read %s for live write: %s", file.path, e.message);
+					}
+				}
+				if (this.staged.has_key(file.path)) {
+					this.block_before = this.staged.get(file.path);
+				}
+				if (!this.staged.has_key(file.path) && file.buffer != null && file.buffer.is_loaded) {
+					this.block_before = file.buffer.contents();
+				}
+			}
+			if (this.search_text == "" || this.block_before == "") {
+				this.state = was_closed ? State.CLOSED : State.OPEN;
+				if (this.held != snap && this.in_replace) {
+					yield this.push_edit();
+					return;
+				}
+				if (this.state != State.CLOSED || this.new_file == null) {
+					return;
+				}
+				this.new_file.writing_live = false;
+				this.apply_tool.apply_action.begin(this.live_block, this);
+				return;
+			}
+			var paint = this.apply_tool.project_manager.active_file == file ||
+				this.apply_tool.project_manager.active_file == null;
+			if (!this.matched) {
+				var match_parts = new Gee.ArrayList<OLLMfiles.FileChangePart>();
+				match_parts.add(new OLLMfiles.FileChangePart(0, this.search_text));
+				match_parts.add(new OLLMfiles.FileChangePart(1, ""));
+				match_parts.add(new OLLMfiles.FileChangePart(2, this.search_text));
+				var match = new OLLMfiles.FileChange.with_changes(file, match_parts);
+				match.from_source = true;
+				match.source_text = this.block_before;
+				yield match.apply_changes();
+				if (match.result != "applied") {
+					this.state = was_closed ? State.CLOSED : State.OPEN;
+					if (this.held != snap && this.in_replace) {
+						yield this.push_edit();
+						return;
+					}
+					if (this.state != State.CLOSED || this.new_file == null) {
+						return;
+					}
+					this.new_file.writing_live = false;
+					this.apply_tool.apply_action.begin(this.live_block, this);
+					return;
+				}
+				this.hunk_before = this.block_before;
+				var lines = this.hunk_before.split("\n");
+				var match_line = match.start - 1;
+				var after = match.end - 1;
+				var byte_offset = 0;
+				for (var i = 0; i < match_line; i++) {
+					byte_offset += lines[i].length + 1;
+				}
+				this.insert_at = byte_offset;
+				var end_offset = byte_offset;
+				for (var i = match_line; i < after; i++) {
+					end_offset = int.min(this.hunk_before.length, end_offset + lines[i].length + 1);
+				}
+				this.search_len = end_offset - this.insert_at;
+				this.block_before = this.hunk_before.substring(0, this.insert_at) +
+					this.hunk_before.substring(this.insert_at + this.search_len);
+				this.matched = true;
+				this.pushed = 0;
+				this.streamed = true;
+				if (!this.baseline.has_key(file.path)) {
+					this.baseline.set(file.path, this.hunk_before);
+				}
+				this.staged.set(file.path, this.block_before);
+				if (paint) {
+					file.pending_update = true;
+					if (file.staged_before == "") {
+						file.staged_before = this.baseline.get(file.path);
+					}
+					var gone = new Gee.ArrayList<OLLMfiles.FileChange>();
+					gone.add(new OLLMfiles.FileChange(file) {
+						start = match.start,
+						end = match.end,
+						replacement = ""
+					});
+					file.buffer.apply_ranges(gone, this.block_before);
+				}
+				if (!this.opened_live) {
+					this.opened_live = true;
+					this.apply_tool.project_manager.file_writing(file);
+				}
+			}
+			if (snap.length > this.pushed) {
+				var delta = snap.substring(this.pushed);
+				if (paint) {
+					file.buffer.insert_text(this.insert_at + this.pushed, delta);
+				}
+				this.pushed = snap.length;
+				this.staged.set(file.path, this.block_before.substring(0, this.insert_at) + snap +
+					this.block_before.substring(this.insert_at));
+			}
+			if (this.in_replace && !was_closed) {
+				this.state = State.OPEN;
+				if (this.held != snap) {
+					yield this.push_edit();
+				}
+				return;
+			}
+			var parts = new Gee.ArrayList<OLLMfiles.FileChangePart>();
+			parts.add(new OLLMfiles.FileChangePart(0, this.search_text));
+			parts.add(new OLLMfiles.FileChangePart(1, ""));
+			parts.add(new OLLMfiles.FileChangePart(2, snap));
+			var edit = new OLLMfiles.FileChange.with_changes(file, parts);
+			edit.from_source = true;
+			edit.source_text = this.hunk_before;
+			yield edit.apply_changes();
+			if (edit.result != "applied") {
+				this.state = was_closed ? State.CLOSED : State.OPEN;
+				if (this.state != State.CLOSED || this.new_file == null) {
+					return;
+				}
+				this.new_file.writing_live = false;
+				this.apply_tool.apply_action.begin(this.live_block, this);
+				return;
+			}
+			this.staged.set(file.path, edit.source_text);
+			if (paint && edit.replacement != snap) {
+				var raw_count = 0;
+				if (snap != "") {
+					raw_count = snap.split("\n").length - (snap.has_suffix("\n") ? 1 : 0);
+				}
+				var fix = new Gee.ArrayList<OLLMfiles.FileChange>();
+				fix.add(new OLLMfiles.FileChange(file) {
+					start = edit.start,
+					end = edit.start + raw_count,
+					replacement = edit.replacement
+				});
+				file.buffer.apply_ranges(fix, edit.source_text);
+			}
+			this.block_before = edit.source_text;
+			this.search_text = "";
+			this.held = "";
+			this.hunk_before = "";
+			this.matched = false;
+			this.insert_at = 0;
+			this.search_len = 0;
+			this.pushed = 0;
+			this.in_replace = false;
+			this.state = was_closed ? State.CLOSED : State.OPEN;
+			if (this.state != State.CLOSED || this.new_file == null) {
+				return;
+			}
+			this.new_file.writing_live = false;
+			this.apply_tool.apply_action.begin(this.live_block, this);
 		}
 
 		
