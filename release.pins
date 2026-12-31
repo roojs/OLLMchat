@@ -1,3 +1,22 @@
 {
-  "packages": []
+  "packages": [
+    {
+      "abi": "arm64-v8a",
+      "repo": "https://github.com/roojs/OLLMchat.git",
+      "name": "ocsqlite",
+      "track": "1.4.30",
+      "resolved": "801e96cecc923dbddcd027cb9bc6acf02d9b5936",
+      "inputs": "b9bb7c8261afd6d255800780448d56d512aab0d833fc429d5442099098f99986",
+      "url": "https://github.com/roojs/OLLMchat/releases/download/v1.4.30/ocsqlite-arm-v31-1.4.30.pixie"
+    },
+    {
+      "abi": "arm64-v8a",
+      "repo": "https://github.com/roojs/OLLMchat.git",
+      "name": "ocrpc",
+      "track": "1.4.30",
+      "resolved": "801e96cecc923dbddcd027cb9bc6acf02d9b5936",
+      "inputs": "72b9f6f346aec355aac81e25e98c5564d2d8e9eaec6958f24c8f5b9fb36fc6fa",
+      "url": "https://github.com/roojs/OLLMchat/releases/download/v1.4.30/ocrpc-arm-v31-1.4.30.pixie"
+    }
+  ]
 }
