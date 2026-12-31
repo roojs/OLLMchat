@@ -59,14 +59,29 @@ namespace OLLMfilesd
 			if (this.project == null) {
 				return GLib.FileType.UNKNOWN;
 			}
-			if (!this.manager.file_cache.has_key(real_path)) {
+			if (this.manager.file_cache.has_key(real_path)) {
+				var item = this.manager.file_cache.get(real_path);
+				if (item.delete_id == 0) {
+					if (item.base_type == "d") {
+						return GLib.FileType.DIRECTORY;
+					}
+					if (item.base_type == "fa") {
+						return GLib.FileType.SYMBOLIC_LINK;
+					}
+					return GLib.FileType.REGULAR;
+				}
+			}
+			if (!this.project.project_files.all_files.has_key(real_path)) {
 				return GLib.FileType.UNKNOWN;
 			}
-			var item = this.manager.file_cache.get(real_path);
-			if (item.base_type == "d") {
+			var indexed = this.project.project_files.all_files.get(real_path);
+			if (indexed.delete_id != 0) {
+				return GLib.FileType.UNKNOWN;
+			}
+			if (indexed.base_type == "d") {
 				return GLib.FileType.DIRECTORY;
 			}
-			if (item.base_type == "fa") {
+			if (indexed.base_type == "fa") {
 				return GLib.FileType.SYMBOLIC_LINK;
 			}
 			return GLib.FileType.REGULAR;
@@ -142,7 +157,16 @@ namespace OLLMfilesd
 							id = -1
 						};
 					}
-					var change_type = file.id < 0 ? "added" : "modified";
+					var restored = file.delete_id != 0;
+					if (restored) {
+						file.delete_id = 0;
+						file.is_need_approval = true;
+						file.last_change_type = "added";
+						if (this.manager.db != null) {
+							file.saveToDB(this.manager.db, null, false);
+						}
+					}
+					var change_type = file.id < 0 || restored ? "added" : "modified";
 					try {
 						if (file.id < 0) {
 							yield file.to_real();
